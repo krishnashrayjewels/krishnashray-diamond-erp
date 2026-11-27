@@ -1431,7 +1431,7 @@ def get_audit_logs(limit: int = 100):
 @app.get("/api/export/excel")
 def export_excel():
     conn = get_db()
-    export_path = "g:/digital business/diamond_erp/diamond_hisab_export.xlsx"
+    export_path = os.path.join(os.path.dirname(__file__), "diamond_hisab_export.xlsx")
     
     with pd.ExcelWriter(export_path, engine='openpyxl') as writer:
         pd.read_sql("SELECT * FROM rough_lots ORDER BY id DESC", conn).to_excel(writer, sheet_name='Rough & Manufacturing', index=False)
@@ -1451,7 +1451,7 @@ def export_excel():
 
 @app.get("/", response_class=HTMLResponse)
 def serve_index():
-    index_file = "g:/digital business/diamond_erp/templates/index.html"
+    index_file = os.path.join(os.path.dirname(__file__), "templates", "index.html")
     if os.path.exists(index_file):
         with open(index_file, "r", encoding="utf-8") as f:
             return f.read()
@@ -1459,7 +1459,7 @@ def serve_index():
 
 @app.get("/app1", response_class=HTMLResponse)
 def serve_app1():
-    fpath = "g:/digital business/diamond_erp/templates/app1_shailesh.html"
+    fpath = os.path.join(os.path.dirname(__file__), "templates", "app1_shailesh.html")
     if os.path.exists(fpath):
         with open(fpath, "r", encoding="utf-8") as f:
             return f.read()
@@ -1467,7 +1467,7 @@ def serve_app1():
 
 @app.get("/app2", response_class=HTMLResponse)
 def serve_app2():
-    fpath = "g:/digital business/diamond_erp/templates/app2_factory.html"
+    fpath = os.path.join(os.path.dirname(__file__), "templates", "app2_factory.html")
     if os.path.exists(fpath):
         with open(fpath, "r", encoding="utf-8") as f:
             return f.read()
@@ -1475,7 +1475,7 @@ def serve_app2():
 
 @app.get("/app3", response_class=HTMLResponse)
 def serve_app3():
-    fpath = "g:/digital business/diamond_erp/templates/app3_karigar.html"
+    fpath = os.path.join(os.path.dirname(__file__), "templates", "app3_karigar.html")
     if os.path.exists(fpath):
         with open(fpath, "r", encoding="utf-8") as f:
             return f.read()
@@ -1483,7 +1483,7 @@ def serve_app3():
 
 @app.get("/app4", response_class=HTMLResponse)
 def serve_app4():
-    fpath = "g:/digital business/diamond_erp/templates/app4_kamlesh.html"
+    fpath = os.path.join(os.path.dirname(__file__), "templates", "app4_kamlesh.html")
     if os.path.exists(fpath):
         with open(fpath, "r", encoding="utf-8") as f:
             return f.read()
@@ -1491,7 +1491,7 @@ def serve_app4():
 
 @app.get("/portfolio", response_class=HTMLResponse)
 def serve_portfolio():
-    fpath = "g:/digital business/diamond_erp/templates/portfolio.html"
+    fpath = os.path.join(os.path.dirname(__file__), "templates", "portfolio.html")
     if os.path.exists(fpath):
         with open(fpath, "r", encoding="utf-8") as f:
             return f.read()

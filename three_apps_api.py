@@ -1679,8 +1679,8 @@ def get_app4_monthly_rollover(month: Optional[str] = None):
 
 @router.get("/api/backup/download")
 def download_database_backup():
-    db_path = "g:/digital business/diamond_erp/diamond_hisab.db"
-    backup_dir = "g:/digital business/diamond_erp/backups"
+    db_path = os.path.join(os.path.dirname(__file__), "diamond_hisab.db")
+    backup_dir = os.path.join(os.path.dirname(__file__), "backups")
     import os
     os.makedirs(backup_dir, exist_ok=True)
     today_str = datetime.now().strftime("%Y-%m-%d_%H%M%S")
@@ -1694,8 +1694,8 @@ def download_database_backup():
 
 @router.get("/api/backup/excel")
 def download_excel_backup():
-    db_path = "g:/digital business/diamond_erp/diamond_hisab.db"
-    export_path = "g:/digital business/diamond_erp/diamond_hisab_export.xlsx"
+    db_path = os.path.join(os.path.dirname(__file__), "diamond_hisab.db")
+    export_path = os.path.join(os.path.dirname(__file__), "diamond_hisab_export.xlsx")
     import sqlite3
     conn = sqlite3.connect(db_path)
     
