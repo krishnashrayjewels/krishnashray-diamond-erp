@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="gu" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>App 1: અંદાજિત રફ ડિપાર્ટમેન્ટ (Shailesh)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background-color: #0b0f19; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.4); }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen pb-12">
+
+  <!-- TOP APP SWITCHER NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-3 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center space-x-2">
+        <span class="text-xl">💎</span>
+        <div>
+          <span class="font-bold text-white text-xs sm:text-sm tracking-wide">KRISHNASHRAY JEWELS</span>
+          <span class="block text-[10px] text-cyan-400 font-semibold">App 1 • શૈલેષભાઈ (અંદાજિત રફ વિભાગ)</span>
+        </div>
+      </div>
+
+      <!-- Universal Backup & Excel Export -->
+      <div class="flex items-center gap-1.5 mr-1">
+        <a href="/api/backup/download" class="px-2.5 py-1.5 rounded-lg bg-emerald-700/90 hover:bg-emerald-600 text-white text-[11px] font-bold shadow flex items-center gap-1 transition" title="સંપૂર્ણ ડેટાબેઝ બેકઅપ ફાઈલ ડાઉનલોડ કરો">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>📥 બેકઅપ (.db)</span>
+        </a>
+        <a href="/api/backup/excel" class="px-2.5 py-1.5 rounded-lg bg-teal-700/90 hover:bg-teal-600 text-white text-[11px] font-bold shadow flex items-center gap-1 transition" title="બધા ખાતાઓ એક્સેલ શીટમાં ડાઉનલોડ કરો">
+          <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+          <span>📊 Excel</span>
+        </a>
+      </div>
+
+      <!-- Quick App Switcher Tabs -->
+      <nav class="flex items-center space-x-1.5 overflow-x-auto text-[11px] font-semibold py-1">
+        <a href="/app1" class="px-2.5 py-1.5 rounded-lg bg-cyan-600 text-white shadow flex items-center gap-1 whitespace-nowrap">
+          <span>🏢 App 1: અંદાજિત રફ</span>
+        </a>
+        <a href="/app2" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏭 App 2: રિયલ રિઝલ્ટ & વેચાણ</span>
+        </a>
+        <a href="/app3" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏭 App 3: મેન્યુફેક્ચરિંગ યુનિટ ખર્ચ</span>
+        </a>
+        <a href="/app4" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>💎 App 4: કમલેશ ટ્રેડિંગ</span>
+        </a>
+        <a href="/portfolio" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-amber-400 hover:text-amber-300 transition flex items-center gap-1 whitespace-nowrap">
+          <span>📊 પોર્ટફોલિયો</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
+    <!-- APP 1 HEADER BANNER -->
+    <div class="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-500/30 bg-gradient-to-r from-cyan-950/40 via-slate-900 to-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold uppercase">Dedicated For Shailesh</span>
+          <span class="text-xs text-slate-400">1st App</span>
+        </div>
+        <h1 class="text-lg sm:text-2xl font-black text-white mt-1 flex items-center gap-2">
+          <i data-lucide="gem" class="w-6 h-6 text-cyan-400"></i>
+          <span>Andajit Rough Department (અંદાજિત રફ ખાતું)</span>
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">નવી રફ આવે ત્યારે વજન, ભાવ, નંગ અને ₹૪૦/₹૫૦ લેખે મજૂરી અને પડતરની લાઈવ ગણતરી</p>
+      </div>
+
+      <button onclick="openNewLotModal()" class="flex items-center justify-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-cyan-950 transition">
+        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+        <span>+ Add Andajit Rough Lot (નવી રફ)</span>
+      </button>
+    </div>
+
+    <!-- KPI STATS CARDS -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+      <div class="glass-card p-3 rounded-xl border border-slate-800">
+        <span class="text-slate-400 text-[11px]">Total Rough Lots</span>
+        <p id="statTotalLots" class="text-lg font-bold text-white mt-0.5">0</p>
+      </div>
+      <div class="glass-card p-3 rounded-xl border border-slate-800">
+        <span class="text-slate-400 text-[11px]">Total Rough Weight</span>
+        <p id="statTotalCarat" class="text-lg font-bold text-cyan-400 mt-0.5">0.00 ct</p>
+      </div>
+      <div class="glass-card p-3 rounded-xl border border-slate-800">
+        <span class="text-slate-400 text-[11px]">Total Rough Investment</span>
+        <p id="statTotalAmount" class="text-lg font-bold text-rose-400 mt-0.5">₹0</p>
+      </div>
+      <div class="glass-card p-3 rounded-xl border border-slate-800">
+        <span class="text-slate-400 text-[11px]">Total Est Pieces</span>
+        <p id="statTotalPieces" class="text-lg font-bold text-emerald-400 mt-0.5">0 pcs</p>
+      </div>
+    </div>
+
+    <!-- QUICK ROUGH ESTIMATE CALCULATOR BAR -->
+    <div class="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-cyan-300">
+          <i data-lucide="calculator" class="w-4 h-4 text-cyan-400"></i>
+          <span>Live Rough Calculator (ગણતરી કેલ્ક્યુલેટર)</span>
+        </div>
+        <span class="text-[10px] text-slate-400">ખરીદતા પહેલા અહીં ભાવ-પડતર જોઈ શકો છો</span>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+        <div>
+          <label class="text-[10px] text-slate-400 font-semibold">Rough Carat (વજન)</label>
+          <input type="number" step="0.01" id="qcCarat" value="100" oninput="calcQuick('carat')" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
+        </div>
+        <div>
+          <label class="text-[10px] text-slate-400 font-semibold">Price (ભાવ ₹/ct)</label>
+          <input type="number" step="1" id="qcRate" value="2500" oninput="calcQuick()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
+        </div>
+        <div>
+          <label class="text-[10px] text-slate-400 font-semibold">Chhadti (ચઢતી Pcs/Ct)</label>
+          <input type="number" step="1" id="qcChhadti" value="50" oninput="calcQuick('chhadti')" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
+        </div>
+        <div>
+          <label class="text-[10px] text-emerald-400 font-semibold">Pieces (અંદાજ નંગ)</label>
+          <input type="number" step="1" id="qcPieces" value="5000" oninput="calcQuick('pieces')" class="w-full bg-slate-900 border border-emerald-500/50 rounded-lg p-2 text-emerald-300 font-bold">
+        </div>
+        <div>
+          <label class="text-[10px] text-amber-400 font-semibold">Est. Polish Wt (તૈયાર ct)</label>
+          <input type="number" step="0.01" id="qcPolish" value="30.00" oninput="calcQuick('polish')" class="w-full bg-slate-900 border border-amber-500/50 rounded-lg p-2 text-amber-300 font-bold">
+        </div>
+      </div>
+
+      <!-- Calculator Live Output Grid (Exact columns from user note!) -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 p-3 bg-slate-950/80 border border-slate-800 rounded-xl text-center text-xs">
+        <div>
+          <span class="text-[10px] text-slate-400">Total Rough</span>
+          <p id="qcOutTotal" class="font-bold text-rose-400 text-xs mt-0.5">₹2,50,000</p>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-400">40 Labour</span>
+          <p id="qcOutLab40" class="font-bold text-orange-400 text-xs mt-0.5">₹2,00,000</p>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-400">50 Labour</span>
+          <p id="qcOutLab50" class="font-bold text-cyan-400 text-xs mt-0.5">₹2,50,000</p>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-400">Est. Polish Weight</span>
+          <p id="qcOutPolish" class="font-bold text-white text-xs mt-0.5">30.00 ct</p>
+        </div>
+        <div class="p-1 rounded-lg bg-emerald-950/30 border border-emerald-800/40">
+          <span class="text-[10px] text-emerald-300 font-bold">40 Labour Cost / ct</span>
+          <p id="qcOutCost40" class="font-black text-emerald-400 text-sm mt-0.5">₹15,000 / ct</p>
+          <span id="qcOutCost40Sub" class="text-[9px] text-slate-400 block">(કુલ: ₹4,50,000)</span>
+        </div>
+        <div class="p-1 rounded-lg bg-amber-950/30 border border-amber-800/40">
+          <span class="text-[10px] text-amber-300 font-bold">50 Labour Cost / ct</span>
+          <p id="qcOutCost50" class="font-black text-amber-400 text-sm mt-0.5">₹16,667 / ct</p>
+          <span id="qcOutCost50Sub" class="text-[9px] text-slate-400 block">(કુલ: ₹5,00,000)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- GOOGLE SHEETS STYLE DATA TABLE (EXACTLY MATCHING NOTEBOOK COLUMNS) -->
+    <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="table" class="w-4 h-4 text-cyan-400"></i>
+            <span>* Aandajit Rough Register (ગૂગલ શીટ વ્યુ) *</span>
+          </h2>
+          <p class="text-[10px] text-slate-400">તારીખ, વજન, ભાવ, નંગ, મુદત, કુલ, ૪૦ મજૂરી, ૫૦ મજૂરી, તૈયાર વજન, ૪૦ પડતર/ct, ૫૦ પડતર/ct</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-[11px] text-slate-400 font-semibold whitespace-nowrap">મહિનો:</label>
+          <select id="app1MonthSelect" onchange="onMonthChangeApp1()" class="bg-slate-900 border border-slate-700 text-cyan-300 font-bold rounded-lg px-2.5 py-1 text-xs">
+            <option value="all">બધા મહિના (All)</option>
+            <option value="2026-11">2026-11 (નવેમ્બર)</option>
+            <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
+            <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
+            <option value="2027-02">2027-02 (ફેબ્રુઆરી)</option>
+            <option value="2027-03">2027-03 (માર્ચ)</option>
+          </select>
+          <input type="text" id="searchInput" oninput="filterLots()" placeholder="🔍 Search Lot No..." class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 w-40">
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-[10px] text-slate-400">
+        <span>💡 ઉપર-નીચે કે ડાબે-જમણે જોવા ટેબલની અંદર સ્ક્રોલ કરો:</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="scrollBox('app1RoughScroll', -260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+          <button type="button" onclick="scrollBox('app1RoughScroll', 260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+        </div>
+      </div>
+      <div id="app1RoughScroll" class="overflow-x-auto overflow-y-auto max-h-[390px] rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead class="bg-slate-900/95 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+            <tr>
+              <th class="py-2.5 px-3">Date</th>
+              <th class="py-2.5 px-3">Lot No</th>
+              <th class="py-2.5 px-3 text-cyan-200">પાર્ટી & દલાલ</th>
+              <th class="py-2.5 px-3">Carat (wt)</th>
+              <th class="py-2.5 px-3">Price</th>
+              <th class="py-2.5 px-3">Pieces</th>
+              <th class="py-2.5 px-3">Terms</th>
+              <th class="py-2.5 px-3">Total (₹)</th>
+              <th class="py-2.5 px-3 text-orange-300">40 Labour</th>
+              <th class="py-2.5 px-3 text-cyan-300">50 Labour</th>
+              <th class="py-2.5 px-3 text-white">Weight (તૈયાર ct)</th>
+              <th class="py-2.5 px-3 text-emerald-300 font-bold">40 Labour Cost</th>
+              <th class="py-2.5 px-3 text-amber-300 font-bold">50 Labour Cost</th>
+              <th class="py-2.5 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="lotsTableBody" class="divide-y divide-slate-800/60 font-medium font-mono text-[11px]"></tbody>
+          <tfoot id="lotsTableFoot" class="bg-slate-900 border-t-2 border-cyan-500/50 font-bold font-mono text-[11px] sticky bottom-0 text-white">
+            <!-- Dynamic totals -->
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: ADD ANDAJIT ROUGH LOT -->
+  <div id="newLotModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card rounded-2xl w-full max-w-lg border border-cyan-600/50 p-5 space-y-4 shadow-2xl bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-xl bg-cyan-950 border border-cyan-600 text-cyan-400 flex items-center justify-center font-bold text-xs">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-white">Add Aandajit Rough Lot (નવી રફ ખરીદી)</h3>
+            <p class="text-[10px] text-slate-400">For Shailesh First App</p>
+          </div>
+        </div>
+        <button onclick="closeModal('newLotModal')" class="p-1 text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form onsubmit="submitNewLot(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date (તારીખ)</label>
+            <input type="date" id="lotDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-cyan-400">Lot No (લોટ નં)</label>
+            <input type="text" id="lotNo" required placeholder="LOT-101" class="w-full bg-slate-950 border border-cyan-700/60 rounded-xl p-2 text-xs text-cyan-300 font-bold uppercase">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">પાર્ટીનું નામ (Supplier Party)</label>
+            <input type="text" id="lotParty" required placeholder="દા.ત. સુરત જેમ્સ / માર્કેટ રફ" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-amber-300">દલાલ / બ્રોકર (Broker Name)</label>
+            <input type="text" id="lotBroker" placeholder="દા.ત. રમેશભાઈ દલાલ (જો હોય તો)" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-amber-200">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Carat (વજન)</label>
+            <input type="number" step="0.01" id="lotCarat" oninput="onModalCaratChange()" required placeholder="100.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Price (ભાવ ₹/ct)</label>
+            <input type="number" step="1" id="lotRate" oninput="calcModalLive()" required placeholder="2500" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Chhadti (ચઢતી)</label>
+            <input type="number" step="0.1" id="lotChhadti" oninput="onModalChhadtiChange()" value="50" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
+            <span class="text-[9px] text-slate-400">૧ કેરેટના નંગ</span>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-emerald-400">Pieces (નંગ)</label>
+            <input type="number" id="lotPieces" oninput="onModalPiecesChange()" placeholder="Auto: Carat x Chhadti" class="w-full bg-slate-950 border border-emerald-500/50 rounded-xl p-2 text-xs text-emerald-300 font-bold">
+            <span class="text-[9px] text-slate-400">વજન × ચઢતી</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-amber-400">Est. Polish Weight (તૈયાર વજન ct)</label>
+            <input type="number" step="0.01" id="lotEstPolish" oninput="calcModalLive()" required placeholder="30.00" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl p-2 text-xs text-amber-300 font-bold">
+            <span class="text-[9px] text-slate-400">અંદાજિત તૈયાર પોલિશ કેરેટ</span>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Terms (મુદત દિવસ)</label>
+            <input type="number" id="lotTerms" value="30" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+          </div>
+        </div>
+
+        <!-- Live Calculation Preview in Modal -->
+        <div class="p-3 bg-slate-950/90 border border-slate-800 rounded-xl space-y-1.5 text-[11px] font-mono">
+          <div class="flex justify-between text-slate-400"><span>Total Rough Amount:</span><span id="mTotal" class="font-bold text-rose-400">₹0</span></div>
+          <div class="flex justify-between text-slate-400"><span>40 Labour (નંગ x ₹૪૦):</span><span id="mLab40" class="font-bold text-orange-400">₹0</span></div>
+          <div class="flex justify-between text-slate-400"><span>50 Labour (નંગ x ₹૫૦):</span><span id="mLab50" class="font-bold text-cyan-400">₹0</span></div>
+          <div class="flex justify-between text-emerald-300 border-t border-slate-800 pt-1 font-bold">
+            <span>40 Labour Cost / ct (કુલ પડતર ÷ તૈયાર વજન):</span>
+            <span id="mCost40PerCt" class="font-black text-emerald-400 text-xs">₹0 / ct</span>
+          </div>
+          <div class="flex justify-between text-slate-400 text-[10px]">
+            <span>&nbsp;&nbsp;↳ ૪૦ કુલ પડતર રકમ:</span><span id="mCost40Total">₹0</span>
+          </div>
+          <div class="flex justify-between text-amber-300 font-bold">
+            <span>50 Labour Cost / ct (કુલ પડતર ÷ તૈયાર વજન):</span>
+            <span id="mCost50PerCt" class="font-black text-amber-400 text-xs">₹0 / ct</span>
+          </div>
+          <div class="flex justify-between text-slate-400 text-[10px]">
+            <span>&nbsp;&nbsp;↳ ૫૦ કુલ પડતર રકમ:</span><span id="mCost50Total">₹0</span>
+          </div>
+        </div>
+
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-cyan-600 hover:bg-cyan-500 rounded-xl text-white font-bold text-xs shadow transition">
+            Save Andajit Rough Lot (સેવ કરો)
+          </button>
+          <button type="button" onclick="closeModal('newLotModal')" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 text-xs">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- MODAL 2: EDIT ANDAJIT ROUGH LOT -->
+  <div id="editLotModalApp1" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card rounded-2xl w-full max-w-lg border border-amber-500/50 p-5 space-y-4 shadow-2xl bg-slate-900 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-xl bg-amber-950 border border-amber-600 text-amber-400 flex items-center justify-center font-bold text-xs">
+            <i data-lucide="edit-3" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-white">Edit Rough Lot (રફ એન્ટ્રી સુધારો)</h3>
+            <p id="editLotModalSubtitle" class="text-[10px] text-amber-400">LOT-XXX</p>
+          </div>
+        </div>
+        <button onclick="closeModal('editLotModalApp1')" class="p-1 text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form onsubmit="submitEditLotApp1(event)" class="space-y-3">
+        <input type="hidden" id="editLotId">
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date (તારીખ)</label>
+            <input type="date" id="editLotDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-cyan-400">Lot No (લોટ નં)</label>
+            <input type="text" id="editLotNo" required class="w-full bg-slate-950 border border-cyan-700/60 rounded-xl p-2 text-xs text-cyan-300 font-bold uppercase">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">પાર્ટીનું નામ (Supplier Party)</label>
+            <input type="text" id="editLotParty" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-amber-300">દલાલ / બ્રોકર (Broker)</label>
+            <input type="text" id="editLotBroker" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-amber-200">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Carat (વજન)</label>
+            <input type="number" step="0.01" id="editLotCarat" oninput="onEditModalCaratChange()" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Price (ભાવ ₹/ct)</label>
+            <input type="number" step="1" id="editLotRate" oninput="calcEditModalLive()" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Chhadti (ચઢતી)</label>
+            <input type="number" step="0.1" id="editLotChhadti" oninput="onEditModalChhadtiChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-emerald-400">Pieces (નંગ)</label>
+            <input type="number" id="editLotPieces" oninput="onEditModalPiecesChange()" class="w-full bg-slate-950 border border-emerald-500/50 rounded-xl p-2 text-xs text-emerald-300 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-amber-400">Est. Polish Wt (તૈયાર ct)</label>
+            <input type="number" step="0.01" id="editLotEstPolish" oninput="calcEditModalLive()" required class="w-full bg-slate-950 border border-amber-500/50 rounded-xl p-2 text-xs text-amber-300 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Terms (મુદત દિવસ)</label>
+            <input type="number" id="editLotTerms" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-amber-300">સુધારનાર કોણ છે? (Edited By)</label>
+            <select id="editUserApp1" class="w-full bg-slate-950 border border-amber-600/60 rounded-xl p-2 text-xs text-amber-300 font-bold">
+              <option value="Shailesh Bhai">Shailesh Bhai</option>
+              <option value="Kamlesh Dobariya">Kamlesh Dobariya</option>
+              <option value="Pappa (Senior)">Pappa (Senior)</option>
+              <option value="Dinesh (Manager)">Dinesh (Manager)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">સુધારવાનું કારણ (Reason)</label>
+            <input type="text" id="editReasonApp1" placeholder="દા.ત. વજનમાં ભૂલ હતી / ચઢતી સુધારી" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+          </div>
+        </div>
+
+        <!-- Live Cost Preview in Edit Modal -->
+        <div class="p-3 bg-slate-950/90 border border-slate-800 rounded-xl space-y-1 text-[11px] font-mono">
+          <div class="flex justify-between text-slate-400"><span>Rough Total:</span><span id="editTotal" class="font-bold text-rose-400">₹0</span></div>
+          <div class="flex justify-between text-slate-400"><span>40 Labour (નંગ x ૪૦):</span><span id="editLab40" class="font-bold text-orange-400">₹0</span></div>
+          <div class="flex justify-between text-slate-400"><span>50 Labour (નંગ x ૫૦):</span><span id="editLab50" class="font-bold text-cyan-400">₹0</span></div>
+          <div class="flex justify-between text-emerald-300 border-t border-slate-800 pt-1 font-bold">
+            <span>40 Cost / ct:</span><span id="editCost40">₹0 / ct</span>
+          </div>
+          <div class="flex justify-between text-amber-300 font-bold">
+            <span>50 Cost / ct:</span><span id="editCost50">₹0 / ct</span>
+          </div>
+        </div>
+
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-amber-600 hover:bg-amber-500 rounded-xl text-white font-bold text-xs shadow transition">
+            Save Updates (સુધારો સેવ કરો)
+          </button>
+          <button type="button" onclick="closeModal('editLotModalApp1')" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 text-xs">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- MODAL 3: ROUGH LOT PARTIAL PAYMENT (AUTO-SYNC TO APP 2 FACTORY CASHBOOK) -->
+  <div id="payRoughModal1" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card rounded-2xl w-full max-w-sm border border-emerald-500/50 p-5 space-y-3.5 shadow-2xl bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div>
+          <h3 class="font-bold text-sm text-white">રફ પાર્ટી પેમેન્ટ (Partial Pay)</h3>
+          <p id="payRoughSub1" class="text-[10px] text-emerald-400">LOT-XXX</p>
+        </div>
+        <button onclick="closeModal('payRoughModal1')" class="p-1 text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono space-y-1">
+        <div class="flex justify-between text-slate-400"><span>કુલ રફ રકમ:</span><span id="payRoughTot1" class="text-white font-bold">₹0</span></div>
+        <div class="flex justify-between text-emerald-400"><span>અત્યાર સુધી ચૂકવેલ:</span><span id="payRoughPaid1" class="font-bold">₹0</span></div>
+        <div class="flex justify-between text-amber-400 border-t border-slate-800 pt-1"><span>બાકી રકમ:</span><span id="payRoughBal1" class="font-black">₹0</span></div>
+      </div>
+      <form onsubmit="submitPayRough1(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="payRoughLotId1">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold">તારીખ</label>
+            <input type="date" id="payRoughDate1" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold">માધ્યમ (Mode)</label>
+            <select id="payRoughMode1" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+              <option value="Cash">Cash (રોકડ)</option>
+              <option value="Angadiya">Angadiya</option>
+              <option value="Bank">Bank / RTGS</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] text-emerald-400 font-bold">આજની ચૂકવણી રકમ (₹)</label>
+          <input type="number" step="1" id="payRoughAmt1" required class="w-full bg-slate-950 border border-emerald-600/60 rounded-xl p-2 text-emerald-300 font-bold text-sm">
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-300 font-semibold">નોંધ (Notes)</label>
+          <input type="text" id="payRoughNote1" placeholder="દા.ત. હપ્તો ૧ - આંગડિયા" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+        </div>
+        <p class="text-[10px] text-cyan-300 bg-cyan-950/40 border border-cyan-800/40 p-2 rounded-lg">
+          🔄 આ પેમેન્ટ આપમેળે **App 2 ફેક્ટરી રોજમેળ (જાવક)** માં નોંધાઈ જશે!
+        </p>
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-white font-bold text-xs shadow">પેમેન્ટ સેવ કરો</button>
+          <button type="button" onclick="closeModal('payRoughModal1')" class="px-4 py-2.5 bg-slate-800 rounded-xl text-slate-300 text-xs">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function scrollBox(id, px) { const el = document.getElementById(id); if (el) el.scrollBy({ left: px, behavior: 'smooth' }); }
+
+    let allLots = [];
+
+    document.addEventListener("DOMContentLoaded", () => {
+      lucide.createIcons();
+      document.getElementById('lotDate').value = new Date().toISOString().split('T')[0];
+      calcQuick();
+      loadLots();
+    });
+
+    function calcQuick(source) {
+      const carat = parseFloat(document.getElementById('qcCarat').value) || 0;
+      const rate = parseFloat(document.getElementById('qcRate').value) || 0;
+      let chhadti = parseFloat(document.getElementById('qcChhadti').value) || 0;
+      let pieces = parseInt(document.getElementById('qcPieces').value) || 0;
+      let polish = parseFloat(document.getElementById('qcPolish').value) || 0;
+
+      if (source === 'carat' || source === 'chhadti') {
+        pieces = Math.round(carat * chhadti);
+        document.getElementById('qcPieces').value = pieces;
+        if (source === 'carat') {
+          polish = Math.round(carat * 0.30 * 100) / 100;
+          document.getElementById('qcPolish').value = polish.toFixed(2);
+        }
+      } else if (source === 'pieces') {
+        chhadti = carat > 0 ? (Math.round((pieces / carat) * 10) / 10) : 50;
+        document.getElementById('qcChhadti').value = chhadti;
+      }
+
+      if (polish <= 0) {
+        polish = Math.round(carat * 0.30 * 100) / 100;
+      }
+
+      const total = round(carat * rate);
+      const lab40 = round(pieces * 40);
+      const lab50 = round(pieces * 50);
+      const cost40 = total + lab40;
+      const cost50 = total + lab50;
+      const cost40PerCt = polish > 0 ? Math.round(cost40 / polish) : 0;
+      const cost50PerCt = polish > 0 ? Math.round(cost50 / polish) : 0;
+
+      document.getElementById('qcOutTotal').textContent = `₹${total.toLocaleString('en-IN')}`;
+      document.getElementById('qcOutLab40').textContent = `₹${lab40.toLocaleString('en-IN')}`;
+      document.getElementById('qcOutLab50').textContent = `₹${lab50.toLocaleString('en-IN')}`;
+      document.getElementById('qcOutPolish').textContent = `${polish.toFixed(2)} ct`;
+      document.getElementById('qcOutCost40').textContent = `₹${cost40PerCt.toLocaleString('en-IN')} / ct`;
+      document.getElementById('qcOutCost40Sub').textContent = `(કુલ: ₹${cost40.toLocaleString('en-IN')})`;
+      document.getElementById('qcOutCost50').textContent = `₹${cost50PerCt.toLocaleString('en-IN')} / ct`;
+      document.getElementById('qcOutCost50Sub').textContent = `(કુલ: ₹${cost50.toLocaleString('en-IN')})`;
+    }
+
+    function onModalCaratChange() {
+      const carat = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const chhadti = parseFloat(document.getElementById('lotChhadti').value) || 50;
+      document.getElementById('lotPieces').value = Math.round(carat * chhadti);
+      document.getElementById('lotEstPolish').value = (carat * 0.30).toFixed(2);
+      calcModalLive();
+    }
+
+    function onModalChhadtiChange() {
+      const carat = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const chhadti = parseFloat(document.getElementById('lotChhadti').value) || 0;
+      document.getElementById('lotPieces').value = Math.round(carat * chhadti);
+      calcModalLive();
+    }
+
+    function onModalPiecesChange() {
+      const carat = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const pieces = parseInt(document.getElementById('lotPieces').value) || 0;
+      if (carat > 0) {
+        document.getElementById('lotChhadti').value = (Math.round((pieces / carat) * 10) / 10);
+      }
+      calcModalLive();
+    }
+
+    function calcModalLive() {
+      const carat = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const rate = parseFloat(document.getElementById('lotRate').value) || 0;
+      const chhadti = parseFloat(document.getElementById('lotChhadti').value) || 0;
+      let pieces = parseInt(document.getElementById('lotPieces').value);
+      let polish = parseFloat(document.getElementById('lotEstPolish').value);
+
+      if (isNaN(pieces) || pieces <= 0) {
+        pieces = Math.round(carat * chhadti);
+      }
+      if (isNaN(polish) || polish <= 0) {
+        polish = Math.round(carat * 0.30 * 100) / 100;
+      }
+
+      const total = round(carat * rate);
+      const lab40 = round(pieces * 40);
+      const lab50 = round(pieces * 50);
+      const cost40 = total + lab40;
+      const cost50 = total + lab50;
+      const cost40PerCt = polish > 0 ? Math.round(cost40 / polish) : 0;
+      const cost50PerCt = polish > 0 ? Math.round(cost50 / polish) : 0;
+
+      document.getElementById('mTotal').textContent = `₹${total.toLocaleString('en-IN')}`;
+      document.getElementById('mLab40').textContent = `₹${lab40.toLocaleString('en-IN')}`;
+      document.getElementById('mLab50').textContent = `₹${lab50.toLocaleString('en-IN')}`;
+      document.getElementById('mCost40PerCt').textContent = `₹${cost40PerCt.toLocaleString('en-IN')} / ct`;
+      document.getElementById('mCost40Total').textContent = `₹${cost40.toLocaleString('en-IN')}`;
+      document.getElementById('mCost50PerCt').textContent = `₹${cost50PerCt.toLocaleString('en-IN')} / ct`;
+      document.getElementById('mCost50Total').textContent = `₹${cost50.toLocaleString('en-IN')}`;
+    }
+
+    let selectedMonthApp1 = 'all';
+
+    function onMonthChangeApp1() {
+      selectedMonthApp1 = document.getElementById('app1MonthSelect').value;
+      loadLots();
+    }
+
+    async function loadLots() {
+      try {
+        const url = selectedMonthApp1 && selectedMonthApp1 !== 'all' ? `/api/app1/lots?month=${selectedMonthApp1}` : '/api/app1/lots';
+        const res = await fetch(url);
+        const data = await res.json();
+        allLots = data.lots || [];
+        renderTable(allLots);
+        updateStats(allLots);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function openEditLotModal(lotId) {
+      const lot = allLots.find(l => l.id === lotId);
+      if (!lot) return;
+
+      document.getElementById('editLotId').value = lot.id;
+      document.getElementById('editLotModalSubtitle').textContent = `${lot.lot_no} (${lot.rough_carat} ct @ ₹${lot.rate})`;
+      document.getElementById('editLotDate').value = lot.date || new Date().toISOString().split('T')[0];
+      document.getElementById('editLotNo').value = lot.lot_no;
+      document.getElementById('editLotParty').value = lot.party_name || '';
+      document.getElementById('editLotBroker').value = lot.broker_name || '';
+      document.getElementById('editLotCarat').value = lot.rough_carat;
+      document.getElementById('editLotRate').value = lot.rate;
+      document.getElementById('editLotChhadti').value = lot.chhadti || 50;
+      document.getElementById('editLotPieces').value = lot.pieces || lot.est_pcs || Math.round(lot.rough_carat * 50);
+      document.getElementById('editLotEstPolish').value = lot.est_polish_carat || (lot.rough_carat * 0.30).toFixed(2);
+      document.getElementById('editLotTerms').value = lot.terms_days || 30;
+      document.getElementById('editReasonApp1').value = '';
+
+      calcEditModalLive();
+      openModal('editLotModalApp1');
+    }
+
+    function onEditModalCaratChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const chhadti = parseFloat(document.getElementById('editLotChhadti').value) || 50;
+      if (ct > 0) {
+        document.getElementById('editLotPieces').value = Math.round(ct * chhadti);
+        document.getElementById('editLotEstPolish').value = (ct * 0.30).toFixed(2);
+      }
+      calcEditModalLive();
+    }
+
+    function onEditModalChhadtiChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const chhadti = parseFloat(document.getElementById('editLotChhadti').value) || 0;
+      if (ct > 0 && chhadti > 0) {
+        document.getElementById('editLotPieces').value = Math.round(ct * chhadti);
+      }
+      calcEditModalLive();
+    }
+
+    function onEditModalPiecesChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const pcs = parseInt(document.getElementById('editLotPieces').value) || 0;
+      if (ct > 0 && pcs > 0) {
+        document.getElementById('editLotChhadti').value = (pcs / ct).toFixed(1);
+      }
+      calcEditModalLive();
+    }
+
+    function calcEditModalLive() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const rate = parseFloat(document.getElementById('editLotRate').value) || 0;
+      const pcs = parseInt(document.getElementById('editLotPieces').value) || 0;
+      const estPol = parseFloat(document.getElementById('editLotEstPolish').value) || (ct * 0.30);
+
+      const roughTot = Math.round(ct * rate);
+      const lab40 = Math.round(pcs * 40);
+      const lab50 = Math.round(pcs * 50);
+      const cost40 = roughTot + lab40;
+      const cost50 = roughTot + lab50;
+      const perCt40 = estPol > 0 ? Math.round(cost40 / estPol) : 0;
+      const perCt50 = estPol > 0 ? Math.round(cost50 / estPol) : 0;
+
+      document.getElementById('editTotal').textContent = `₹${roughTot.toLocaleString('en-IN')}`;
+      document.getElementById('editLab40').textContent = `₹${lab40.toLocaleString('en-IN')}`;
+      document.getElementById('editLab50').textContent = `₹${lab50.toLocaleString('en-IN')}`;
+      document.getElementById('editCost40').textContent = `₹${perCt40.toLocaleString('en-IN')} / ct (કુલ: ₹${cost40.toLocaleString('en-IN')})`;
+      document.getElementById('editCost50').textContent = `₹${perCt50.toLocaleString('en-IN')} / ct (કુલ: ₹${cost50.toLocaleString('en-IN')})`;
+    }
+
+    async function submitEditLotApp1(e) {
+      e.preventDefault();
+      const lotId = document.getElementById('editLotId').value;
+      const lotNo = document.getElementById('editLotNo').value.trim();
+      const payload = {
+        date: document.getElementById('editLotDate').value,
+        lot_no: lotNo,
+        party_name: document.getElementById('editLotParty').value.trim() || 'Market Rough',
+        broker_name: document.getElementById('editLotBroker').value.trim(),
+        rough_carat: parseFloat(document.getElementById('editLotCarat').value) || 0,
+        rate: parseFloat(document.getElementById('editLotRate').value) || 0,
+        chhadti: parseFloat(document.getElementById('editLotChhadti').value) || 50,
+        pieces: parseInt(document.getElementById('editLotPieces').value) || 0,
+        est_polish_carat: parseFloat(document.getElementById('editLotEstPolish').value) || 0,
+        terms_days: parseInt(document.getElementById('editLotTerms').value) || 30,
+        edited_by: document.getElementById('editUserApp1').value,
+        edit_reason: document.getElementById('editReasonApp1').value.trim()
+      };
+
+      try {
+        const res = await fetch(`/api/app1/lots/${lotId}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("લોટ અપડેટ કરવામાં ભૂલ આવી.");
+        closeModal('editLotModalApp1');
+        alert(`✅ રફ લોટ ${lotNo} સફળતાપૂર્વક સુધારી લેવાયો છે અને ✏️ સુધારેલ બેજ સાથે નોંધાઈ ગયો છે!`);
+        await loadLots();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function updateStats(lots) {
+      document.getElementById('statTotalLots').textContent = lots.length;
+      const totalCarat = lots.reduce((acc, l) => acc + (parseFloat(l.rough_carat) || 0), 0);
+      const totalAmt = lots.reduce((acc, l) => acc + (parseFloat(l.total_rough_amount) || 0), 0);
+      const totalPcs = lots.reduce((acc, l) => acc + (parseInt(l.pieces) || 0), 0);
+
+      document.getElementById('statTotalCarat').textContent = `${totalCarat.toFixed(2)} ct`;
+      document.getElementById('statTotalAmount').textContent = `₹${Math.round(totalAmt).toLocaleString('en-IN')}`;
+      document.getElementById('statTotalPieces').textContent = `${totalPcs.toLocaleString('en-IN')} pcs`;
+    }
+
+    function filterLots() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+      const filtered = allLots.filter(l => !q || (l.lot_no && l.lot_no.toLowerCase().includes(q)));
+      renderTable(filtered);
+    }
+
+    function renderTable(lots) {
+      const tbody = document.getElementById('lotsTableBody');
+      const tfoot = document.getElementById('lotsTableFoot');
+      if (!lots.length) {
+        tbody.innerHTML = '<tr><td colspan="14" class="py-8 text-center text-slate-500 font-sans text-xs">હજુ કોઈ રફ લોટ મળ્યો નથી. "+ Add Andajit Rough Lot" પર ક્લિક કરીને નવો લોટ બનાવો.</td></tr>';
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+      }
+
+      tbody.innerHTML = lots.map(l => {
+        const roughCt = parseFloat(l.rough_carat) || 0;
+        const rateVal = parseFloat(l.rate) || 0;
+        const totalRough = parseFloat(l.total_rough_amount || l.total) || Math.round(roughCt * rateVal);
+        const paidAmt = parseFloat(l.paid_amount) || 0;
+        const balAmt = (l.balance_amount !== undefined && l.balance_amount !== null) ? parseFloat(l.balance_amount) : Math.max(0, totalRough - paidAmt);
+        const estPol = parseFloat(l.est_polish_carat) || (roughCt * 0.3);
+        const cost40 = parseFloat(l.cost40) || (totalRough + (parseFloat(l.labour40) || 0));
+        const cost50 = parseFloat(l.cost50) || (totalRough + (parseFloat(l.labour50) || 0));
+        const cost40PerCt = l.cost40_per_ct ? Math.round(l.cost40_per_ct) : (estPol > 0 ? Math.round(cost40 / estPol) : 0);
+        const cost50PerCt = l.cost50_per_ct ? Math.round(l.cost50_per_ct) : (estPol > 0 ? Math.round(cost50 / estPol) : 0);
+
+        return `
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.date}</td>
+            <td class="py-2.5 px-3 font-bold text-cyan-400 whitespace-nowrap">
+              ${l.lot_no}
+              ${l.is_edited ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 ml-1 whitespace-nowrap" title="સુધારનાર: ${l.edited_by || '-'} (${l.edited_at || '-'})">✏️ સુધારેલ</span>` : ''}
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="font-bold text-white">${l.party_name || '-'}</span>
+              <span class="block text-[9px] text-amber-300">દલાલ: ${l.broker_name || '-'}</span>
+            </td>
+            <td class="py-2.5 px-3 text-white whitespace-nowrap">${roughCt.toFixed(2)} ct</td>
+            <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">₹${Math.round(l.rate).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-emerald-400 whitespace-nowrap font-bold">${(l.pieces || 0).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.terms_days || 30}d</td>
+            <td class="py-2.5 px-3 font-bold text-rose-400 whitespace-nowrap">
+              ₹${Math.round(totalRough).toLocaleString('en-IN')}
+              ${balAmt <= 1 ? '<span class="block text-[9px] text-emerald-400 font-sans font-normal">✓ પૂર્ણ ચૂકવેલ</span>' : `<span class="block text-[9px] text-amber-300 font-sans font-normal">બાકી: ₹${Math.round(balAmt).toLocaleString('en-IN')}</span>`}
+            </td>
+            <td class="py-2.5 px-3 text-orange-400 whitespace-nowrap">₹${Math.round(l.labour40).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-cyan-300 whitespace-nowrap">₹${Math.round(l.labour50).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-white font-bold whitespace-nowrap">${estPol.toFixed(2)} ct</td>
+            <td class="py-2.5 px-3 text-emerald-400 whitespace-nowrap font-bold">
+              ₹${cost40PerCt.toLocaleString('en-IN')} / ct
+              <span class="text-[9px] text-slate-400 block font-normal">(કુલ: ₹${Math.round(l.cost40).toLocaleString('en-IN')})</span>
+            </td>
+            <td class="py-2.5 px-3 text-amber-400 whitespace-nowrap font-bold">
+              ₹${cost50PerCt.toLocaleString('en-IN')} / ct
+              <span class="text-[9px] text-slate-400 block font-normal">(કુલ: ₹${Math.round(l.cost50).toLocaleString('en-IN')})</span>
+            </td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+              ${balAmt > 1 ? `<button onclick="openPayRoughModal1(${l.id})" class="px-2 py-1 bg-emerald-600/30 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-300 hover:text-white rounded text-[10px] font-sans font-bold transition shadow">💸 પેમેન્ટ</button>` : ''}
+              <button onclick="openEditLotModal(${l.id})" class="px-2 py-1 bg-amber-600/30 hover:bg-amber-600 border border-amber-500/40 text-amber-300 hover:text-white rounded text-[10px] font-sans font-bold transition shadow">
+                ✏️ સુધારો
+              </button>
+              <a href="/app2" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded text-[10px] font-sans font-bold transition">
+                App 2 &rarr;
+              </a>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Calculate totals for footer
+      const totCarat = lots.reduce((acc, l) => acc + (parseFloat(l.rough_carat) || 0), 0);
+      const totPcs = lots.reduce((acc, l) => acc + (parseInt(l.pieces) || 0), 0);
+      const totAmt = lots.reduce((acc, l) => acc + (parseFloat(l.total_rough_amount || l.total) || ((parseFloat(l.rough_carat) || 0) * (parseFloat(l.rate) || 0))), 0);
+      const totLab40 = lots.reduce((acc, l) => acc + (parseFloat(l.labour40) || 0), 0);
+      const totLab50 = lots.reduce((acc, l) => acc + (parseFloat(l.labour50) || 0), 0);
+      const totPolish = lots.reduce((acc, l) => acc + (parseFloat(l.est_polish_carat) || ((parseFloat(l.rough_carat) || 0) * 0.3)), 0);
+      const totCost40 = lots.reduce((acc, l) => acc + (parseFloat(l.cost40) || 0), 0);
+      const totCost50 = lots.reduce((acc, l) => acc + (parseFloat(l.cost50) || 0), 0);
+      const avgCost40 = totPolish > 0 ? Math.round(totCost40 / totPolish) : 0;
+      const avgCost50 = totPolish > 0 ? Math.round(totCost50 / totPolish) : 0;
+
+      if (tfoot) {
+        tfoot.innerHTML = `
+          <tr class="py-3 bg-slate-900 border-t-2 border-cyan-500/50">
+            <td class="py-2.5 px-3 text-cyan-300">કુલ TOTAL</td>
+            <td class="py-2.5 px-3 text-white">${lots.length} Lots</td>
+            <td class="py-2.5 px-3 text-slate-400">-</td>
+            <td class="py-2.5 px-3 text-cyan-400 font-bold">${totCarat.toFixed(2)} ct</td>
+            <td class="py-2.5 px-3 text-slate-400">-</td>
+            <td class="py-2.5 px-3 text-emerald-400 font-bold">${totPcs.toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-slate-400">-</td>
+            <td class="py-2.5 px-3 text-rose-400 font-black">₹${Math.round(totAmt).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-orange-400 font-bold">₹${Math.round(totLab40).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-cyan-300 font-bold">₹${Math.round(totLab50).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-white font-bold">${totPolish.toFixed(2)} ct</td>
+            <td class="py-2.5 px-3 text-emerald-400 font-bold">₹${avgCost40.toLocaleString('en-IN')}/ct</td>
+            <td class="py-2.5 px-3 text-amber-400 font-black">₹${avgCost50.toLocaleString('en-IN')}/ct</td>
+            <td class="py-2.5 px-3 text-right text-slate-400">-</td>
+          </tr>
+        `;
+      }
+
+      lucide.createIcons();
+    }
+
+    function openNewLotModal() {
+      const qCarat = document.getElementById('qcCarat').value;
+      const qRate = document.getElementById('qcRate').value;
+      const qChhadti = document.getElementById('qcChhadti').value;
+      const qPieces = document.getElementById('qcPieces').value;
+      const qPolish = document.getElementById('qcPolish').value;
+
+      document.getElementById('lotCarat').value = qCarat;
+      document.getElementById('lotRate').value = qRate;
+      document.getElementById('lotChhadti').value = qChhadti;
+      document.getElementById('lotPieces').value = qPieces;
+      document.getElementById('lotEstPolish').value = qPolish;
+      document.getElementById('lotParty').value = '';
+      document.getElementById('lotBroker').value = '';
+      document.getElementById('lotNo').value = `LOT-${allLots.length + 101}`;
+      calcModalLive();
+      openModal('newLotModal');
+    }
+
+    async function submitNewLot(e) {
+      e.preventDefault();
+      const payload = {
+        date: document.getElementById('lotDate').value,
+        lot_no: document.getElementById('lotNo').value.trim().toUpperCase(),
+        party_name: document.getElementById('lotParty').value.trim() || 'Market Rough',
+        broker_name: document.getElementById('lotBroker').value.trim(),
+        rough_carat: parseFloat(document.getElementById('lotCarat').value),
+        rate: parseFloat(document.getElementById('lotRate').value),
+        chhadti: parseFloat(document.getElementById('lotChhadti').value) || 50,
+        pieces: parseInt(document.getElementById('lotPieces').value) || null,
+        est_polish_carat: parseFloat(document.getElementById('lotEstPolish').value) || null,
+        terms_days: parseInt(document.getElementById('lotTerms').value) || 30,
+        user_name: 'Shailesh Bhai'
+      };
+
+      try {
+        const res = await fetch('/api/app1/lots', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Error");
+        alert('✅ અંદાજિત રફ લોટ ' + (d.lot_no || payload.lot_no) + ' સફળતાપૂર્વક સેવ થઈ ગયો!');
+        closeModal('newLotModal');
+        await loadLots();
+      } catch (err) {
+        alert('સેવ કરવામાં ભૂલ આવી: ' + err.message);
+      }
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function round(num) { return Math.round(num * 100) / 100; }
+
+    function openPayRoughModal1(lotId) {
+      const l = allLots.find(x => x.id === lotId);
+      if (!l) return;
+      const tot = parseFloat(l.total_rough_amount || l.total) || ((parseFloat(l.rough_carat) || 0) * (parseFloat(l.rate) || 0));
+      const paid = parseFloat(l.paid_amount) || 0;
+      const bal = Math.max(0, tot - paid);
+      document.getElementById('payRoughLotId1').value = l.id;
+      document.getElementById('payRoughSub1').textContent = `${l.lot_no} (${l.party_name || 'Market Rough'})`;
+      document.getElementById('payRoughTot1').textContent = `₹${Math.round(tot).toLocaleString('en-IN')}`;
+      document.getElementById('payRoughPaid1').textContent = `₹${Math.round(paid).toLocaleString('en-IN')}`;
+      document.getElementById('payRoughBal1').textContent = `₹${Math.round(bal).toLocaleString('en-IN')}`;
+      document.getElementById('payRoughDate1').value = new Date().toISOString().split('T')[0];
+      document.getElementById('payRoughAmt1').value = Math.round(bal);
+      document.getElementById('payRoughNote1').value = '';
+      openModal('payRoughModal1');
+    }
+
+    async function submitPayRough1(e) {
+      e.preventDefault();
+      const lotId = document.getElementById('payRoughLotId1').value;
+      const payload = {
+        date: document.getElementById('payRoughDate1').value,
+        amount: parseFloat(document.getElementById('payRoughAmt1').value) || 0,
+        payment_mode: document.getElementById('payRoughMode1').value,
+        notes: document.getElementById('payRoughNote1').value.trim(),
+        user_name: 'Shailesh Bhai'
+      };
+      try {
+        const res = await fetch(`/api/app2/lots/${lotId}/pay`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("પેમેન્ટ સેવ કરવામાં ભૂલ આવી.");
+        closeModal('payRoughModal1');
+        alert("✅ રફ પેમેન્ટ સેવ થઈ ગયું અને App 2 રોજમેળમાં પણ નોંધાઈ ગયું!");
+        await loadLots();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+  </script>
+</body>
+</html>

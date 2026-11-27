@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="gu" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>App 3: Manufacturing Unit Expense (Pappa)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background-color: #0b0f19; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.4); }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen pb-12">
+
+  <!-- TOP APP SWITCHER NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-3 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center space-x-2">
+        <span class="text-xl">🏭</span>
+        <div>
+          <span class="font-bold text-white text-xs sm:text-sm tracking-wide">KRISHNASHRAY JEWELS</span>
+          <span class="block text-[10px] text-amber-400 font-semibold">App 3 • પપ્પાશ્રી (મેન્યુફેક્ચરિંગ યુનિટ ખર્ચ)</span>
+        </div>
+      </div>
+
+      <!-- Quick App Switcher Tabs -->
+      <nav class="flex items-center space-x-1.5 overflow-x-auto text-[11px] font-semibold py-1">
+        <a href="/app1" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏢 App 1: અંદાજિત રફ</span>
+        </a>
+        <a href="/app2" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏭 App 2: રિયલ રિઝલ્ટ & વેચાણ</span>
+        </a>
+        <a href="/app3" class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-white shadow flex items-center gap-1 whitespace-nowrap">
+          <span>🏭 App 3: મેન્યુફેક્ચરિંગ યુનિટ ખર્ચ</span>
+        </a>
+        <a href="/app4" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>💎 App 4: કમલેશ ટ્રેડિંગ</span>
+        </a>
+        <a href="/portfolio" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-amber-400 hover:text-amber-300 transition flex items-center gap-1 whitespace-nowrap">
+          <span>📊 પોર્ટફોલિયો</span>
+        </a>
+      </nav>
+
+      <!-- 1-Click Backup & Excel Export -->
+      <div class="flex items-center space-x-1.5">
+        <a href="/api/backup/download" class="px-2.5 py-1.5 rounded-lg bg-amber-950/80 text-amber-400 border border-amber-600/50 hover:bg-amber-800 hover:text-white transition flex items-center gap-1 font-bold text-[11px] shadow">
+          <span>📥 બેકઅપ (.db)</span>
+        </a>
+        <a href="/api/backup/excel" class="px-2.5 py-1.5 rounded-lg bg-teal-950/80 text-teal-300 border border-teal-600/50 hover:bg-teal-800 hover:text-white transition flex items-center gap-1 font-bold text-[11px] shadow">
+          <span>📊 Excel</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
+    <!-- APP 3 HEADER BANNER -->
+    <div class="glass-card rounded-2xl p-4 sm:p-5 border border-amber-500/30 bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold uppercase">Dedicated For Father / Manufacturing</span>
+          <span class="text-xs text-slate-400">3rd App</span>
+        </div>
+        <h1 class="text-lg sm:text-2xl font-black text-white mt-1 flex items-center gap-2">
+          <i data-lucide="factory" class="w-6 h-6 text-amber-400"></i>
+          <span>Manufacturing Unit Expense (મેન્યુફેક્ચરિંગ યુનિટ ખર્ચ)</span>
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">ફક્ત કારીગર વિભાગ: તળિયા, આઠપેલ, મથાળા, ટેબલ અને કારીગર ઉપાડ • બધી ચૂકવણી App 2 રોજમેળમાં ઓટો 'Labour Charge' જાવક થશે (૮ મેનેજર/સ્ટાફનો ફિક્સ પગાર App 2 એકાઉન્ટમાં)</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openNewWorkModal()" class="flex items-center justify-center space-x-1.5 px-3.5 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-amber-950 transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>+ કારીગર કામ નોંધો</span>
+        </button>
+        <button onclick="openPayKarigarModal()" class="flex items-center justify-center space-x-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded-xl text-xs font-bold border border-slate-700 transition">
+          <i data-lucide="wallet" class="w-4 h-4"></i>
+          <span>+ કારીગર ઉપાડ/ચૂકવણી</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MONTH SELECTOR & CARRY FORWARD CARDS -->
+    <div class="glass-card rounded-2xl p-4 border border-amber-500/30 bg-slate-900/90 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="calendar" class="w-4 h-4 text-amber-400"></i>
+          <span class="font-bold text-white text-xs sm:text-sm">માસિક કેરી ફોરવર્ડ હિસાબ (Monthly Carry Forward Ledger)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-[11px] text-slate-400 font-semibold">મહિનો પસંદ કરો:</label>
+          <select id="app3MonthSelect" onchange="onMonthChangeApp3()" class="bg-slate-950 border border-slate-700 text-amber-400 rounded-lg px-2.5 py-1 text-xs font-bold">
+            <option value="all">બધા રેકોર્ડ્સ (All Entries)</option>
+            <option value="2026-11" selected>2026-11 (નવેમ્બર)</option>
+            <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
+            <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
+            <option value="2027-02">2027-02 (ફેબ્રુઆરી)</option>
+            <option value="2027-03">2027-03 (માર્ચ)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 4 Monthly Carry Forward Summary Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>શરૂઆતની બાકી (Opening Pending)</span>
+            <span class="text-[10px] text-cyan-400 font-semibold">C/F IN</span>
+          </div>
+          <p id="statOpeningPending" class="text-base font-bold text-cyan-400 mt-1">₹0</p>
+          <span class="text-[10px] text-slate-400">પાછલા મહિનાની બાકી મજૂરી</span>
+        </div>
+
+        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>આ મહિનાનું કામ (Month Work)</span>
+            <span class="text-[10px] text-white font-semibold">TOTAL WORK</span>
+          </div>
+          <p id="statTotalWork" class="text-base font-bold text-white mt-1">₹0</p>
+          <span class="text-[10px] text-slate-400">કુલ કારીગરોનું કામ</span>
+        </div>
+
+        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>આ મહિનાની ચૂકવણી (Month Paid)</span>
+            <span class="text-[10px] text-emerald-400 font-semibold">PAID</span>
+          </div>
+          <p id="statTotalPaid" class="text-base font-bold text-emerald-400 mt-1">₹0</p>
+          <span class="text-[10px] text-slate-400">કારીગર ઉપાડ / રોકડ</span>
+        </div>
+
+        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>આખર બાકી મજૂરી (Closing Balance)</span>
+            <span class="text-[10px] text-rose-400 font-semibold">C/F NEXT</span>
+          </div>
+          <p id="statTotalPending" class="text-base font-bold text-rose-400 mt-1">₹0</p>
+          <span class="text-[10px] text-slate-400">આવતા મહિનામાં જશે</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUBTABS: KARIGAR LEDGERS VS DAILY PROCESS LOG -->
+    <div class="flex items-center space-x-2 border-b border-slate-800 pb-2 overflow-x-auto text-xs font-bold">
+      <button onclick="switchApp3Subtab('ledgers')" id="subtab-btn-ledgers" class="px-3.5 py-1.5 rounded-lg bg-amber-600 text-white whitespace-nowrap shadow">
+        1. કારીગર ખાતાવહી (Karigar Ledgers)
+      </button>
+      <button onclick="switchApp3Subtab('entries')" id="subtab-btn-entries" class="px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white whitespace-nowrap">
+        2. દૈનિક કામ & ખર્ચ પત્રક (Daily Entries & Expenses)
+      </button>
+    </div>
+
+    <!-- VIEW 1: KARIGAR LEDGERS TABLE -->
+    <div id="subtab-ledgers" class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="user-check" class="w-4 h-4 text-amber-400"></i>
+            <span>કારીગર ખાતાવહી (Karigar Balances & Work Summary)</span>
+          </h2>
+          <p class="text-[10px] text-slate-400">કયા કારીગરનું કેટલું કામ થયું, કેટલો ઉપાડ આપ્યો અને કેટલી મજૂરી બાકી છે</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="karigarSearch" oninput="filterKarigars()" placeholder="🔍 Search Karigar..." class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none w-40">
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-1.5 text-[10px]">
+        <button type="button" onclick="scrollBox('app3LedgScroll', -240)" class="px-2 py-0.5 bg-slate-800 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+        <button type="button" onclick="scrollBox('app3LedgScroll', 240)" class="px-2 py-0.5 bg-slate-800 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+      </div>
+      <div id="app3LedgScroll" class="overflow-x-auto overflow-y-auto max-h-[390px] rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead class="bg-slate-900/95 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+            <tr>
+              <th class="py-2.5 px-3">Karigar Name</th>
+              <th class="py-2.5 px-3">Primary Process</th>
+              <th class="py-2.5 px-3">Total Pcs Done</th>
+              <th class="py-2.5 px-3">Total Labour (₹)</th>
+              <th class="py-2.5 px-3">Paid / Upad (₹)</th>
+              <th class="py-2.5 px-3">Balance Due (બાકી ₹)</th>
+              <th class="py-2.5 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="karigarsTableBody" class="divide-y divide-slate-800/60 font-medium font-mono text-[11px]"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 2: DAILY ENTRIES & FACTORY EXPENSES TABLE -->
+    <div id="subtab-entries" class="hidden glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="list" class="w-4 h-4 text-amber-400"></i>
+            <span>દૈનિક કામ & કારખાના ખર્ચા પત્રક (Google Sheet View)</span>
+          </h2>
+          <p class="text-[10px] text-slate-400">4P, આઠપેલ, તળિયા, સારણ ખર્ચ, મેનેજર પગાર, GALAXY, પ્લાનિંગ, લેસર કટિંગની ૧-૧ લાઇન એન્ટ્રી</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="processFilter" onchange="filterEntries()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+            <option value="all">બધા જ કારીગર (All Karigars)</option>
+            <option value="તળિયા">તળિયા (Taliya)</option>
+            <option value="આઠપેલ">આઠપેલ (Aathpel)</option>
+            <option value="મથાળા">મથાળા (Mathala)</option>
+            <option value="ટેબલ">ટેબલ (Table)</option>
+            <option value="કારીગર ઉપાડ">કારીગર ઉપાડ (Karigar Upad)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-1.5 text-[10px]">
+        <button type="button" onclick="scrollBox('app3EntScroll', -240)" class="px-2 py-0.5 bg-slate-800 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+        <button type="button" onclick="scrollBox('app3EntScroll', 240)" class="px-2 py-0.5 bg-slate-800 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+      </div>
+      <div id="app3EntScroll" class="overflow-x-auto overflow-y-auto max-h-[390px] rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead class="bg-slate-900/95 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+            <tr>
+              <th class="py-2.5 px-3">Date</th>
+              <th class="py-2.5 px-3">Karigar / Item</th>
+              <th class="py-2.5 px-3">Process Type</th>
+              <th class="py-2.5 px-3">Lot No</th>
+              <th class="py-2.5 px-3">Pieces</th>
+              <th class="py-2.5 px-3">Rate (₹/pc)</th>
+              <th class="py-2.5 px-3">Total Amount (₹)</th>
+              <th class="py-2.5 px-3">Paid (₹)</th>
+              <th class="py-2.5 px-3">Balance (₹)</th>
+              <th class="py-2.5 px-3">Mode / Notes</th>
+              <th class="py-2.5 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="entriesTableBody" class="divide-y divide-slate-800/60 font-medium font-mono text-[11px]"></tbody>
+          <tfoot id="entriesTableFoot" class="bg-slate-900 border-t-2 border-purple-500/50 font-bold font-mono text-[11px] sticky bottom-0 text-white"></tfoot>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL 1: ADD NEW KARIGAR WORK OR UNIT EXPENSE -->
+  <div id="workModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md border border-amber-600/50 p-5 space-y-4 shadow-2xl bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-xl bg-amber-950 border border-amber-600 text-amber-400 flex items-center justify-center font-bold text-xs">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-white">Record Work / Expense (કામ કે ખર્ચ નોંધો)</h3>
+            <p class="text-[10px] text-slate-400">For Karigar & Others Expenses For Manufacturing Unit</p>
+          </div>
+        </div>
+        <button onclick="closeModal('workModal')" class="p-1 text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form onsubmit="submitKarigarWork(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date (તારીખ)</label>
+            <input type="date" id="wDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-amber-400">Process Type (ખાતું)</label>
+            <select id="wProcess" onchange="toggleProcessFields()" class="w-full bg-slate-950 border border-amber-700/60 rounded-xl p-2 text-amber-300 font-bold">
+              <option value="તળિયા">તળિયા (Taliya)</option>
+              <option value="આઠપેલ">આઠપેલ (Aathpel)</option>
+              <option value="મથાળા">મથાળા (Mathala)</option>
+              <option value="ટેબલ">ટેબલ (Table)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label id="wNameLabel" class="text-[11px] font-semibold text-slate-300">Karigar Name (કારીગરનું નામ)</label>
+          <input type="text" id="wKarigarName" required placeholder="દા.ત. રમેશભાઈ તળિયાવાળા" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2" id="wPieceRateFields">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Pieces (નંગ)</label>
+            <input type="number" id="wPieces" oninput="calcWorkTotal()" value="100" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Rate (₹/નંગ)</label>
+            <input type="number" step="0.5" id="wRate" oninput="calcWorkTotal()" value="8" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Lot No (ઓપ્શનલ)</label>
+            <input type="text" id="wLotNo" placeholder="LOT-101" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-amber-400">Total Amount (કુલ રકમ ₹)</label>
+            <input type="number" step="1" id="wTotalAmount" required placeholder="800" class="w-full bg-slate-950 border border-amber-700/60 rounded-xl p-2 text-white font-bold text-sm">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-emerald-400">Paid Now (હમણાં આપ્યા ₹)</label>
+            <input type="number" step="1" id="wPaidAmount" value="0" placeholder="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-emerald-300 font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Notes (વિગત)</label>
+          <input type="text" id="wNotes" placeholder="Optional notes" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+        </div>
+
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-amber-600 hover:bg-amber-500 rounded-xl text-white font-bold text-xs shadow transition">
+            Save Record (કામ નોંધો)
+          </button>
+          <button type="button" onclick="closeModal('workModal')" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 text-xs">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: PAY KARIGAR (UPAD) -->
+  <div id="payModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card rounded-2xl w-full max-w-sm border border-emerald-600/50 p-5 space-y-4 shadow-2xl bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 class="font-bold text-sm text-white">કારીગર ઉપાડ / ચૂકવણી</h3>
+        <button onclick="closeModal('payModal')" class="p-1 text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form onsubmit="submitKarigarPayment(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Date (તારીખ)</label>
+          <input type="date" id="pDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Karigar Name (કારીગર)</label>
+          <input type="text" id="pKarigarName" required placeholder="કારીગરનું નામ" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-emerald-400">Payment Amount (ઉપાડ રકમ ₹)</label>
+          <input type="number" step="1" id="pAmount" required placeholder="5000" class="w-full bg-slate-950 border border-emerald-700/60 rounded-xl p-2 text-white font-bold text-sm">
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Mode</label>
+          <select id="pMode" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+            <option value="cash">Cash (રોકડા)</option>
+            <option value="bank">Bank / GPay</option>
+          </select>
+        </div>
+
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-white font-bold text-xs shadow transition">
+            Save Payment (ઉપાડ ચૂકવો)
+          </button>
+          <button type="button" onclick="closeModal('payModal')" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 text-xs">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: EDIT KARIGAR ENTRY (WITH AUDIT & ✏️ સુધારેલ BADGE) -->
+  <div id="editKarigarModalApp3" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md border border-amber-500/50 p-5 space-y-4 shadow-2xl bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <span class="p-1.5 rounded-lg bg-amber-500/20 text-amber-400">
+            <i data-lucide="edit-3" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <h3 class="font-bold text-sm text-white">કારીગર એન્ટ્રી સુધારો (Edit Entry)</h3>
+            <p class="text-[10px] text-amber-300">ભૂલથી પડેલી એન્ટ્રી સુધારો • '✏️ સુધારેલ' બેજ સાથે સેવ થશે</p>
+          </div>
+        </div>
+        <button onclick="closeModal('editKarigarModalApp3')" class="p-1 text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form onsubmit="submitEditKarigarModalApp3(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editKId">
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date (તારીખ)</label>
+            <input type="date" id="editKDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-amber-400">Process Type (ખાતું)</label>
+            <select id="editKProcess" class="w-full bg-slate-950 border border-amber-700/60 rounded-xl p-2 text-amber-300 font-bold">
+              <option value="તળિયા">તળિયા (Taliya)</option>
+              <option value="આઠપેલ">આઠપેલ (Aathpel)</option>
+              <option value="મથાળા">મથાળા (Mathala)</option>
+              <option value="ટેબલ">ટેબલ (Table)</option>
+              <option value="કારીગર ઉપાડ">કારીગર ઉપાડ</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Karigar Name (કારીગરનું નામ)</label>
+          <input type="text" id="editKKarigarName" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Pieces (નંગ)</label>
+            <input type="number" id="editKPieces" oninput="calcEditKTotal()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Rate (₹/નંગ)</label>
+            <input type="number" step="0.5" id="editKRate" oninput="calcEditKTotal()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Lot No</label>
+            <input type="text" id="editKLotNo" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-amber-400">Total Amount (કુલ રકમ ₹)</label>
+            <input type="number" step="1" id="editKAmount" required class="w-full bg-slate-950 border border-amber-700/60 rounded-xl p-2 text-white font-bold text-sm">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-emerald-400">Paid (ચૂકવેલ ₹)</label>
+            <input type="number" step="1" id="editKPaid" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-emerald-300 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-amber-300">સુધારનાર (Edited By)</label>
+            <select id="editKBy" class="w-full bg-slate-950 border border-amber-700/60 rounded-xl p-2 text-amber-300 font-bold">
+              <option value="Pappa (Senior)">Pappa (Senior)</option>
+              <option value="Shailesh Bhai">Shailesh Bhai</option>
+              <option value="Kamlesh Dobariya">Kamlesh Dobariya</option>
+              <option value="Dinesh (Manager)">Dinesh (Manager)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">સુધારાનું કારણ</label>
+            <input type="text" id="editKReason" placeholder="નંગ કે મજૂરી દરમાં ભૂલ હતી" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Notes (વિગત)</label>
+          <input type="text" id="editKNotes" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+        </div>
+
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 rounded-xl text-white font-bold text-xs shadow transition">
+            Update Entry (સુધારો સેવ કરો ✏️)
+          </button>
+          <button type="button" onclick="closeModal('editKarigarModalApp3')" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 text-xs">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function scrollBox(id, px) { const el = document.getElementById(id); if (el) el.scrollBy({ left: px, behavior: 'smooth' }); }
+
+    let app3Karigars = [];
+    let app3Entries = [];
+
+    document.addEventListener("DOMContentLoaded", () => {
+      lucide.createIcons();
+      document.getElementById('wDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('pDate').value = new Date().toISOString().split('T')[0];
+      loadAllApp3();
+    });
+
+    function switchApp3Subtab(sub) {
+      if (sub === 'ledgers') {
+        document.getElementById('subtab-ledgers').classList.remove('hidden');
+        document.getElementById('subtab-entries').classList.add('hidden');
+        document.getElementById('subtab-btn-ledgers').className = 'px-3.5 py-1.5 rounded-lg bg-amber-600 text-white whitespace-nowrap shadow';
+        document.getElementById('subtab-btn-entries').className = 'px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white whitespace-nowrap';
+      } else {
+        document.getElementById('subtab-ledgers').classList.add('hidden');
+        document.getElementById('subtab-entries').classList.remove('hidden');
+        document.getElementById('subtab-btn-entries').className = 'px-3.5 py-1.5 rounded-lg bg-amber-600 text-white whitespace-nowrap shadow';
+        document.getElementById('subtab-btn-ledgers').className = 'px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white whitespace-nowrap';
+      }
+      lucide.createIcons();
+    }
+
+    async function loadAllApp3() {
+      await Promise.all([loadSummary(), loadKarigars(), loadEntries()]);
+    }
+
+    async function onMonthChangeApp3() {
+      await Promise.all([loadSummary(), loadEntries()]);
+    }
+
+    async function loadSummary() {
+      try {
+        const month = document.getElementById('app3MonthSelect').value;
+        const url = (month && month !== 'all') ? `/api/app3/summary?month=${month}` : '/api/app3/summary';
+        const res = await fetch(url);
+        const d = await res.json();
+
+        document.getElementById('statOpeningPending').textContent = `₹${Math.round(d.opening_pending || 0).toLocaleString('en-IN')}`;
+        document.getElementById('statTotalWork').textContent = `₹${Math.round(d.month_amount !== undefined ? d.month_amount : d.total_amount).toLocaleString('en-IN')}`;
+        document.getElementById('statTotalPaid').textContent = `₹${Math.round(d.month_paid !== undefined ? d.month_paid : d.total_paid).toLocaleString('en-IN')}`;
+        document.getElementById('statTotalPending').textContent = `₹${Math.round(d.closing_pending !== undefined ? d.closing_pending : d.total_pending).toLocaleString('en-IN')}`;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function loadKarigars() {
+      try {
+        const res = await fetch('/api/app3/karigars');
+        const d = await res.json();
+        app3Karigars = d.karigars || [];
+        renderKarigarsTable(app3Karigars);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function loadEntries() {
+      try {
+        const month = document.getElementById('app3MonthSelect').value;
+        const url = (month && month !== 'all') ? `/api/app3/entries?month=${month}` : '/api/app3/entries';
+        const res = await fetch(url);
+        const d = await res.json();
+        app3Entries = d.entries || [];
+        renderEntriesTable(app3Entries);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderKarigarsTable(karigars) {
+      const tbody = document.getElementById('karigarsTableBody');
+      if (!karigars.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500 font-sans text-xs">No karigar records yet. Click "+ કારીગર કામ નોંધો" to add.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = karigars.map(k => `
+        <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
+          <td class="py-2.5 px-3 font-bold text-white whitespace-nowrap font-sans">${k.karigar_name}</td>
+          <td class="py-2.5 px-3 text-amber-300 font-sans whitespace-nowrap font-semibold">${k.process_type}</td>
+          <td class="py-2.5 px-3 text-white whitespace-nowrap">${(k.total_pcs || 0).toLocaleString('en-IN')} pcs</td>
+          <td class="py-2.5 px-3 font-bold text-white whitespace-nowrap">₹${(k.total_amount || 0).toLocaleString('en-IN')}</td>
+          <td class="py-2.5 px-3 text-emerald-400 whitespace-nowrap">₹${(k.total_paid || 0).toLocaleString('en-IN')}</td>
+          <td class="py-2.5 px-3 font-bold whitespace-nowrap ${(k.current_balance || 0) > 0 ? 'text-rose-400' : 'text-slate-400'}">
+            ₹${(k.current_balance || 0).toLocaleString('en-IN')}
+          </td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap font-sans">
+            <button onclick="quickPay('${k.karigar_name}')" class="px-2.5 py-1 bg-emerald-600/90 hover:bg-emerald-600 text-white rounded text-[10px] font-bold transition shadow">
+              + Pay
+            </button>
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderEntriesTable(entries) {
+      const tbody = document.getElementById('entriesTableBody');
+      const tfoot = document.getElementById('entriesTableFoot');
+      if (!entries.length) {
+        tbody.innerHTML = '<tr><td colspan="11" class="py-8 text-center text-slate-500 font-sans text-xs">No entries found.</td></tr>';
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+      }
+
+      let totWork = 0;
+      let totPaid = 0;
+      let totBal = 0;
+
+      tbody.innerHTML = entries.map(e => {
+        totWork += (e.amount || 0);
+        totPaid += (e.paid_amount || 0);
+        totBal += (e.balance || 0);
+
+        const editBadge = e.is_edited ? `
+          <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-help" title="સુધારેલ: ${e.edited_by || '-'} (${e.edited_at || '-'})">
+            ✏️ સુધારેલ
+          </span>
+        ` : '';
+
+        return `
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${e.date}</td>
+            <td class="py-2.5 px-3 font-bold text-white whitespace-nowrap font-sans">${e.karigar_name} ${editBadge}</td>
+            <td class="py-2.5 px-3 text-amber-300 font-sans whitespace-nowrap">${e.process_type}</td>
+            <td class="py-2.5 px-3 text-cyan-300 whitespace-nowrap">${e.lot_no || '-'}</td>
+            <td class="py-2.5 px-3 text-white whitespace-nowrap">${e.pcs ? `${e.pcs} pcs` : '-'}</td>
+            <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">${e.rate_per_pc ? `₹${e.rate_per_pc}` : '-'}</td>
+            <td class="py-2.5 px-3 font-bold text-white whitespace-nowrap">₹${(e.amount || 0).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-emerald-400 whitespace-nowrap">₹${(e.paid_amount || 0).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 font-bold whitespace-nowrap ${(e.balance || 0) > 0 ? 'text-rose-400' : 'text-slate-400'}">₹${(e.balance || 0).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${e.payment_mode || 'cash'} ${e.notes ? `(${e.notes})` : ''}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              <button onclick="openEditKarigarModalApp3(${e.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-sans font-bold transition">
+                ✏️ સુધારો
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (tfoot) {
+        tfoot.innerHTML = `
+          <tr class="py-3 bg-slate-900 border-t-2 border-amber-500/50">
+            <td colspan="6" class="py-2.5 px-3 text-right font-bold text-slate-300">કુલ TOTAL:</td>
+            <td class="py-2.5 px-3 font-black text-white">₹${Math.round(totWork).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 font-black text-emerald-400">₹${Math.round(totPaid).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 font-black text-rose-400">₹${Math.round(totBal).toLocaleString('en-IN')}</td>
+            <td colspan="2"></td>
+          </tr>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function toggleProcessFields() {
+      const proc = document.getElementById('wProcess').value;
+      const isPerPc = ['4P', 'આઠપેલ', 'તળિયા', 'મથાળા', 'ટેબલ', 'ડાઈ', 'પ્લાનિંગ'].includes(proc);
+      const prField = document.getElementById('wPieceRateFields');
+      const nameLbl = document.getElementById('wNameLabel');
+
+      if (isPerPc) {
+        prField.classList.remove('hidden');
+        nameLbl.textContent = 'Karigar Name (કારીગરનું નામ)';
+        calcWorkTotal();
+      } else {
+        prField.classList.add('hidden');
+        nameLbl.textContent = 'Payee / Expense Item (ખર્ચની વિગત / નામ)';
+      }
+    }
+
+    function calcWorkTotal() {
+      const pcs = parseInt(document.getElementById('wPieces').value) || 0;
+      const rate = parseFloat(document.getElementById('wRate').value) || 0;
+      if (pcs > 0 && rate > 0) {
+        document.getElementById('wTotalAmount').value = Math.round(pcs * rate);
+      }
+    }
+
+    async function submitKarigarWork(e) {
+      e.preventDefault();
+      const payload = {
+        date: document.getElementById('wDate').value,
+        karigar_name: document.getElementById('wKarigarName').value.trim(),
+        process_type: document.getElementById('wProcess').value,
+        lot_no: document.getElementById('wLotNo').value.trim(),
+        pcs: parseInt(document.getElementById('wPieces').value) || 0,
+        rate_per_pc: parseFloat(document.getElementById('wRate').value) || 0,
+        amount: parseFloat(document.getElementById('wTotalAmount').value) || 0,
+        paid_amount: parseFloat(document.getElementById('wPaidAmount').value) || 0,
+        notes: document.getElementById('wNotes').value.trim(),
+        user_name: 'Pappa'
+      };
+
+      try {
+        const res = await fetch('/api/app3/entries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Failed to save entry");
+        closeModal('workModal');
+        alert("✅ કારીગર કામ / ખર્ચ સફળતાપૂર્વક નોંધાઈ ગયો!");
+        await loadAllApp3();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function quickPay(name) {
+      document.getElementById('pKarigarName').value = name;
+      openModal('payModal');
+    }
+
+    async function submitKarigarPayment(e) {
+      e.preventDefault();
+      const payload = {
+        date: document.getElementById('pDate').value,
+        karigar_name: document.getElementById('pKarigarName').value.trim(),
+        amount: parseFloat(document.getElementById('pAmount').value) || 0,
+        payment_mode: document.getElementById('pMode').value,
+        user_name: 'Pappa'
+      };
+
+      try {
+        const res = await fetch('/api/app3/karigars/pay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Failed to save payment");
+        closeModal('payModal');
+        alert("✅ કારીગર ઉપાડ સફળતાપૂર્વક ચૂકવાઈ ગયો!");
+        await loadAllApp3();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    // ================= EDIT KARIGAR ENTRY LOGIC =================
+    function openEditKarigarModalApp3(entryId) {
+      const entry = app3Entries.find(e => e.id === entryId);
+      if (!entry) return;
+
+      document.getElementById('editKId').value = entry.id;
+      document.getElementById('editKDate').value = entry.date || '';
+      document.getElementById('editKKarigarName').value = entry.karigar_name || '';
+      document.getElementById('editKProcess').value = entry.process_type || '4P';
+      document.getElementById('editKLotNo').value = entry.lot_no || '';
+      document.getElementById('editKPieces').value = entry.pcs || 0;
+      document.getElementById('editKRate').value = entry.rate_per_pc || 0;
+      document.getElementById('editKAmount').value = entry.amount || 0;
+      document.getElementById('editKPaid').value = entry.paid_amount || 0;
+      document.getElementById('editKNotes').value = entry.notes || '';
+      document.getElementById('editKReason').value = '';
+
+      openModal('editKarigarModalApp3');
+    }
+
+    function calcEditKTotal() {
+      const pcs = parseInt(document.getElementById('editKPieces').value) || 0;
+      const rate = parseFloat(document.getElementById('editKRate').value) || 0;
+      if (pcs > 0 && rate > 0) {
+        document.getElementById('editKAmount').value = Math.round(pcs * rate);
+      }
+    }
+
+    async function submitEditKarigarModalApp3(e) {
+      e.preventDefault();
+      const entryId = document.getElementById('editKId').value;
+      const payload = {
+        date: document.getElementById('editKDate').value,
+        karigar_name: document.getElementById('editKKarigarName').value.trim(),
+        process_type: document.getElementById('editKProcess').value,
+        lot_no: document.getElementById('editKLotNo').value.trim(),
+        pcs: parseInt(document.getElementById('editKPieces').value) || 0,
+        rate_per_pc: parseFloat(document.getElementById('editKRate').value) || 0,
+        amount: parseFloat(document.getElementById('editKAmount').value) || 0,
+        paid_amount: parseFloat(document.getElementById('editKPaid').value) || 0,
+        payment_mode: 'cash',
+        notes: document.getElementById('editKNotes').value.trim(),
+        edited_by: document.getElementById('editKBy').value,
+        edit_reason: document.getElementById('editKReason').value.trim()
+      };
+
+      try {
+        const res = await fetch(`/api/app3/entries/${entryId}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("સુધારો સેવ કરવામાં ભૂલ આવી.");
+        closeModal('editKarigarModalApp3');
+        alert("✅ કારીગર એન્ટ્રી સફળતાપૂર્વક સુધારી લેવાઈ! (✏️ સુધારેલ બેજ દર્શાવાશે)");
+        await loadAllApp3();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function openNewWorkModal() {
+      document.getElementById('wDate').value = new Date().toISOString().split('T')[0];
+      toggleProcessFields();
+      openModal('workModal');
+    }
+
+    function openPayKarigarModal() {
+      document.getElementById('pDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('pKarigarName').value = '';
+      openModal('payModal');
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function filterKarigars() {
+      const q = (document.getElementById('karigarSearch').value || '').toLowerCase().trim();
+      const filtered = app3Karigars.filter(k => !q || k.karigar_name.toLowerCase().includes(q) || k.process_type.toLowerCase().includes(q));
+      renderKarigarsTable(filtered);
+    }
+
+    function filterEntries() {
+      const proc = document.getElementById('processFilter').value;
+      const filtered = (proc === 'all') ? app3Entries : app3Entries.filter(e => e.process_type === proc);
+      renderEntriesTable(filtered);
+    }
+  </script>
+</body>
+</html>

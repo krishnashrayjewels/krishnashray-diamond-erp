@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Krishnashray Jewels - Diamond ERP</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              400: '#2dd4bf',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+            },
+            diamond: {
+              light: '#38bdf8',
+              DEFAULT: '#0284c7',
+              dark: '#0369a1',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .pulse-danger {
+      animation: pulseGlow 2s infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { border-color: rgba(239, 68, 68, 0.6); box-shadow: 0 0 12px rgba(239, 68, 68, 0.2); }
+      50% { border-color: rgba(239, 68, 68, 0.2); box-shadow: none; }
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col font-sans antialiased overflow-hidden select-none">
+
+  <!-- ================= TOP HEADER ================= -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between z-20 shrink-0">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-900/40">
+        <i data-lucide="gem" class="w-6 h-6 text-white"></i>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold text-white tracking-wide flex items-center gap-2">
+          <span>KRISHNASHRAY JEWELS</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">DIAMOND ERP</span>
+        </h1>
+        <p class="text-[11px] text-slate-400">Manufacturing, Trading & Memo Management</p>
+      </div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center space-x-2">
+      <a href="/api/export/excel" download class="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-700/40 rounded-lg text-xs font-medium transition shadow">
+        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+        <span>Export Excel</span>
+      </a>
+
+      <button onclick="openTelegramModal()" class="p-2 bg-sky-950/60 hover:bg-sky-900/80 text-sky-400 border border-sky-700/40 rounded-lg transition" title="Telegram Bot Info">
+        <i data-lucide="bot" class="w-4 h-4"></i>
+      </button>
+
+      <button onclick="openUserModal()" class="flex items-center space-x-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition">
+        <div id="userAvatar" class="w-6 h-6 rounded-full bg-cyan-600 text-white flex items-center justify-center text-xs font-bold">K</div>
+        <div class="text-left hidden sm:block">
+          <p id="userNameDisplay" class="text-xs font-semibold text-slate-200">Kamlesh Dobariya</p>
+          <p id="userRoleDisplay" class="text-[10px] text-slate-400 uppercase tracking-wider">Owner</p>
+        </div>
+        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= 4 DEDICATED APPS SWITCHER STRIP (NOTEBOOK BLUEPRINT) ================= -->
+  <div class="bg-slate-950 px-3 sm:px-6 py-1.5 border-b border-slate-800/80 flex items-center justify-between overflow-x-auto text-[11px] gap-2 shrink-0 z-20">
+    <div class="flex items-center gap-1.5 text-slate-300 font-bold whitespace-nowrap">
+      <span class="text-amber-400">✨ 4 અલગ-અલગ પોર્ટલ:</span>
+    </div>
+    <div class="flex items-center gap-1.5 whitespace-nowrap">
+      <a href="/app1" class="px-2.5 py-1 rounded-lg bg-cyan-950/70 border border-cyan-700/50 text-cyan-300 hover:text-white transition flex items-center gap-1">
+        <span>🏢 App 1: શૈલેષભાઈ (અંદાજિત રફ)</span>
+      </a>
+      <a href="/app2" class="px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 hover:text-white transition flex items-center gap-1">
+        <span>🏭 App 2: રિયલ રિઝલ્ટ & વેચાણ</span>
+      </a>
+      <a href="/app3" class="px-2.5 py-1 rounded-lg bg-purple-950/70 border border-purple-700/50 text-purple-300 hover:text-white transition flex items-center gap-1">
+        <span>🏭 App 3: મેન્યુફેક્ચરિંગ યુનિટ ખર્ચ</span>
+      </a>
+      <a href="/app4" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold shadow flex items-center gap-1">
+        <span>💎 App 4: કમલેશ ટ્રેડિંગ</span>
+      </a>
+      <a href="/portfolio" class="px-2.5 py-1 rounded-lg bg-amber-600/40 border border-amber-500/50 text-amber-300 hover:text-white transition flex items-center gap-1">
+        <span>📊 માસ્ટર પોર્ટફોલિયો</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- ================= TOP NAVIGATION BAR (ALWAYS VISIBLE ON DESKTOP & MOBILE) ================= -->
+  <nav class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-6 py-2 overflow-x-auto flex items-center justify-start sm:justify-center gap-1.5 shrink-0 z-10 text-xs">
+    <button onclick="switchTab('dashboard')" id="topnav-dashboard" class="flex items-center gap-2 px-3.5 py-2 rounded-xl font-bold bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 transition whitespace-nowrap shadow-sm shadow-cyan-950">
+      <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+      <span>Dashboard (ઓવરવ્યુ)</span>
+    </button>
+    <button onclick="switchTab('rough')" id="topnav-rough" class="flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition whitespace-nowrap">
+      <i data-lucide="gem" class="w-4 h-4"></i>
+      <span>1. Rough & Estimates (રફ & અંદાજ)</span>
+    </button>
+    <button onclick="switchTab('kv')" id="topnav-kv" class="flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition whitespace-nowrap">
+      <i data-lucide="badge-dollar-sign" class="w-4 h-4"></i>
+      <span>2. KV Sales @ ₹70 (માલ વેચાણ)</span>
+    </button>
+    <button onclick="switchTab('memo')" id="topnav-memo" class="flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition whitespace-nowrap">
+      <i data-lucide="handshake" class="w-4 h-4"></i>
+      <span>3. Jangad / Memo (જાંગડ)</span>
+    </button>
+    <button onclick="switchTab('khata')" id="topnav-khata" class="flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition whitespace-nowrap">
+      <i data-lucide="book-marked" class="w-4 h-4"></i>
+      <span>4. Accounts & Cashbook (રોજમેળ)</span>
+    </button>
+    <button onclick="switchTab('audit')" id="topnav-audit" class="flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition whitespace-nowrap">
+      <i data-lucide="history" class="w-4 h-4"></i>
+      <span>5. Audit Logs (ઓડિટ)</span>
+    </button>
+  </nav>
+
+  <!-- ================= MAIN CONTENT VIEWPORT ================= -->
+  <main class="flex-1 overflow-y-auto p-3 sm:p-5 pb-24 sm:pb-8">
+    <div class="max-w-7xl mx-auto space-y-5">
+
+      <!-- ================= 1. TAB: DASHBOARD ================= -->
+      <section id="tab-dashboard" class="space-y-5">
+
+        <!-- WORKFLOW GUIDE: WHO DOES WHAT (કોણે ક્યાં એન્ટ્રી કરવી?) -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-500/20 bg-gradient-to-r from-slate-900/90 via-slate-900/70 to-slate-900/90 shadow-xl">
+          <div class="flex items-center justify-between mb-3 border-b border-slate-800/80 pb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">🧭</span>
+              <div>
+                <h3 class="font-bold text-sm sm:text-base text-white">Diamond Business Lifecycle & Roles (કોણે ક્યાં એન્ટ્રી કરવી?)</h3>
+                <p class="text-xs text-slate-400">Step-by-step diamond flow: Rough Buy ➔ Factory Result ➔ KV Sales @ ₹70+</p>
+              </div>
+            </div>
+            <span class="text-[11px] px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 font-semibold">3 Simple Steps</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <!-- Step 1: Kamlesh Bhai Rough Purchase -->
+            <div class="p-3.5 rounded-xl bg-slate-950/70 border border-cyan-700/40 hover:border-cyan-500/60 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold text-cyan-400 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30">STEP 1: OWNER (કમલેશભાઈ)</span>
+                  <i data-lucide="gem" class="w-4 h-4 text-cyan-400"></i>
+                </div>
+                <h4 class="font-bold text-sm text-slate-100 mb-1">૧. રફ ખરીદી & એસ્ટીમેટ અંદાજ</h4>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  નવી રફ ખરીદો ત્યારે વજન, ભાવ અને <b>ચઢતી (Pcs/Ct)</b> નાખીને અંદાજિત નંગ, કારીગરી મજૂરી (@ ₹૪૦) અને કેરેટ દીઠ પડતર કાઢો.
+                </p>
+              </div>
+              <button onclick="switchTab('rough'); openNewLotModal();" class="mt-3 w-full py-2 bg-cyan-600 hover:bg-cyan-500 rounded-lg text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                <span>નવી રફ ખરીદો (Add Rough Lot)</span>
+              </button>
+            </div>
+
+            <!-- Step 2: Manufacturing Factory Result -->
+            <div class="p-3.5 rounded-xl bg-slate-950/70 border border-emerald-700/40 hover:border-emerald-500/60 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold text-emerald-400 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30">STEP 2: FACTORY (શૈલેષ / દિનેશ)</span>
+                  <i data-lucide="factory" class="w-4 h-4 text-emerald-400"></i>
+                </div>
+                <h4 class="font-bold text-sm text-slate-100 mb-1">૨. કારખાનાનું ઓરિજિનલ રિઝલ્ટ</h4>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  કારખાનામાંથી રફ બનીને તૈયાર થાય એટલે તૈયાર થયેલા <b>અસલ કેરેટ, તૈયાર નંગ અને ઘાટ (Loss) ટકા</b> અહીં દાખલ કરો.
+                </p>
+              </div>
+              <button onclick="switchTab('rough');" class="mt-3 w-full py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition">
+                <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                <span>કારખાનું રિઝલ્ટ દાખલ કરો</span>
+              </button>
+            </div>
+
+            <!-- Step 3: KV Trading & Sale -->
+            <div class="p-3.5 rounded-xl bg-slate-950/70 border border-amber-700/40 hover:border-amber-500/60 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold text-amber-400 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30">STEP 3: TRADING (કમલેશભાઈ)</span>
+                  <i data-lucide="badge-dollar-sign" class="w-4 h-4 text-amber-400"></i>
+                </div>
+                <h4 class="font-bold text-sm text-slate-100 mb-1">૩. KV માં ટ્રાન્સફર & વેચાણ (@ ₹૭૦+)</h4>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  માલ <b>₹૫૦ મજૂરી પડતરથી</b> KV સ્ટોકમાં આવશે અને <b>ઓછામાં ઓછા ₹૭૦ કે તેથી વધુ ભાવે</b> રોકડેથી કે GST બિલથી વેચાશે.
+                </p>
+              </div>
+              <button onclick="switchTab('kv');" class="mt-3 w-full py-2 bg-gradient-to-r from-amber-600 to-emerald-600 hover:from-amber-500 hover:to-emerald-500 rounded-lg text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition">
+                <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+                <span>માલ વેચો / બિલ બનાવો</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- DAILY EXECUTIVE BRIEFING WIDGET -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-500/20 bg-gradient-to-br from-slate-900/90 to-slate-900/60">
+          <div class="flex items-center justify-between border-b border-slate-800/80 pb-3 mb-4">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="calendar-check-2" class="w-5 h-5 text-cyan-400"></i>
+              <h3 class="text-sm sm:text-base font-bold text-white">Today's Executive Briefing</h3>
+            </div>
+            <span id="briefingDate" class="text-xs text-slate-400 font-mono"></span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Col 1: Collections Due Today & Overdue -->
+            <div class="p-3.5 bg-slate-950/60 rounded-xl border border-emerald-900/40 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-emerald-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+                  <span>Collections (Receivables)</span>
+                </span>
+                <span id="briefingDueTodayCount" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300">0 Due</span>
+              </div>
+              <div>
+                <p id="briefingDueTodayAmt" class="text-lg font-bold text-white">₹0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Due for collection today</p>
+              </div>
+              <div id="briefingOverdueNotice" class="hidden pt-2 border-t border-slate-800 text-xs">
+                <span class="text-rose-400 font-bold flex items-center gap-1">
+                  <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                  <span id="briefingOverdueAmt">₹0 Overdue</span>
+                </span>
+                <p class="text-[10px] text-slate-500 mt-0.5">Past due date - follow up required</p>
+              </div>
+            </div>
+
+            <!-- Col 2: Payables Due (Rough & Labour) -->
+            <div class="p-3.5 bg-slate-950/60 rounded-xl border border-amber-900/40 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-amber-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                  <span>Upcoming Payables</span>
+                </span>
+                <span class="text-[11px] text-slate-400">Within 7 Days</span>
+              </div>
+              <div>
+                <p id="briefingPayablesAmt" class="text-lg font-bold text-amber-400">₹0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Rough supplier commitments</p>
+              </div>
+              <div class="pt-2 border-t border-slate-800 text-xs flex justify-between items-center">
+                <span class="text-slate-400 text-[11px]">Pending Labour:</span>
+                <span id="briefingLabourAmt" class="font-bold text-orange-400">₹0</span>
+              </div>
+            </div>
+
+            <!-- Col 3: Stock on Memo / Jangad -->
+            <div class="p-3.5 bg-slate-950/60 rounded-xl border border-cyan-900/40 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-cyan-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <i data-lucide="handshake" class="w-4 h-4"></i>
+                  <span>Goods on Memo (Jangad)</span>
+                </span>
+                <button onclick="switchTab('memo')" class="text-[10px] text-cyan-400 hover:underline">View All &rarr;</button>
+              </div>
+              <div>
+                <p id="briefingMemoStock" class="text-lg font-bold text-cyan-300">0 Pcs (0.00 ct)</p>
+                <p id="briefingMemoVal" class="text-[11px] text-slate-400 mt-0.5">Est. Value: ₹0</p>
+              </div>
+              <div class="pt-2 border-t border-slate-800 text-xs flex justify-between items-center">
+                <span class="text-slate-400 text-[11px]">Active Memo Parcels:</span>
+                <span id="briefingMemoCount" class="font-bold text-white">0 Parcels</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stat Cards Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div class="glass-card rounded-2xl p-4 shadow-sm border-l-4 border-l-amber-500">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+              <span class="text-xs font-medium">Rough Suppliers</span>
+              <i data-lucide="wallet" class="w-4 h-4 text-amber-400"></i>
+            </div>
+            <h3 id="statRoughPayable" class="text-lg sm:text-2xl font-bold text-amber-400">₹0</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Pending Rough Payables</p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 shadow-sm border-l-4 border-l-orange-500">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+              <span class="text-xs font-medium">Factory Labour</span>
+              <i data-lucide="hammer" class="w-4 h-4 text-orange-400"></i>
+            </div>
+            <h3 id="statLabourPayable" class="text-lg sm:text-2xl font-bold text-orange-400">₹0</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Pending Majuri Payable</p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 shadow-sm border-l-4 border-l-emerald-500">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+              <span class="text-xs font-medium">Customer Receivables</span>
+              <i data-lucide="hand-coins" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <h3 id="statUgharani" class="text-lg sm:text-2xl font-bold text-emerald-400">₹0</h3>
+            <p id="statOverdueSubtitle" class="text-[11px] text-slate-400 mt-1">Total Outstanding</p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 shadow-sm border-l-4 border-l-cyan-500">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+              <span class="text-xs font-medium">Stock in Hand</span>
+              <i data-lucide="gem" class="w-4 h-4 text-cyan-400"></i>
+            </div>
+            <h3 id="statStockPcs" class="text-lg sm:text-2xl font-bold text-cyan-400">0 Pcs</h3>
+            <p id="statStockCarats" class="text-[11px] text-slate-400 mt-1">0.00 ct (Cost: ₹0)</p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 shadow-sm border-l-4 border-l-purple-500 col-span-2 sm:col-span-1">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+              <span class="text-xs font-medium">Cash in Hand</span>
+              <i data-lucide="banknote" class="w-4 h-4 text-purple-400"></i>
+            </div>
+            <h3 id="statCashBalance" class="text-lg sm:text-2xl font-bold text-purple-400">₹0</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Cashbook Balance</p>
+          </div>
+        </div>
+
+        <!-- AGING ANALYSIS -->
+        <div class="glass-card rounded-2xl p-4">
+          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
+            <i data-lucide="clock" class="w-4 h-4 text-cyan-400"></i>
+            <span>Receivables Aging Analysis</span>
+          </h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div class="p-3 bg-slate-900/60 rounded-xl border border-slate-800">
+              <span class="text-[11px] text-emerald-400 font-semibold">Current (Not Due)</span>
+              <p id="agingCurrent" class="text-sm sm:text-base font-bold text-white mt-1">₹0</p>
+            </div>
+            <div class="p-3 bg-slate-900/60 rounded-xl border border-amber-900/40">
+              <span class="text-[11px] text-amber-400 font-semibold">1 - 15 Days Overdue</span>
+              <p id="aging1_15" class="text-sm sm:text-base font-bold text-amber-300 mt-1">₹0</p>
+            </div>
+            <div class="p-3 bg-slate-900/60 rounded-xl border border-orange-900/40">
+              <span class="text-[11px] text-orange-400 font-semibold">16 - 30 Days Overdue</span>
+              <p id="aging16_30" class="text-sm sm:text-base font-bold text-orange-300 mt-1">₹0</p>
+            </div>
+            <div class="p-3 bg-slate-900/60 rounded-xl border border-rose-900/50">
+              <span class="text-[11px] text-rose-400 font-semibold">30+ Days (Critical)</span>
+              <p id="aging30Plus" class="text-sm sm:text-base font-bold text-rose-400 mt-1">₹0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Action Buttons -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <button onclick="openNewLotModal()" class="flex items-center justify-center space-x-2 p-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 rounded-xl font-medium text-sm text-white shadow-lg transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Add Rough Lot</span>
+          </button>
+          <button onclick="switchTab('kv')" class="flex items-center justify-center space-x-2 p-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 rounded-xl font-medium text-sm text-white shadow-lg transition">
+            <i data-lucide="badge-percent" class="w-4 h-4"></i>
+            <span>Sell Parcel (Min ₹70)</span>
+          </button>
+          <button onclick="openMemoIssueModal()" class="flex items-center justify-center space-x-2 p-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl font-medium text-sm text-slate-200 transition">
+            <i data-lucide="file-symlink" class="w-4 h-4 text-cyan-400"></i>
+            <span>Issue on Memo</span>
+          </button>
+          <button onclick="openLabourPaymentModal()" class="flex items-center justify-center space-x-2 p-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl font-medium text-sm text-slate-200 transition">
+            <i data-lucide="coins" class="w-4 h-4 text-amber-400"></i>
+            <span>Pay Labour</span>
+          </button>
+        </div>
+
+        <!-- Active Rough Lots List -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-slate-200 flex items-center gap-2">
+              <i data-lucide="layers" class="w-5 h-5 text-cyan-400"></i>
+              <span>Active Rough Manufacturing Lots</span>
+            </h3>
+            <button onclick="switchTab('rough')" class="text-xs text-cyan-400 hover:underline">View All &rarr;</button>
+          </div>
+          <div id="dashboardRecentLots" class="space-y-3">
+            <p class="text-center py-6 text-sm text-slate-500">Loading lots...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 2. TAB: ROUGH PURCHASE & ESTIMATES ================= -->
+      <section id="tab-rough" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="gem" class="w-6 h-6 text-cyan-400"></i>
+              <span>Rough Purchase & Manufacturing Results</span>
+            </h2>
+            <p class="text-xs text-slate-400">Chhadti (Pcs/Ct) calculation, Yield % & ₹40/pc flat factory labour</p>
+          </div>
+          <button onclick="openNewLotModal()" class="flex items-center justify-center space-x-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 rounded-xl font-medium text-sm text-white shadow-lg transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>+ Add Rough Lot (નવી રફ ખરીદી)</span>
+          </button>
+        </div>
+
+        <!-- WORKFLOW INSTRUCTION BANNER FOR ROUGH TAB -->
+        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2 text-xs">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <span class="font-bold text-cyan-300 flex items-center gap-1.5">
+              <i data-lucide="info" class="w-4 h-4"></i>
+              <span>હીરાના ઉત્પાદનનો સ્ટેપ-બાય-સ્ટેપ હિસાબ (Step-by-Step Diamond Lifecycle):</span>
+            </span>
+            <span class="text-[10px] text-slate-500">Free Enterprise Edition</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1 text-slate-300">
+            <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+              <p class="font-bold text-cyan-400 mb-0.5">૧. રફ ખરીદી & અંદાજ (કમલેશભાઈ)</p>
+              <p class="text-[11px] text-slate-400 leading-normal">
+                નવી રફ ખરીદો ત્યારે વજન, ભાવ અને <b>ચઢતી (Pcs/Ct)</b> નાખો. દા.ત. 100 ct @ 2500, 50 ચઢતી = ૫,૦૦૦ નંગ અને ₹૪૦ લેખે મજૂરી ₹૨,૦૦,૦૦૦.
+              </p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+              <p class="font-bold text-emerald-400 mb-0.5">૨. કારખાનું રિઝલ્ટ (શૈલેષ / દિનેશ)</p>
+              <p class="text-[11px] text-slate-400 leading-normal">
+                માલ બની જાય એટલે નીચે લોટમાં <b>"Enter Factory Result"</b> દબાવી અસલ વજન, તૈયાર નંગ અને ઘાટ ટકા નાખો.
+              </p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+              <p class="font-bold text-amber-400 mb-0.5">૩. KV માં ટ્રાન્સફર & વેચાણ (કમલેશભાઈ)</p>
+              <p class="text-[11px] text-slate-400 leading-normal">
+                <b>"Transfer to KV (₹50)"</b> દબાવી માલ KV સ્ટોકમાં લાવો અને KV Sales ટેબમાં જઈ <b>ઓછામાં ઓછા ₹૭૦+ ના ભાવે વેચો</b>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE LIVE ESTIMATE CALCULATOR BOX -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-500/20 bg-slate-900/80 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 class="font-bold text-sm text-white flex items-center gap-2">
+              <i data-lucide="calculator" class="w-4 h-4 text-cyan-400"></i>
+              <span>Quick Rough Estimate Calculator (લાઇવ રફ ગણતરી કેલ્ક્યુલેટર)</span>
+            </h3>
+            <span class="text-[10px] text-slate-400">ખરીદતા પહેલા અહીં ગણતરી કરીને જોઈ શકો છો</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <div>
+              <label class="text-[10px] font-semibold text-slate-400">Rough Carat (વજન)</label>
+              <input type="number" step="0.01" id="quickCarat" value="100" oninput="calcQuickEstimate()" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-cyan-300 font-bold">
+            </div>
+            <div>
+              <label class="text-[10px] font-semibold text-slate-400">Rate (ભાવ ₹/ct)</label>
+              <input type="number" step="1" id="quickRate" value="2500" oninput="calcQuickEstimate()" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-cyan-300 font-bold">
+            </div>
+            <div>
+              <label class="text-[10px] font-semibold text-slate-400">Chhadti (ચઢતી Pcs/Ct)</label>
+              <input type="number" step="0.1" id="quickChhadti" value="50" oninput="calcQuickEstimate()" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-cyan-300 font-bold">
+            </div>
+            <div>
+              <label class="text-[10px] font-semibold text-slate-400">Est. Yield % (તૈયાર %)</label>
+              <input type="number" step="0.1" id="quickYield" value="30" oninput="calcQuickEstimate()" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-200">
+            </div>
+            <div>
+              <label class="text-[10px] font-semibold text-slate-400">Labour (મજૂરી ₹/pc)</label>
+              <input type="number" step="1" id="quickLabour" value="40" oninput="calcQuickEstimate()" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-200">
+            </div>
+          </div>
+
+          <!-- Quick Calculation Results Bar -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 p-3 bg-slate-950/80 border border-slate-800 rounded-xl text-center text-xs">
+            <div>
+              <span class="text-[10px] text-slate-400">Total Pieces</span>
+              <p id="qPcs" class="font-bold text-white text-xs mt-0.5">5,000 Pcs</p>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400">Rough Amount</span>
+              <p id="qRoughCost" class="font-bold text-amber-400 text-xs mt-0.5">₹2,50,000</p>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400">Est. Polish</span>
+              <p id="qPolishCarats" class="font-bold text-cyan-400 text-xs mt-0.5">30.00 ct</p>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400">Labour @ ₹40</span>
+              <p id="qLabourCost" class="font-bold text-orange-400 text-xs mt-0.5">₹2,00,000</p>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400">Cost @ ₹40 Factory</span>
+              <p id="qCost40" class="font-bold text-emerald-400 text-xs mt-0.5">₹15,000 / ct</p>
+            </div>
+            <div>
+              <span class="text-[10px] text-cyan-300">KV Cost @ ₹50</span>
+              <p id="qCost50" class="font-bold text-cyan-300 text-xs mt-0.5">₹16,667 / ct</p>
+            </div>
+            <div>
+              <span class="text-[10px] text-rose-300">Target Sell @ ₹70+</span>
+              <p id="qSell70" class="font-bold text-rose-400 text-xs mt-0.5">₹23,333 / ct</p>
+            </div>
+          </div>
+        </div>
+
+        
+        <!-- GOOGLE SHEETS STYLE COMPACT ROUGH DATA TABLE -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="table" class="w-4 h-4 text-cyan-400"></i>
+              <h3 class="font-bold text-sm text-slate-200">Rough Parcels Register (રફ ખરીદી & ઉત્પાદન રજિસ્ટર)</h3>
+              <span class="text-[11px] text-slate-400 font-normal">1 Line per parcel • Click any row for 1-click full details</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="text" id="roughFilterSearch" oninput="filterRoughLots()" placeholder="🔍 Search Lot / Party..." class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 w-44">
+              <select id="roughFilterStatus" onchange="filterRoughLots()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-300 focus:outline-none">
+                <option value="all">All Status</option>
+                <option value="in_process">In-Process (કારખાનું)</option>
+                <option value="ready">Ready (તૈયાર)</option>
+                <option value="transferred">KV Stock (@ ₹50)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-900/90 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-3">Lot No</th>
+                  <th class="py-2.5 px-3">Supplier Party</th>
+                  <th class="py-2.5 px-3">Broker</th>
+                  <th class="py-2.5 px-3">Rough Ct</th>
+                  <th class="py-2.5 px-3">Rate (₹)</th>
+                  <th class="py-2.5 px-3">Chhadti</th>
+                  <th class="py-2.5 px-3">Debit (₹)</th>
+                  <th class="py-2.5 px-3">Est Pcs</th>
+                  <th class="py-2.5 px-3">Factory Status</th>
+                  <th class="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="lotsTableBody" class="divide-y divide-slate-800/60 font-medium"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ================= 3. TAB: KV TRADING & SALES ================= -->
+      <section id="tab-kv" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-6 h-6 text-emerald-400"></i>
+              <span>KV Dobariya Trading & Sales</span>
+            </h2>
+            <p class="text-xs text-slate-400">Stock @ ₹50 labour cost | <span class="text-rose-400 font-semibold">Rule: Minimum selling price ₹70/pc</span> | Cash Memo & GST Bills</p>
+          </div>
+
+          <div class="flex items-center space-x-2">
+            <select id="kvMonthSelect" onchange="loadKVData()" class="bg-slate-900 border border-slate-700 text-xs rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500"></select>
+            <button onclick="openRolloverModal()" class="flex items-center space-x-1.5 px-3 py-2 bg-indigo-600/80 hover:bg-indigo-600 rounded-xl text-xs font-medium text-white transition shadow" title="Carry forward unsold stock to next month">
+              <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
+              <span>Carry Forward Stock</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KV SALES INSTRUCTION CARD -->
+        <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+          <div class="text-slate-300 space-y-1">
+            <p class="font-bold text-emerald-400">આ પેજ પર કમલેશભાઈએ (ઓનર) તૈયાર માલ વેચવાનો છે:</p>
+            <p class="text-[11px] text-slate-400 leading-normal">
+              કારખાનામાંથી ₹૫૦ ની પડતરથી આવેલો સ્ટોક નીચે <b>Stock in Hand</b> માં દેખાશે. વેચવા માટે <b>"Sell Parcel"</b> દબાવો. તમારા નિયમ મુજબ સિસ્ટમ <b>ઓછામાં ઓછા ₹૭૦/નંગ</b> થી નીચે વેચવા નહીં દે (વધુ ગમે તેટલા લઈ શકાય). રોકડેથી વેચો ત્યારે Regular / Cash Memo રાખવું અને પાકા બિલ માટે GST સિલેક્ટ કરવું.
+            </p>
+          </div>
+        </div>
+
+        
+        <!-- Inventory in Hand: Compact Google Sheet Table -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="font-bold text-slate-200 flex items-center gap-2 text-sm">
+              <i data-lucide="boxes" class="w-4 h-4 text-cyan-400"></i>
+              <span>Available Stock in Hand (@ ₹50 Labour Cost)</span>
+            </h3>
+            <span class="text-xs text-rose-400 font-semibold">Rule: Minimum selling price ₹70/pc</span>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-900/90 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th class="py-2.5 px-3">Lot No</th>
+                  <th class="py-2.5 px-3">Inward Date</th>
+                  <th class="py-2.5 px-3">Total Pcs</th>
+                  <th class="py-2.5 px-3">Available Pcs</th>
+                  <th class="py-2.5 px-3">Available Ct</th>
+                  <th class="py-2.5 px-3">Costing / Pc (Rough + ₹50)</th>
+                  <th class="py-2.5 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="kvInventoryTableBody" class="divide-y divide-slate-800/60 font-medium"></tbody>
+            </table>
+          </div>
+        </div>
+
+
+        
+        <!-- Sales Register & Payment Tracking: Compact Google Sheet Table with Subtabs -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shopping-cart" class="w-4 h-4 text-emerald-400"></i>
+              <h3 class="font-bold text-sm text-slate-200">Sales Register & Installment Tracking (વેચાણ ખાતાવહી)</h3>
+            </div>
+            
+            <!-- Subtabs for Regular vs GST -->
+            <div class="flex items-center space-x-1.5 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+              <button onclick="switchSaleFilter('all')" id="sale-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition">All Sales</button>
+              <button onclick="switchSaleFilter('regular')" id="sale-filter-regular" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">💵 Regular / Cash (બિલ વગર)</button>
+              <button onclick="switchSaleFilter('gst_invoice')" id="sale-filter-gst" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">🏛️ GST Bills (કૃષ્ણાશ્રય)</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-900/90 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-3">Bill / Ref No</th>
+                  <th class="py-2.5 px-3">Type</th>
+                  <th class="py-2.5 px-3">Customer Party</th>
+                  <th class="py-2.5 px-3">Broker</th>
+                  <th class="py-2.5 px-3">Pcs</th>
+                  <th class="py-2.5 px-3">Carats</th>
+                  <th class="py-2.5 px-3">Rate/Pc (₹)</th>
+                  <th class="py-2.5 px-3">Total Credit (₹)</th>
+                  <th class="py-2.5 px-3">Paid (₹)</th>
+                  <th class="py-2.5 px-3">Balance (₹)</th>
+                  <th class="py-2.5 px-3">Due Date</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="kvSalesTableBody" class="divide-y divide-slate-800/60 font-medium"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ================= 4. TAB: JANGAD / MEMO ================= -->
+      <section id="tab-memo" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="handshake" class="w-6 h-6 text-cyan-400"></i>
+              <span>Jangad / Memo Stock Management</span>
+            </h2>
+            <p class="text-xs text-slate-400">Track diamond parcels out in market with brokers/parties on inspection</p>
+          </div>
+          <button onclick="openMemoIssueModal()" class="flex items-center justify-center space-x-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 rounded-xl font-medium text-sm text-white shadow-lg transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Issue on Memo</span>
+          </button>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div id="memoListContainer" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- ================= 5. TAB: KHATA & ROJMEL ================= -->
+      <section id="tab-khata" class="hidden space-y-6">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="book-open" class="w-6 h-6 text-amber-400"></i>
+            <span>Accounts & Cashbook (Rojmel)</span>
+          </h2>
+          <p class="text-xs text-slate-400">Suppliers, Buyers, Labour, Brokers, Expenses & Hand-Loans</p>
+        </div>
+
+        <div class="flex space-x-2 border-b border-slate-800 pb-2 overflow-x-auto">
+          <button onclick="switchKhataSubtab('parties')" id="subtab-btn-parties" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-white whitespace-nowrap">Party Ledgers</button>
+          <button onclick="switchKhataSubtab('labour')" id="subtab-btn-labour" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white whitespace-nowrap">Factory Labour Account</button>
+          <button onclick="switchKhataSubtab('rojmel')" id="subtab-btn-rojmel" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white whitespace-nowrap">Daily Cashbook (Rojmel)</button>
+        </div>
+
+        <!-- ACCOUNTS INSTRUCTION CARD -->
+        <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+          <div class="text-slate-300 space-y-1">
+            <p class="font-bold text-amber-400">નાણાકીય હિસાબ & ચૂકવણીની એન્ટ્રી:</p>
+            <p class="text-[11px] text-slate-400 leading-normal">
+              • <b>Party Ledgers:</b> રફ વેચવાવાળી પાર્ટીને પૈસા ચૂકવો કે ગ્રાહક પાસેથી ઉઘરાણીના પૈસા આવે ત્યારે <b>"+ Record Payment"</b> દબાવો.<br>
+              • <b>Factory Labour Account:</b> કારખાનાની મજૂરી પેટે કારીગરોને રોકડા કે બેંકથી આપો ત્યારે <b>"+ Pay Labour"</b> દબાવો.<br>
+              • <b>Daily Cashbook:</b> રોજિંદા ખર્ચા (ચા-પાણી, ઓફિસ ખર્ચ) કે ઉછીના લીધા/આપ્યાની એન્ટ્રી માટે <b>"+ New Cashbook Entry"</b> દબાવો.
+            </p>
+          </div>
+        </div>
+
+        
+        <div id="khata-sub-parties" class="space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-200">Party Balances (Suppliers, Buyers & Brokers)</h3>
+              <p class="text-[11px] text-slate-400">Payables to rough sellers & receivables from polish buyers</p>
+            </div>
+            <button onclick="openPartyPaymentModal()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-medium text-white transition flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>+ Record Payment</span>
+            </button>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-900/90 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th class="py-2.5 px-3">Party Name</th>
+                  <th class="py-2.5 px-3">Category</th>
+                  <th class="py-2.5 px-3">Phone / City</th>
+                  <th class="py-2.5 px-3">Receivable / ઉઘરાણી (લેવાના ₹)</th>
+                  <th class="py-2.5 px-3">Payable / ચૂકવવાના (દેવાના ₹)</th>
+                  <th class="py-2.5 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="partiesTableBody" class="divide-y divide-slate-800/60 font-medium"></tbody>
+            </table>
+          </div>
+        </div>
+
+
+        
+        <div id="khata-sub-labour" class="hidden space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-200">Factory Labour Ledger (@ ₹40/pc Flat)</h3>
+              <p class="text-[11px] text-slate-400">Track total labour earned by manufacturing and paid to workers</p>
+            </div>
+            <button onclick="openLabourPaymentModal()" class="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 rounded-lg text-xs font-medium text-white transition flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>+ Pay Labour</span>
+            </button>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-900/90 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-3">Lot No / Ref</th>
+                  <th class="py-2.5 px-3">Worker / Description</th>
+                  <th class="py-2.5 px-3">Mode</th>
+                  <th class="py-2.5 px-3">Amount Paid (₹)</th>
+                  <th class="py-2.5 px-3">Recorded By</th>
+                </tr>
+              </thead>
+              <tbody id="labourTableBody" class="divide-y divide-slate-800/60 font-medium"></tbody>
+            </table>
+          </div>
+        </div>
+
+
+        
+        <div id="khata-sub-rojmel" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-1.5">
+                <span>Daily Cashbook (રોજમેળ - રોકડ & બેંક હિસાબ)</span>
+              </h3>
+              <p class="text-[11px] text-slate-400">All Auto & Manual Debits/Credits in One Clean Sheet</p>
+            </div>
+
+            <!-- Quick Manual Entry + Buttons -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="openRojmelModal('kharcho')" class="px-2.5 py-1.5 bg-rose-700/80 hover:bg-rose-600 rounded-lg text-xs font-semibold text-white transition flex items-center gap-1 shadow">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>+ ખર્ચો (Expense)</span>
+              </button>
+              <button onclick="openRojmelModal('upad')" class="px-2.5 py-1.5 bg-purple-700/80 hover:bg-purple-600 rounded-lg text-xs font-semibold text-white transition flex items-center gap-1 shadow">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>+ ઉપાડ (Personal Upad)</span>
+              </button>
+              <button onclick="openRojmelModal('uchhina_lidha')" class="px-2.5 py-1.5 bg-cyan-700/80 hover:bg-cyan-600 rounded-lg text-xs font-semibold text-white transition flex items-center gap-1 shadow">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>+ ઉછીના લીધા (Loan Borrowed)</span>
+              </button>
+              <button onclick="openRojmelModal('uchhina_aapya')" class="px-2.5 py-1.5 bg-amber-700/80 hover:bg-amber-600 rounded-lg text-xs font-semibold text-white transition flex items-center gap-1 shadow">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>+ ઉછીના આપ્યા (Loan Given)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 shadow-inner">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-900/90 text-slate-300 font-semibold border-b border-slate-800 sticky top-0 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-3">Type (પ્રકાર)</th>
+                  <th class="py-2.5 px-3">Source (સ્ત્રોત)</th>
+                  <th class="py-2.5 px-3">Party / Description (વિગત)</th>
+                  <th class="py-2.5 px-3">Javak / Debit (જાવક ₹)</th>
+                  <th class="py-2.5 px-3">Aavak / Credit (આવક ₹)</th>
+                  <th class="py-2.5 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="rojmelTableBody" class="divide-y divide-slate-800/60 font-medium"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ================= 6. TAB: AUDIT LOG ================= -->
+      <section id="tab-audit" class="hidden space-y-6">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="shield-alert" class="w-6 h-6 text-rose-400"></i>
+            <span>Audit Trail & Activity Log</span>
+          </h2>
+          <p class="text-xs text-slate-400">Real-time log of every addition, modification, and deletion</p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2 px-3">Timestamp</th>
+                  <th class="py-2 px-3">User</th>
+                  <th class="py-2 px-3">Action</th>
+                  <th class="py-2 px-3">Description</th>
+                </tr>
+              </thead>
+              <tbody id="auditLogsTable" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ================= BOTTOM NAVIGATION ================= -->
+  <nav class="bg-slate-900/95 backdrop-blur-md border-t border-slate-800 fixed bottom-0 left-0 right-0 z-30 px-2 py-1.5 flex justify-around items-center">
+    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center p-2 text-cyan-400 transition">
+      <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium mt-1">Dashboard</span>
+    </button>
+    <button onclick="switchTab('rough')" id="nav-rough" class="flex flex-col items-center p-2 text-slate-400 hover:text-slate-200 transition">
+      <i data-lucide="gem" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium mt-1">Rough</span>
+    </button>
+    <button onclick="switchTab('kv')" id="nav-kv" class="flex flex-col items-center p-2 text-slate-400 hover:text-slate-200 transition">
+      <i data-lucide="badge-dollar-sign" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium mt-1">Sales</span>
+    </button>
+    <button onclick="switchTab('memo')" id="nav-memo" class="flex flex-col items-center p-2 text-slate-400 hover:text-slate-200 transition">
+      <i data-lucide="handshake" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium mt-1">Memo</span>
+    </button>
+    <button onclick="switchTab('khata')" id="nav-khata" class="flex flex-col items-center p-2 text-slate-400 hover:text-slate-200 transition">
+      <i data-lucide="book-marked" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium mt-1">Accounts</span>
+    </button>
+    <button onclick="switchTab('audit')" id="nav-audit" class="flex flex-col items-center p-2 text-slate-400 hover:text-slate-200 transition">
+      <i data-lucide="history" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium mt-1">Audit</span>
+    </button>
+  </nav>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- 1. USER LOGIN MODAL -->
+  <div id="userModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="users" class="w-5 h-5 text-cyan-400"></i>
+          <span>Select Active User</span>
+        </h3>
+        <button onclick="closeModal('userModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div class="space-y-2.5">
+        <button onclick="selectUser('kvdobariya', 'Kamlesh Dobariya (Owner)', 'Owner')" class="w-full flex items-center space-x-3 p-3 bg-slate-800/80 hover:bg-cyan-950/60 border border-slate-700 hover:border-cyan-500 rounded-xl transition text-left">
+          <div class="w-10 h-10 rounded-full bg-cyan-600 flex items-center justify-center font-bold text-white">K</div>
+          <div class="flex-1">
+            <h4 class="text-sm font-semibold text-white">Kamlesh Dobariya</h4>
+            <p class="text-xs text-slate-400">Owner & Administrator</p>
+          </div>
+        </button>
+        <button onclick="selectUser('shailesh', 'Shailesh Bhai', 'Manager')" class="w-full flex items-center space-x-3 p-3 bg-slate-800/80 hover:bg-cyan-950/60 border border-slate-700 hover:border-cyan-500 rounded-xl transition text-left">
+          <div class="w-10 h-10 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-white">S</div>
+          <div class="flex-1">
+            <h4 class="text-sm font-semibold text-white">Shailesh Bhai</h4>
+            <p class="text-xs text-slate-400">Manufacturing Manager</p>
+          </div>
+        </button>
+        <button onclick="selectUser('dinesh', 'Dinesh Bhai', 'Manager')" class="w-full flex items-center space-x-3 p-3 bg-slate-800/80 hover:bg-cyan-950/60 border border-slate-700 hover:border-cyan-500 rounded-xl transition text-left">
+          <div class="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center font-bold text-white">D</div>
+          <div class="flex-1">
+            <h4 class="text-sm font-semibold text-white">Dinesh Bhai</h4>
+            <p class="text-xs text-slate-400">Factory & Accounts</p>
+          </div>
+        </button>
+        <button onclick="selectUser('pappa', 'Pappa (Senior)', 'Admin')" class="w-full flex items-center space-x-3 p-3 bg-slate-800/80 hover:bg-cyan-950/60 border border-slate-700 hover:border-cyan-500 rounded-xl transition text-left">
+          <div class="w-10 h-10 rounded-full bg-amber-600 flex items-center justify-center font-bold text-white">P</div>
+          <div class="flex-1">
+            <h4 class="text-sm font-semibold text-white">Pappa</h4>
+            <p class="text-xs text-slate-400">Senior Partner</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. NEW ROUGH LOT MODAL -->
+  <div id="newLotModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="glass-card max-w-lg w-full rounded-2xl p-5 my-8 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="gem" class="w-5 h-5 text-cyan-400"></i>
+            <span>Add Rough Lot & Estimation</span>
+          </h3>
+          <p class="text-xs text-slate-400">Chhadti = Pieces per Carat (Pcs/Ct)</p>
+        </div>
+        <button onclick="closeModal('newLotModal')" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <form id="newLotForm" onsubmit="submitNewLot(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date</label>
+            <input type="date" id="lotDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Lot Number</label>
+            <input type="text" id="lotNo" required placeholder="e.g. LOT-101" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Rough Supplier Party</label>
+            <input type="text" id="lotParty" required placeholder="Party Name" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Broker (Dalal)</label>
+            <input type="text" id="lotBroker" placeholder="Broker Name (Optional)" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-cyan-400">Rough Weight (Ct)</label>
+            <input type="number" step="0.01" id="lotCarat" oninput="calcLiveEstimate()" required placeholder="100.00" class="w-full bg-slate-900 border border-cyan-700/60 rounded-xl p-2 text-xs text-cyan-200 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-cyan-400">Rate (₹/Ct)</label>
+            <input type="number" step="1" id="lotRate" oninput="calcLiveEstimate()" required placeholder="2500" class="w-full bg-slate-900 border border-cyan-700/60 rounded-xl p-2 text-xs text-cyan-200 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-cyan-400">Chhadti (Pcs/Ct)</label>
+            <input type="number" step="0.1" id="lotChhadti" oninput="calcLiveEstimate()" required placeholder="50" class="w-full bg-slate-900 border border-cyan-700/60 rounded-xl p-2 text-xs text-cyan-200 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Est. Yield %</label>
+            <input type="number" step="0.1" id="lotYieldPct" oninput="calcLiveEstimate()" value="30" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-semibold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Labour Rate (₹/Pc)</label>
+            <input type="number" step="1" id="lotLabourRate" oninput="calcLiveEstimate()" value="40" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-semibold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Payment Terms (Days)</label>
+            <input type="number" id="lotTermsDays" value="30" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+        </div>
+
+        <!-- Live Estimate Calculation Box -->
+        <div class="p-3 bg-slate-900/90 border border-slate-800 rounded-xl space-y-1.5 text-xs">
+          <p class="font-bold text-slate-300 border-b border-slate-800 pb-1">Automated Estimation (Live):</p>
+          <div class="flex justify-between text-slate-400"><span>Estimated Pieces:</span><span id="estLivePcs" class="text-white font-bold">0 Pcs</span></div>
+          <div class="flex justify-between text-slate-400"><span>Rough Cost:</span><span id="estLiveRoughCost" class="text-amber-400 font-bold">₹0</span></div>
+          <div class="flex justify-between text-slate-400"><span>Estimated Polish Weight:</span><span id="estLivePolishCarats" class="text-cyan-400 font-bold">0.00 ct</span></div>
+          <div class="flex justify-between text-slate-400"><span>Total Labour (@ ₹40):</span><span id="estLiveLabourCost" class="text-orange-400 font-bold">₹0</span></div>
+          <div class="flex justify-between text-slate-300 border-t border-slate-800 pt-1 font-bold"><span>Total Polish Costing:</span><span id="estLiveCostPerCt" class="text-emerald-400 font-bold">₹0 / ct</span></div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Notes</label>
+          <input type="text" id="lotNotes" placeholder="Additional details..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+
+        <button type="submit" class="w-full py-2.5 bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 rounded-xl font-bold text-xs text-white shadow-lg transition">
+          Save Rough Lot
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. ACTUAL RESULT MODAL -->
+  <div id="actualResultModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i>
+          <span>Enter Actual Result</span>
+        </h3>
+        <button onclick="closeModal('actualResultModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form id="actualResultForm" onsubmit="submitActualResult(event)" class="space-y-3">
+        <input type="hidden" id="actualLotId">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Lot Ref</label>
+          <p id="actualLotNoDisplay" class="text-sm font-bold text-cyan-400"></p>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Actual Polish Weight (Carats)</label>
+          <input type="number" step="0.01" id="actualPolishCarat" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Actual Pieces Produced</label>
+          <input type="number" id="actualPcs" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Labour Rate (₹/Pc)</label>
+          <input type="number" id="actualLabourRate" value="40" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-bold text-xs text-white transition">
+          Confirm Actual Result
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. SELL PARCEL MODAL (REGULAR CASH MEMO OR GST INVOICE) -->
+  <div id="sellParcelModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="glass-card max-w-lg w-full rounded-2xl p-5 my-8 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="badge-dollar-sign" class="w-5 h-5 text-emerald-400"></i>
+            <span>Sell Parcel (KV Dobariya)</span>
+          </h3>
+          <p class="text-xs text-rose-400 font-semibold">⚠️ Minimum Selling Price Rule: ₹70/Piece</p>
+        </div>
+        <button onclick="closeModal('sellParcelModal')" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <form id="sellParcelForm" onsubmit="submitSale(event)" class="space-y-3">
+        <input type="hidden" id="sellInventoryId">
+        <div class="p-2.5 bg-slate-900/80 border border-slate-800 rounded-xl text-xs flex justify-between">
+          <div><span class="text-slate-400">Lot:</span> <span id="sellLotDisplay" class="font-bold text-cyan-400"></span></div>
+          <div><span class="text-slate-400">Available:</span> <span id="sellStockDisplay" class="font-bold text-emerald-400"></span></div>
+        </div>
+
+        <!-- Billing Type Selector: Regular Cash Memo vs GST Invoice -->
+        <div>
+          <label class="text-[11px] font-semibold text-cyan-400">Billing Format</label>
+          <div class="grid grid-cols-2 gap-2 mt-1">
+            <label class="flex items-center space-x-2 p-2 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer">
+              <input type="radio" name="billingType" value="regular" checked onchange="toggleBillingType()" class="text-cyan-500">
+              <span class="text-xs font-bold text-slate-200">Regular / Cash Memo</span>
+            </label>
+            <label class="flex items-center space-x-2 p-2 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer">
+              <input type="radio" name="billingType" value="gst_invoice" onchange="toggleBillingType()" class="text-cyan-500">
+              <span class="text-xs font-bold text-slate-200">GST Tax Invoice</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Sale Date</label>
+            <input type="date" id="sellDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Month Partition</label>
+            <input type="month" id="sellMonth" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Buyer / Customer Party</label>
+            <input type="text" id="sellParty" required placeholder="Customer Name" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Broker (Dalal)</label>
+            <input type="text" id="sellBroker" placeholder="Broker Name" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+        </div>
+
+        <!-- Optional GST Fields -->
+        <div id="gstFieldsSection" class="hidden grid grid-cols-2 gap-2 p-2 bg-slate-900/60 rounded-xl border border-slate-800">
+          <div>
+            <label class="text-[10px] font-semibold text-slate-400">Buyer GSTIN</label>
+            <input type="text" id="sellGstin" placeholder="24XXXXX..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-1.5 text-xs text-slate-100 uppercase">
+          </div>
+          <div>
+            <label class="text-[10px] font-semibold text-slate-400">GST Rate</label>
+            <select id="sellGstRate" onchange="calcSaleLive()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-1.5 text-xs text-slate-100">
+              <option value="0">0%</option>
+              <option value="0.25">0.25% (Diamond B2B)</option>
+              <option value="1.5" selected>1.5% (Polished Diamonds)</option>
+              <option value="3.0">3.0% (Jewellery)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Quantity & Rate >= 70 Check -->
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Quantity (Pcs)</label>
+            <input type="number" id="sellPcs" oninput="calcSaleLive()" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Weight (Carats)</label>
+            <input type="number" step="0.01" id="sellCarats" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-emerald-400">Rate (₹/Pc) [Min 70]</label>
+            <input type="number" step="0.5" id="sellRate" oninput="calcSaleLive()" required placeholder=">= 70" class="w-full bg-slate-900 border border-emerald-500 rounded-xl p-2 text-xs text-emerald-300 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Payment Terms (Days)</label>
+            <select id="sellTermsDays" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+              <option value="0">Immediate / Cash</option>
+              <option value="15">15 Days</option>
+              <option value="30" selected>30 Days</option>
+              <option value="45">45 Days</option>
+              <option value="60">60 Days</option>
+              <option value="90">90 Days</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Brokerage %</label>
+            <input type="number" step="0.1" id="sellBrokeragePct" value="1.0" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+        </div>
+
+        <!-- Total Calculation Box -->
+        <div class="p-3 bg-slate-900/90 border border-slate-800 rounded-xl text-xs space-y-1">
+          <div class="flex justify-between text-slate-400"><span>Subtotal:</span><span id="sellSubtotalDisplay" class="font-bold text-white">₹0</span></div>
+          <div id="gstRowDisplay" class="hidden flex justify-between text-slate-400"><span>GST:</span><span id="sellGstDisplay" class="font-bold text-cyan-400">₹0</span></div>
+          <div class="flex justify-between text-slate-200 border-t border-slate-800 pt-1 font-bold">
+            <span>Grand Total:</span>
+            <span id="sellGrandTotalDisplay" class="font-bold text-emerald-400 text-sm">₹0</span>
+          </div>
+        </div>
+
+        <div id="sellWarning" class="hidden p-2 rounded-lg bg-rose-950/80 border border-rose-500 text-rose-300 text-xs font-semibold">
+          ❌ Policy Violation: Selling price must be at least ₹70/piece!
+        </div>
+
+        <button type="submit" id="sellSubmitBtn" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-bold text-xs text-white transition">
+          Confirm Sale
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. ISSUE ON MEMO (JANGAD) MODAL -->
+  <div id="memoIssueModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="glass-card max-w-md w-full rounded-2xl p-5 my-8 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="handshake" class="w-5 h-5 text-cyan-400"></i>
+          <span>Issue Goods on Memo (Jangad Challan)</span>
+        </h3>
+        <button onclick="closeModal('memoIssueModal')" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <form id="memoIssueForm" onsubmit="submitMemoIssue(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date</label>
+            <input type="date" id="memoDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Link Stock Lot</label>
+            <select id="memoLotSelect" onchange="fillMemoStockDetails()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Party Name</label>
+            <input type="text" id="memoParty" required placeholder="Party / Merchant Name" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Broker (Dalal)</label>
+            <input type="text" id="memoBroker" placeholder="Broker Name" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Pieces</label>
+            <input type="number" id="memoPcs" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Weight (Carats)</label>
+            <input type="number" step="0.01" id="memoCarats" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Est. Rate (₹/Ct)</label>
+            <input type="number" step="1" id="memoRate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Notes / Selection Terms</label>
+          <input type="text" id="memoNotes" placeholder="e.g. Return in 2 days..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+
+        <button type="submit" class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 rounded-xl font-bold text-xs text-white transition">
+          Issue Memo Challan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. RETURN MEMO MODAL -->
+  <div id="memoReturnModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="corner-down-left" class="w-5 h-5 text-emerald-400"></i>
+          <span>Return Memo Goods</span>
+        </h3>
+        <button onclick="closeModal('memoReturnModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form id="memoReturnForm" onsubmit="submitMemoReturn(event)" class="space-y-3">
+        <input type="hidden" id="retMemoId">
+        <div class="p-2.5 bg-slate-900 rounded-xl text-xs space-y-1">
+          <p><span class="text-slate-400">Memo No:</span> <b id="retMemoNo" class="text-cyan-400"></b></p>
+          <p><span class="text-slate-400">Party:</span> <b id="retParty" class="text-white"></b></p>
+          <p><span class="text-slate-400">Issued:</span> <b id="retIssuedDetails" class="text-slate-300"></b></p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Returned Pcs</label>
+            <input type="number" id="retPcs" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Returned Carats</label>
+            <input type="number" step="0.01" id="retCarats" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Return Date</label>
+          <input type="date" id="retDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-bold text-xs text-white transition">
+          Confirm Return to Stock
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. RECORD INSTALLMENT / PAYMENT MODAL -->
+  <div id="payInstallmentModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="hand-coins" class="w-5 h-5 text-emerald-400"></i>
+          <span>Record Payment Installment</span>
+        </h3>
+        <button onclick="closeModal('payInstallmentModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form id="installmentForm" onsubmit="submitInstallment(event)" class="space-y-3">
+        <input type="hidden" id="instSaleId">
+        <div class="p-3 bg-slate-900 border border-slate-800 rounded-xl text-xs space-y-1">
+          <div class="flex justify-between"><span class="text-slate-400">Doc Ref:</span><span id="instInvNo" class="font-bold text-cyan-400"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Customer:</span><span id="instParty" class="font-bold text-white"></span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Total Amount:</span><span id="instTotal" class="font-bold text-slate-300"></span></div>
+          <div class="flex justify-between border-t border-slate-800 pt-1"><span class="text-rose-400 font-semibold">Current Balance:</span><span id="instBalance" class="font-bold text-rose-400 text-sm"></span></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Payment Date</label>
+            <input type="date" id="instDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-emerald-400">Amount Received (₹)</label>
+            <input type="number" step="0.01" id="instAmount" required class="w-full bg-slate-900 border border-emerald-500 rounded-xl p-2 text-xs text-emerald-300 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Payment Mode</label>
+            <select id="instMode" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+              <option value="Cash" selected>Cash (રોકડ)</option>
+              <option value="Angadia">Angadia (આંગડિયા)</option>
+              <option value="Bank">Bank / RTGS / NEFT</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Ref / Slip No.</label>
+            <input type="text" id="instRef" placeholder="Ref No / Slip" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Notes</label>
+          <input type="text" id="instNotes" placeholder="Installment details..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-bold text-xs text-white transition">
+          Confirm Payment Receipt
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. ROJMEL MODAL -->
+  <div id="rojmelModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="receipt" class="w-5 h-5 text-purple-400"></i>
+          <span>Cashbook Entry (Rojmel)</span>
+        </h3>
+        <button onclick="closeModal('rojmelModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form id="rojmelForm" onsubmit="submitRojmel(event)" class="space-y-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Entry Type</label>
+          <select id="rojmelType" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+            <option value="kharcho">Expense (ખર્ચો - ચા-પાણી / ફેક્ટરી ખર્ચ)</option>
+            <option value="upad">Owner Personal Upad (ઉપાડ - અંગત ઉપાડ)</option>
+            <option value="aavak">Income / Cash In</option>
+            <option value="javak">Cash Out</option>
+            <option value="uchhina_lidha">Hand-Loan Borrowed (ઉછીના લીધા)</option>
+            <option value="uchhina_aapya">Hand-Loan Given (ઉછીના આપ્યા)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date</label>
+            <input type="date" id="rojmelDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Amount (₹)</label>
+            <input type="number" id="rojmelAmount" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Party / Person Name</label>
+          <input type="text" id="rojmelParty" placeholder="Name" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Description</label>
+          <input type="text" id="rojmelNotes" placeholder="Details..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+
+        <button type="submit" class="w-full py-2.5 bg-purple-600 hover:bg-purple-500 rounded-xl font-bold text-xs text-white transition">
+          Save Cashbook Entry
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 9. LABOUR PAYMENT MODAL -->
+  <div id="labourPaymentModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="coins" class="w-5 h-5 text-orange-400"></i>
+          <span>Pay Factory Labour</span>
+        </h3>
+        <button onclick="closeModal('labourPaymentModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form id="labourPaymentForm" onsubmit="submitLabourPayment(event)" class="space-y-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Lot Ref (Optional)</label>
+          <input type="text" id="labourLotNo" placeholder="General or Lot No" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date</label>
+            <input type="date" id="labourDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Amount (₹)</label>
+            <input type="number" id="labourAmount" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Payment Mode</label>
+          <select id="labourMode" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+            <option value="Cash">Cash (Linked to Cashbook Outflow)</option>
+            <option value="Bank">Bank Online</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Notes</label>
+          <input type="text" id="labourNotes" placeholder="Advance or final..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-orange-600 hover:bg-orange-500 rounded-xl font-bold text-xs text-white transition">
+          Save Labour Payment
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 10. PARTY PAYMENT MODAL -->
+  <div id="partyPaymentModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="wallet" class="w-5 h-5 text-emerald-400"></i>
+          <span>Party Payment Entry</span>
+        </h3>
+        <button onclick="closeModal('partyPaymentModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form id="partyPaymentForm" onsubmit="submitPartyPayment(event)" class="space-y-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Party Name</label>
+          <input type="text" id="ppPartyName" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Party Role</label>
+            <select id="ppPartyType" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+              <option value="rough_seller">Rough Supplier</option>
+              <option value="polish_buyer">Diamond Buyer</option>
+              <option value="broker">Broker (Dalal)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Type</label>
+            <select id="ppPaymentType" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+              <option value="paid">Paid</option>
+              <option value="received">Received</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Date</label>
+            <input type="date" id="ppDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">Amount (₹)</label>
+            <input type="number" id="ppAmount" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100 font-bold">
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">Payment Mode</label>
+          <select id="ppMode" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+            <option value="Bank">Bank / RTGS / Cheque</option>
+            <option value="Cash">Cash (Linked to Cashbook)</option>
+            <option value="Angadia">Angadia</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-bold text-xs text-white transition">
+          Record Payment
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 11. ROLLOVER MODAL -->
+  <div id="rolloverModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="arrow-right-left" class="w-5 h-5 text-indigo-400"></i>
+          <span>Monthly Stock Carry Forward</span>
+        </h3>
+        <button onclick="closeModal('rolloverModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-300">
+        <p>Unsold inventory from current month will automatically roll over to next month's opening stock with accurate costing.</p>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">From Month</label>
+          <input type="month" id="rolloverFromMonth" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">To Month</label>
+          <input type="month" id="rolloverToMonth" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-100">
+        </div>
+        <button onclick="submitRollover()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold text-xs text-white transition">
+          Execute Rollover
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12. TELEGRAM MODAL -->
+  <div id="telegramModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-md w-full rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="bot" class="w-5 h-5 text-sky-400"></i>
+          <span>Telegram Assistant (@PA_Dost_Bot)</span>
+        </h3>
+        <button onclick="closeModal('telegramModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300">
+        <p class="text-sky-300 font-semibold">Available Commands:</p>
+        <ul class="list-disc list-inside space-y-1 text-slate-400 text-[11px]">
+          <li><b class="text-white">/daily</b> - Daily business briefing (Collections, Payables, Memo stock)</li>
+          <li><b class="text-white">/hisab</b> - Overall financial balances & cash</li>
+          <li><b class="text-white">/overdue</b> - List of all overdue collection bills</li>
+          <li><b class="text-white">Voice Notes:</b> Speak in Gujarati/Hindi to record rough lots or payments</li>
+          <li><b class="text-white">Photos:</b> Send packet chitti photos for automated OCR entry</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT ================= -->
+  <script>
+    let currentUser = {
+      username: localStorage.getItem('erp_user') || 'kvdobariya',
+      fullName: localStorage.getItem('erp_fullname') || 'Kamlesh Dobariya (Owner)',
+      role: localStorage.getItem('erp_role') || 'Owner'
+    };
+    let currentTab = 'dashboard';
+    let currentKhataSub = 'parties';
+    let allLots = [];
+    let kvInventory = [];
+
+    document.addEventListener("DOMContentLoaded", () => {
+      lucide.createIcons();
+      updateUserUI();
+      setDefaultDates();
+      loadAllData();
+      setInterval(loadSummary, 30000);
+    });
+
+    function setDefaultDates() {
+      const today = new Date().toISOString().split('T')[0];
+      const curMonth = today.substring(0, 7);
+      
+      ['lotDate', 'actualDate', 'sellDate', 'memoDate', 'retDate', 'rojmelDate', 'labourDate', 'ppDate', 'instDate'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = today;
+      });
+      
+      const sellM = document.getElementById('sellMonth');
+      if (sellM) sellM.value = curMonth;
+      
+      const rfm = document.getElementById('rolloverFromMonth');
+      if (rfm) rfm.value = curMonth;
+
+      const bd = document.getElementById('briefingDate');
+      if (bd) bd.textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function updateUserUI() {
+      document.getElementById('userNameDisplay').textContent = currentUser.fullName;
+      document.getElementById('userRoleDisplay').textContent = currentUser.role;
+      document.getElementById('userAvatar').textContent = currentUser.fullName.charAt(0).toUpperCase();
+    }
+
+    function selectUser(uname, fname, role) {
+      currentUser = { username: uname, fullName: fname, role: role };
+      localStorage.setItem('erp_user', uname);
+      localStorage.setItem('erp_fullname', fname);
+      localStorage.setItem('erp_role', role);
+      updateUserUI();
+      closeModal('userModal');
+      showToast(`Logged in as ${fname}`);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function openUserModal() { openModal('userModal'); }
+    function openNewLotModal() {
+      document.getElementById('newLotForm').reset();
+      setDefaultDates();
+      const qc = document.getElementById('quickCarat');
+      if (qc && qc.value) {
+        document.getElementById('lotCarat').value = qc.value;
+        document.getElementById('lotRate').value = document.getElementById('quickRate').value;
+        document.getElementById('lotChhadti').value = document.getElementById('quickChhadti').value;
+        document.getElementById('lotYieldPct').value = document.getElementById('quickYield').value;
+        document.getElementById('lotLabourRate').value = document.getElementById('quickLabour').value;
+      }
+      calcLiveEstimate();
+      openModal('newLotModal');
+    }
+    function openLabourPaymentModal() { setDefaultDates(); openModal('labourPaymentModal'); }
+    function openPartyPaymentModal() { setDefaultDates(); openModal('partyPaymentModal'); }
+    function openRojmelModal(type = 'kharcho') { setDefaultDates(); document.getElementById('rojmelType').value = type; openModal('rojmelModal'); }
+    function openRolloverModal() { openModal('rolloverModal'); }
+    function openTelegramModal() { openModal('telegramModal'); }
+
+    function openMemoIssueModal() {
+      setDefaultDates();
+      populateMemoLotSelect();
+      openModal('memoIssueModal');
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.createElement('div');
+      toast.className = `fixed top-5 right-5 z-50 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold transition transform duration-300 ${isError ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`;
+      toast.textContent = msg;
+      document.body.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function switchTab(tabId) {
+      currentTab = tabId;
+      ['dashboard', 'rough', 'kv', 'memo', 'khata', 'audit'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        const topnav = document.getElementById(`topnav-${t}`);
+        if (t === tabId) {
+          if (el) el.classList.remove('hidden');
+          if (nav) nav.className = 'flex flex-col items-center p-2 text-cyan-400 transition';
+          if (topnav) topnav.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl font-bold bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 transition whitespace-nowrap shadow-sm shadow-cyan-950';
+        } else {
+          if (el) el.classList.add('hidden');
+          if (nav) nav.className = 'flex flex-col items-center p-2 text-slate-400 hover:text-slate-200 transition';
+          if (topnav) topnav.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition whitespace-nowrap';
+        }
+      });
+      lucide.createIcons();
+      if (tabId === 'dashboard') loadSummary();
+      if (tabId === 'rough') loadLots();
+      if (tabId === 'kv') loadKVData();
+      if (tabId === 'memo') loadMemoData();
+      if (tabId === 'khata') loadKhataData();
+      if (tabId === 'audit') loadAuditLogs();
+    }
+
+    function switchKhataSubtab(sub) {
+      currentKhataSub = sub;
+      ['parties', 'labour', 'rojmel'].forEach(s => {
+        const el = document.getElementById(`khata-sub-${s}`);
+        const btn = document.getElementById(`subtab-btn-${s}`);
+        if (s === sub) {
+          el.classList.remove('hidden');
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-white whitespace-nowrap';
+        } else {
+          el.classList.add('hidden');
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white whitespace-nowrap';
+        }
+      });
+      lucide.createIcons();
+    }
+
+    function calcLiveEstimate() {
+      const carat = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const rate = parseFloat(document.getElementById('lotRate').value) || 0;
+      const chhadti = parseFloat(document.getElementById('lotChhadti').value) || 0;
+      const yieldPct = parseFloat(document.getElementById('lotYieldPct').value) || 30;
+      const labourRate = parseFloat(document.getElementById('lotLabourRate').value) || 40;
+
+      const totalRoughCost = carat * rate;
+      const estPcs = Math.round(carat * chhadti);
+      const estPolishCarats = (carat * yieldPct) / 100;
+      const estLabourCost = estPcs * labourRate;
+      const totalCost = totalRoughCost + estLabourCost;
+      const costPerCt = estPolishCarats > 0 ? (totalCost / estPolishCarats) : 0;
+
+      document.getElementById('estLivePcs').textContent = `${estPcs.toLocaleString('en-IN')} Pcs`;
+      document.getElementById('estLiveRoughCost').textContent = `₹${totalRoughCost.toLocaleString('en-IN')}`;
+      document.getElementById('estLivePolishCarats').textContent = `${estPolishCarats.toFixed(2)} ct (${yieldPct}%)`;
+      document.getElementById('estLiveLabourCost').textContent = `₹${estLabourCost.toLocaleString('en-IN')}`;
+      document.getElementById('estLiveCostPerCt').textContent = `₹${Math.round(costPerCt).toLocaleString('en-IN')} / ct`;
+    }
+
+    
+    function calcQuickEstimate() {
+      const carat = parseFloat(document.getElementById('quickCarat').value) || 0;
+      const rate = parseFloat(document.getElementById('quickRate').value) || 0;
+      const chhadti = parseFloat(document.getElementById('quickChhadti').value) || 0;
+      const yieldPct = parseFloat(document.getElementById('quickYield').value) || 30;
+      const labourRate = parseFloat(document.getElementById('quickLabour').value) || 40;
+
+      const totalRoughCost = carat * rate;
+      const estPcs = Math.round(carat * chhadti);
+      const estPolishCarats = (carat * yieldPct) / 100;
+      const estLabourCost = estPcs * labourRate;
+      const totalCost = totalRoughCost + estLabourCost;
+      const costPerCt = estPolishCarats > 0 ? (totalCost / estPolishCarats) : 0;
+      const kvTotalInvestment = totalRoughCost + (estPcs * 50);
+      const kvCostPerCt = estPolishCarats > 0 ? (kvTotalInvestment / estPolishCarats) : 0;
+      const minSellRevenue = estPcs * 70;
+
+      const qP = document.getElementById('qPcs');
+      if (qP) qP.textContent = `${estPcs.toLocaleString('en-IN')} Pcs`;
+      const qR = document.getElementById('qRoughCost');
+      if (qR) qR.textContent = `₹${totalRoughCost.toLocaleString('en-IN')}`;
+      const qPC = document.getElementById('qPolishCarats');
+      if (qPC) qPC.textContent = `${estPolishCarats.toFixed(2)} ct`;
+      const qL = document.getElementById('qLabourCost');
+      if (qL) qL.textContent = `₹${estLabourCost.toLocaleString('en-IN')}`;
+      const qC40 = document.getElementById('qCost40');
+      if (qC40) qC40.textContent = `₹${Math.round(costPerCt).toLocaleString('en-IN')} / ct`;
+      const qC50 = document.getElementById('qCost50');
+      if (qC50) qC50.textContent = `₹${Math.round(kvCostPerCt).toLocaleString('en-IN')} / ct`;
+      const qS70 = document.getElementById('qSell70');
+      if (qS70) qS70.textContent = `Min ₹70/pc (₹${minSellRevenue.toLocaleString('en-IN')}+)`;
+    }
+
+    function toggleBillingType() {
+      const isGST = document.querySelector('input[name="billingType"]:checked').value === 'gst_invoice';
+      const gstSec = document.getElementById('gstFieldsSection');
+      const gstRow = document.getElementById('gstRowDisplay');
+      if (isGST) {
+        gstSec.classList.remove('hidden');
+        gstRow.classList.remove('hidden');
+      } else {
+        gstSec.classList.add('hidden');
+        gstRow.classList.add('hidden');
+      }
+      calcSaleLive();
+    }
+
+    async function loadAllData() {
+      calcQuickEstimate();
+      await loadSummary();
+      await loadLots();
+      await loadKVMonths();
+      await loadKVData();
+      await loadMemoData();
+      await loadKhataData();
+    }
+
+    // 1. Dashboard, Aging & Daily Briefing
+    async function loadSummary() {
+      try {
+        const [sumRes, agingRes, briefRes] = await Promise.all([
+          fetch('/api/accounts/summary'),
+          fetch('/api/accounts/aging'),
+          fetch('/api/accounts/daily_briefing')
+        ]);
+        const d = await sumRes.json();
+        const a = await agingRes.json();
+        const b = await briefRes.json();
+        
+        document.getElementById('statRoughPayable').textContent = `₹${d.pending_rough_payable.toLocaleString('en-IN')}`;
+        document.getElementById('statLabourPayable').textContent = `₹${d.pending_labour_payable.toLocaleString('en-IN')}`;
+        document.getElementById('statUgharani').textContent = `₹${d.pending_ugharani.toLocaleString('en-IN')}`;
+        document.getElementById('statStockPcs').textContent = `${d.stock_pcs.toLocaleString('en-IN')} Pcs`;
+        document.getElementById('statStockCarats').textContent = `${d.stock_carats} ct (₹${d.stock_cost_value.toLocaleString('en-IN')})`;
+        document.getElementById('statCashBalance').textContent = `₹${d.cash_in_hand.toLocaleString('en-IN')}`;
+
+        // Aging
+        document.getElementById('agingCurrent').textContent = `₹${a.aging_buckets.current.toLocaleString('en-IN')}`;
+        document.getElementById('aging1_15').textContent = `₹${a.aging_buckets.overdue_1_15.toLocaleString('en-IN')}`;
+        document.getElementById('aging16_30').textContent = `₹${a.aging_buckets.overdue_16_30.toLocaleString('en-IN')}`;
+        document.getElementById('aging30Plus').textContent = `₹${a.aging_buckets.overdue_30_plus.toLocaleString('en-IN')}`;
+
+        // Executive Briefing Widget
+        document.getElementById('briefingDueTodayAmt').textContent = `₹${b.collections.due_today_amount.toLocaleString('en-IN')}`;
+        document.getElementById('briefingDueTodayCount').textContent = `${b.collections.due_today_count} Due Today`;
+        
+        const ovNotice = document.getElementById('briefingOverdueNotice');
+        if (b.collections.overdue_amount > 0) {
+          ovNotice.classList.remove('hidden');
+          document.getElementById('briefingOverdueAmt').textContent = `₹${b.collections.overdue_amount.toLocaleString('en-IN')} (${b.collections.overdue_count} Overdue)`;
+        } else {
+          ovNotice.classList.add('hidden');
+        }
+
+        document.getElementById('briefingPayablesAmt').textContent = `₹${b.payables.rough_due_7_days.toLocaleString('en-IN')}`;
+        document.getElementById('briefingLabourAmt').textContent = `₹${b.payables.pending_labour.toLocaleString('en-IN')}`;
+
+        document.getElementById('briefingMemoStock').textContent = `${b.memo_stock.total_pcs} Pcs (${b.memo_stock.total_carats} ct)`;
+        document.getElementById('briefingMemoVal').textContent = `Est. Value: ₹${b.memo_stock.total_estimated_value.toLocaleString('en-IN')}`;
+        document.getElementById('briefingMemoCount').textContent = `${b.memo_stock.total_memos_out} Parcels`;
+
+      } catch (err) {
+        console.error("Summary load error:", err);
+      }
+    }
+
+    // 2. Rough Lots
+    async function loadLots() {
+      try {
+        const res = await fetch('/api/lots');
+        const data = await res.json();
+        allLots = data.lots || [];
+        renderLots(allLots);
+        renderRecentLotsDashboard(allLots);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderRecentLotsDashboard(lots) {
+      const el = document.getElementById('dashboardRecentLots');
+      if (!lots.length) {
+        el.innerHTML = '<p class="text-center py-4 text-xs text-slate-500">No active lots.</p>';
+        return;
+      }
+      el.innerHTML = lots.slice(0, 4).map(lot => `
+        <div onclick="openLotDetailModal(${lot.id})" class="flex items-center justify-between p-3 bg-slate-900/60 border border-slate-800/80 rounded-xl hover:bg-slate-800/50 transition cursor-pointer">
+          <div>
+            <span class="font-bold text-slate-200 text-xs">${lot.lot_no}</span>
+            <p class="text-[11px] text-slate-400 mt-0.5">${lot.party_name} | ${lot.rough_carat} ct @ ₹${lot.rate} | ${lot.chhadti} Pcs/Ct</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs font-bold text-emerald-400">₹${lot.total_rough_amount.toLocaleString('en-IN')}</p>
+            <p class="text-[10px] text-slate-500">${lot.est_pcs} Pcs</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    
+    let allLotsData = [];
+
+    function filterRoughLots() {
+      const q = (document.getElementById('roughFilterSearch')?.value || '').toLowerCase().trim();
+      const status = document.getElementById('roughFilterStatus')?.value || 'all';
+
+      let filtered = allLotsData.filter(lot => {
+        const matchesQuery = !q || (lot.lot_no && lot.lot_no.toLowerCase().includes(q)) || 
+                             (lot.party_name && lot.party_name.toLowerCase().includes(q)) ||
+                             (lot.broker_name && lot.broker_name.toLowerCase().includes(q));
+        const matchesStatus = status === 'all' || lot.status === status;
+        return matchesQuery && matchesStatus;
+      });
+      renderLotsTable(filtered);
+    }
+
+    function renderLots(lots) {
+      allLotsData = lots || [];
+      filterRoughLots();
+    }
+
+    function renderLotsTable(lots) {
+      const tbody = document.getElementById('lotsTableBody');
+      if (!tbody) return;
+      if (!lots.length) {
+        tbody.innerHTML = '<tr><td colspan="11" class="py-8 text-center text-slate-500 text-xs">No rough lots found. Click "+ Add Rough Lot" above to create one.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = lots.map(lot => {
+        const isReady = lot.status === 'ready';
+        const isTransferred = lot.status === 'transferred';
+        const isInProcess = lot.status === 'in_process';
+
+        let statusBadge = '';
+        if (isInProcess) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-bold">1. કારખાનામાં (In-Process)</span>';
+        } else if (isReady) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">2. તૈયાર (${lot.actual_pcs || lot.est_pcs} pcs, ${lot.actual_polish_carat || lot.est_polish_carat} ct)</span>`;
+        } else {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-[10px] font-bold">3. KV સ્ટોક (@ ₹50)</span>';
+        }
+
+        return `
+          <tr onclick="openLotDetailModal(${lot.id})" class="border-b border-slate-800/60 hover:bg-slate-800/40 transition cursor-pointer group text-[11px]">
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap font-mono">${lot.date}</td>
+            <td class="py-2.5 px-3 font-bold text-cyan-400 font-mono tracking-wide group-hover:text-cyan-300">${lot.lot_no}</td>
+            <td class="py-2.5 px-3 text-white font-medium whitespace-nowrap">${lot.party_name}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${lot.broker_name || '-'}</td>
+            <td class="py-2.5 px-3 text-slate-200 font-mono whitespace-nowrap">${lot.rough_carat} ct</td>
+            <td class="py-2.5 px-3 text-slate-200 font-mono whitespace-nowrap">₹${lot.rate.toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-amber-300 font-mono whitespace-nowrap">${lot.chhadti}</td>
+            <td class="py-2.5 px-3 text-rose-400 font-bold font-mono whitespace-nowrap">₹${lot.total_rough_amount.toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-slate-300 font-mono whitespace-nowrap">${lot.est_pcs ? lot.est_pcs.toLocaleString('en-IN') : '-'}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${statusBadge}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+              <div class="flex items-center justify-end space-x-1.5">
+                <button onclick="openLotDetailModal(${lot.id})" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-bold transition" title="1-Click Full Details">
+                  👁️ Details
+                </button>
+                ${isInProcess ? `
+                  <button onclick="openActualModal(${lot.id}, '${lot.lot_no}', ${lot.est_polish_carat}, ${lot.est_pcs})" class="px-2 py-1 bg-emerald-600/90 hover:bg-emerald-600 text-white rounded text-[10px] font-bold transition flex items-center gap-1 shadow">
+                    <span>Result</span>
+                  </button>
+                ` : ''}
+                ${(isReady || isInProcess) && !isTransferred ? `
+                  <button onclick="transferToKV(${lot.id})" class="px-2 py-1 bg-cyan-600/90 hover:bg-cyan-600 text-white rounded text-[10px] font-bold transition flex items-center gap-1 shadow">
+                    <span>Transfer @ ₹50</span>
+                  </button>
+                ` : ''}
+                ${isTransferred ? `
+                  <button onclick="switchTab('kv')" class="px-2 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white rounded text-[10px] font-bold transition flex items-center gap-1 shadow">
+                    <span>Sell</span>
+                  </button>
+                ` : ''}
+                <button onclick="deleteLot(${lot.id}, '${lot.lot_no}')" class="p-1 text-slate-500 hover:text-rose-400 transition" title="Delete Lot">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openLotDetailModal(lotId) {
+      const lot = allLotsData.find(l => l.id === lotId);
+      if (!lot) return;
+
+      document.getElementById('detLotTitle').textContent = lot.lot_no;
+      document.getElementById('detLotSubtitle').textContent = `Purchase Date: ${lot.date} | Supplier: ${lot.party_name} | Broker: ${lot.broker_name || 'Direct'}`;
+
+      const isReady = lot.status === 'ready';
+      const isTransferred = lot.status === 'transferred';
+      const isInProcess = lot.status === 'in_process';
+
+      const factoryLabourRate = lot.est_labour_rate || 40;
+      const factoryEstLabour = lot.est_total_labour || (lot.est_pcs * factoryLabourRate);
+      const factoryEstCost = lot.total_rough_amount + factoryEstLabour;
+      const actualPcs = lot.actual_pcs || lot.est_pcs;
+      const actualPolishCt = lot.actual_polish_carat || lot.est_polish_carat;
+
+      const kvLabourRate = 50;
+      const kvTotalLabour = actualPcs * kvLabourRate;
+      const kvTotalInvestment = lot.total_rough_amount + kvTotalLabour;
+      const kvCostPerPiece = actualPcs > 0 ? (kvTotalInvestment / actualPcs) : 0;
+      const minTargetSellLabour = actualPcs * 70;
+
+      const phasesEl = document.getElementById('detModalPhases');
+      phasesEl.innerHTML = `
+        <!-- Phase 1: Rough Purchase & Estimate -->
+        <div class="p-3 bg-slate-950/80 rounded-xl border border-cyan-800/40 space-y-2">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <span class="font-bold text-cyan-400 text-xs">૧. રફ ખરીદી અને અંદાજ</span>
+            <span class="text-[10px] text-slate-400">Owner Purchase</span>
+          </div>
+          <div class="space-y-1 text-slate-300 text-[11px]">
+            <div class="flex justify-between"><span class="text-slate-400">Rough Weight:</span><span class="font-bold text-white font-mono">${lot.rough_carat} ct</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Rate:</span><span class="font-bold text-cyan-300 font-mono">₹${lot.rate.toLocaleString('en-IN')} / ct</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Total Rough (Debit):</span><span class="font-bold text-rose-400 font-mono">₹${lot.total_rough_amount.toLocaleString('en-IN')}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Chhadti (Pcs/Ct):</span><span class="font-bold text-amber-300 font-mono">${lot.chhadti}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Est. Pieces:</span><span class="font-bold text-white font-mono">${lot.est_pcs.toLocaleString('en-IN')} pcs</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Est. Polish Weight:</span><span class="font-bold text-emerald-400 font-mono">${lot.est_polish_carat} ct (${lot.est_yield_pct}%)</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Est. Factory Labour:</span><span class="font-bold text-orange-400 font-mono">₹${factoryEstLabour.toLocaleString('en-IN')} (@ ₹${factoryLabourRate})</span></div>
+            <div class="flex justify-between border-t border-slate-800 pt-1 font-semibold text-slate-300"><span>Est. Factory Cost:</span><span class="font-mono text-white">₹${factoryEstCost.toLocaleString('en-IN')}</span></div>
+          </div>
+        </div>
+
+        <!-- Phase 2: Factory Actual Result -->
+        <div class="p-3 bg-slate-950/80 rounded-xl border border-emerald-800/40 space-y-2">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <span class="font-bold text-emerald-400 text-xs">૨. કારખાનાનું અસલ રિઝલ્ટ</span>
+            <span class="text-[10px] text-slate-400">Factory Production</span>
+          </div>
+          ${lot.actual_polish_carat > 0 ? `
+            <div class="space-y-1 text-slate-300 text-[11px]">
+              <div class="flex justify-between"><span class="text-slate-400">Actual Polish Weight:</span><span class="font-bold text-emerald-400 font-mono">${lot.actual_polish_carat} ct</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Actual Pieces:</span><span class="font-bold text-white font-mono">${lot.actual_pcs.toLocaleString('en-IN')} pcs (${lot.actual_pcs - lot.est_pcs >= 0 ? '+' : ''}${lot.actual_pcs - lot.est_pcs})</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Ghat (Loss %):</span><span class="font-bold text-rose-400 font-mono">${lot.actual_ghat_pct}% Ghat</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Factory Labour Due:</span><span class="font-bold text-orange-400 font-mono">₹${(lot.actual_total_labour || 0).toLocaleString('en-IN')} (@ ₹40)</span></div>
+              <div class="flex justify-between border-t border-slate-800 pt-1 font-semibold text-emerald-400"><span>Actual Costing:</span><span class="font-mono">₹${Math.round(lot.actual_polish_cost_per_ct || 0).toLocaleString('en-IN')} / ct</span></div>
+              <div class="p-1.5 rounded bg-emerald-950/50 border border-emerald-800/50 text-[10px] text-emerald-300 text-center font-bold mt-1">✓ Manufacturing Complete</div>
+            </div>
+          ` : `
+            <div class="py-4 text-center space-y-2">
+              <p class="text-amber-400 font-bold text-xs">⏳ કારખાનામાં કામ ચાલુ છે</p>
+              <p class="text-[10px] text-slate-400">હીરા ઘસાઈને તૈયાર થાય એટલે અસલ વજન, નંગ અને ઘાટ ટકા દાખલ કરો.</p>
+              <button onclick="closeModal('lotDetailModal'); openActualModal(${lot.id}, '${lot.lot_no}', ${lot.est_polish_carat}, ${lot.est_pcs})" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-white font-bold text-xs shadow transition">
+                Enter Result
+              </button>
+            </div>
+          `}
+        </div>
+
+        <!-- Phase 3: KV Dobariya Trading @ ₹50 Inward -->
+        <div class="p-3 bg-slate-950/80 rounded-xl border border-amber-800/40 space-y-2">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <span class="font-bold text-amber-400 text-xs">૩. KV ટ્રેડિંગ & વેચાણ (@ ₹70+)</span>
+            <span class="text-[10px] text-slate-400">KV Dobariya</span>
+          </div>
+          <div class="space-y-1 text-slate-300 text-[11px]">
+            <div class="flex justify-between"><span class="text-slate-400">KV Inward Labour:</span><span class="font-bold text-cyan-300 font-mono">@ ₹50 / pc</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">KV Total Investment:</span><span class="font-bold text-white font-mono">₹${Math.round(kvTotalInvestment).toLocaleString('en-IN')}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">KV Cost Per Piece:</span><span class="font-bold text-amber-300 font-mono">₹${kvCostPerPiece.toFixed(2)} / pc</span></div>
+            <div class="flex justify-between border-t border-slate-800/80 pt-1 text-rose-400 font-bold"><span>Selling Price Rule:</span><span>Min ₹70 / Piece</span></div>
+            <div class="flex justify-between text-slate-400"><span>Min Target Revenue:</span><span class="font-bold text-white font-mono">₹${minTargetSellLabour.toLocaleString('en-IN')}+</span></div>
+            <div class="p-1.5 rounded ${isTransferred ? 'bg-cyan-950/50 border border-cyan-800/50 text-cyan-300' : 'bg-slate-800/50 text-slate-400'} text-[10px] text-center font-bold mt-1">
+              ${isTransferred ? '📦 KV વેચાણ સ્ટોકમાં ઉપલબ્ધ છે' : 'હજુ ટ્રાન્સફર કરવાનું બાકી છે'}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const badgeEl = document.getElementById('detModalStatusBadge');
+      if (isInProcess) badgeEl.innerHTML = '<span class="text-xs text-amber-400 font-bold">Status: કારખાનામાં કામ ચાલુ છે</span>';
+      else if (isReady) badgeEl.innerHTML = '<span class="text-xs text-emerald-400 font-bold">Status: તૈયાર (KV ટ્રાન્સફર માટે તૈયાર)</span>';
+      else badgeEl.innerHTML = '<span class="text-xs text-cyan-400 font-bold">Status: KV સ્ટોકમાં છે (વેચાણ શરૂ છે)</span>';
+
+      const actionsEl = document.getElementById('detModalActions');
+      actionsEl.innerHTML = `
+        ${isInProcess ? `
+          <button onclick="closeModal('lotDetailModal'); openActualModal(${lot.id}, '${lot.lot_no}', ${lot.est_polish_carat}, ${lot.est_pcs})" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow">
+            <span>Enter Result</span>
+          </button>
+        ` : ''}
+        ${(isReady || isInProcess) && !isTransferred ? `
+          <button onclick="closeModal('lotDetailModal'); transferToKV(${lot.id})" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow">
+            <span>Transfer to KV @ ₹50</span>
+          </button>
+        ` : ''}
+        ${isTransferred ? `
+          <button onclick="closeModal('lotDetailModal'); switchTab('kv')" class="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow">
+            <span>Go to KV Sales</span>
+          </button>
+        ` : ''}
+        <button onclick="closeModal('lotDetailModal')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium transition">
+          Close
+        </button>
+      `;
+
+      openModal('lotDetailModal');
+      lucide.createIcons();
+    }
+
+async function submitNewLot(e) {
+      e.preventDefault();
+      const payload = {
+        lot_no: document.getElementById('lotNo').value.trim(),
+        date: document.getElementById('lotDate').value,
+        party_name: document.getElementById('lotParty').value.trim(),
+        broker_name: document.getElementById('lotBroker').value.trim(),
+        rough_carat: parseFloat(document.getElementById('lotCarat').value),
+        rate: parseFloat(document.getElementById('lotRate').value),
+        chhadti: parseFloat(document.getElementById('lotChhadti').value),
+        est_yield_pct: parseFloat(document.getElementById('lotYieldPct').value) || 30,
+        est_labour_rate: parseFloat(document.getElementById('lotLabourRate').value) || 40,
+        terms_days: parseInt(document.getElementById('lotTermsDays').value) || 30,
+        notes: document.getElementById('lotNotes').value.trim(),
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch('/api/lots', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Error");
+        showToast(`Rough Lot ${payload.lot_no} created successfully!`);
+        closeModal('newLotModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function deleteLot(id, lotNo) {
+      if (!confirm(`Are you sure you want to delete Lot ${lotNo}?`)) return;
+      try {
+        const res = await fetch(`/api/lots/${id}?user_name=${encodeURIComponent(currentUser.fullName)}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error("Delete failed");
+        showToast(`Lot ${lotNo} deleted!`);
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function openActualModal(id, lotNo, estCarats, estPcs) {
+      document.getElementById('actualLotId').value = id;
+      document.getElementById('actualLotNoDisplay').textContent = lotNo;
+      document.getElementById('actualPolishCarat').value = estCarats || '';
+      document.getElementById('actualPcs').value = estPcs || '';
+      openModal('actualResultModal');
+    }
+
+    async function submitActualResult(e) {
+      e.preventDefault();
+      const lotId = document.getElementById('actualLotId').value;
+      const payload = {
+        actual_polish_carat: parseFloat(document.getElementById('actualPolishCarat').value),
+        actual_pcs: parseInt(document.getElementById('actualPcs').value),
+        actual_labour_rate: parseFloat(document.getElementById('actualLabourRate').value) || 40,
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch(`/api/lots/${lotId}/actual`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Error");
+        showToast(`Actual result saved! Ghat: ${d.ghat_pct}%`);
+        closeModal('actualResultModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function transferToKV(lotId) {
+      if (!confirm("Transfer lot to KV Dobariya stock @ ₹50 labour costing?")) return;
+      try {
+        const res = await fetch(`/api/lots/${lotId}/transfer_to_kv`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ labour_cost_per_pc: 50.0, user_name: currentUser.fullName })
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Transfer failed");
+        showToast("Lot transferred to KV Dobariya!");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // 3. KV Dobariya Trading & Sales
+    async function loadKVMonths() {
+      try {
+        const res = await fetch('/api/kv/months');
+        const d = await res.json();
+        const select = document.getElementById('kvMonthSelect');
+        select.innerHTML = (d.months || []).map(m => `<option value="${m}">${m}</option>`).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function loadKVData() {
+      const month = document.getElementById('kvMonthSelect').value || new Date().toISOString().substring(0, 7);
+      try {
+        const [invRes, salesRes] = await Promise.all([
+          fetch(`/api/kv/inventory?month_year=${month}`),
+          fetch(`/api/kv/sales?month_year=${month}`)
+        ]);
+        const invData = await invRes.json();
+        const salesData = await salesRes.json();
+        kvInventory = invData.inventory || [];
+        renderKVInventory(kvInventory);
+        renderKVSales(salesData.sales || []);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    
+    function renderKVInventory(items) {
+      const tbody = document.getElementById('kvInventoryTableBody');
+      if (!tbody) return;
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500 text-xs">No diamond stock in this month.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = items.map(it => {
+        const isCarried = it.status === 'carried_forward';
+        const costPerPc = ((it.rough_cost_share || 0) + (it.labour_cost_per_pc || 50)).toFixed(2);
+
+        return `
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition text-[11px]">
+            <td class="py-2.5 px-3 font-bold text-white font-mono whitespace-nowrap">
+              ${it.lot_no}
+              ${isCarried ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 ml-1.5">C/F</span>' : ''}
+            </td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap font-mono">${it.inward_date}</td>
+            <td class="py-2.5 px-3 text-slate-300 font-mono whitespace-nowrap">${it.total_pcs.toLocaleString('en-IN')} pcs</td>
+            <td class="py-2.5 px-3 font-bold text-cyan-400 font-mono whitespace-nowrap">${it.remaining_pcs.toLocaleString('en-IN')} pcs</td>
+            <td class="py-2.5 px-3 text-emerald-400 font-mono whitespace-nowrap">${it.remaining_carat} ct</td>
+            <td class="py-2.5 px-3 text-amber-300 font-mono whitespace-nowrap">₹${costPerPc} / pc</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              ${it.remaining_pcs > 0 ? `
+                <button onclick="openSellModal(${it.id}, '${it.lot_no}', ${it.remaining_pcs}, ${it.remaining_carat})" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-bold transition shadow">
+                  Sell Parcel
+                </button>
+              ` : '<span class="text-slate-500 text-[10px]">Sold Out</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    let currentSaleFilter = 'all';
+    let allSalesData = [];
+
+    function switchSaleFilter(filter) {
+      currentSaleFilter = filter;
+      ['all', 'regular', 'gst_invoice'].forEach(t => {
+        const btn = document.getElementById(`sale-filter-${t === 'gst_invoice' ? 'gst' : t}`);
+        if (btn) {
+          if (t === filter) {
+            btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition';
+          } else {
+            btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+          }
+        }
+      });
+      renderKVSalesTable();
+    }
+
+    function renderKVSales(sales) {
+      allSalesData = sales || [];
+      renderKVSalesTable();
+    }
+
+    function renderKVSalesTable() {
+      const tbody = document.getElementById('kvSalesTableBody');
+      if (!tbody) return;
+
+      let sales = allSalesData;
+      if (currentSaleFilter !== 'all') {
+        sales = sales.filter(s => s.sale_type === currentSaleFilter);
+      }
+
+      if (!sales.length) {
+        tbody.innerHTML = '<tr><td colspan="14" class="py-8 text-center text-slate-500 text-xs">No sales recorded matching this filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = sales.map(s => {
+        const grandTotal = s.grand_total || s.total_amount;
+        const paid = s.paid_amount || 0;
+        const balance = s.balance_amount !== undefined ? s.balance_amount : grandTotal;
+        const isPaid = balance <= 0.01;
+        const isOverdue = s.due_status === 'overdue';
+        const isDueToday = s.due_status === 'due_today';
+        const isGST = s.sale_type === 'gst_invoice';
+
+        let badge = '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">Paid</span>';
+        if (!isPaid) {
+          if (isOverdue) {
+            badge = `<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40 text-[10px] font-bold pulse-danger">🔴 Overdue (${s.overdue_days}d)</span>`;
+          } else if (isDueToday) {
+            badge = '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] font-bold">🟡 Due Today</span>';
+          } else {
+            badge = `<span class="px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-[10px]">Due in ${Math.abs(s.overdue_days)}d</span>`;
+          }
+        }
+
+        return `
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition text-[11px]">
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap font-mono">${s.date}</td>
+            <td class="py-2.5 px-3 font-bold text-white font-mono whitespace-nowrap">${s.invoice_no || `BILL-${s.id}`}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="text-[10px] px-2 py-0.5 rounded font-semibold ${isGST ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'bg-slate-800 text-slate-300'}">
+                ${isGST ? '🏛️ GST Bill' : '💵 Cash Memo'}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 font-medium text-white whitespace-nowrap">${s.customer_party}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${s.broker_name || 'Direct'}</td>
+            <td class="py-2.5 px-3 text-cyan-400 font-mono whitespace-nowrap">${s.pcs.toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-slate-300 font-mono whitespace-nowrap">${s.carats} ct</td>
+            <td class="py-2.5 px-3 text-emerald-400 font-mono whitespace-nowrap">₹${s.rate_per_pc}</td>
+            <td class="py-2.5 px-3 text-white font-bold font-mono whitespace-nowrap">₹${grandTotal.toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-emerald-400 font-mono whitespace-nowrap">₹${paid.toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 font-bold font-mono whitespace-nowrap ${isPaid ? 'text-slate-400' : 'text-rose-400'}">₹${balance.toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap font-mono">${s.due_date || s.date}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${badge}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              <div class="flex items-center justify-end space-x-1.5">
+                ${!isPaid ? `
+                  <button onclick="openInstallmentModal(${s.id}, '${s.invoice_no || `BILL-${s.id}`}', '${s.customer_party}', ${grandTotal}, ${balance})" class="px-2 py-1 bg-emerald-600/90 hover:bg-emerald-600 text-white rounded text-[10px] font-bold transition flex items-center gap-1 shadow">
+                    <span>Pay</span>
+                  </button>
+                ` : ''}
+                <a href="/api/invoices/${s.id}/print" target="_blank" class="px-2 py-1 bg-cyan-700/80 hover:bg-cyan-600 text-white rounded text-[10px] font-bold transition flex items-center gap-1">
+                  <span>Print</span>
+                </a>
+                ${!isPaid ? `
+                  <button onclick="sendPoliteReminder('${s.customer_party}', '${s.invoice_no || `Ref ${s.id}`}', '${s.due_date || s.date}', ${balance}, ${s.overdue_days})" class="px-2 py-1 bg-green-700/80 hover:bg-green-600 text-white rounded text-[10px] font-bold transition flex items-center gap-1" title="Send WhatsApp Reminder">
+                    <span>Reminder</span>
+                  </button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+
+    function sendPoliteReminder(party, refNo, dueDate, balance, overdueDays) {
+      let lateClause = overdueDays > 0 ? ` (${overdueDays} divas mudat veeti gayi che)` : "";
+      const msg = `Jai Shree Krishna ${party} ji 🙏\n\nKrishnashray Jewels thi Kamleshbhai Dobariya (Mo. 9712991507).\n\nAapna Bill No. ${refNo} ni baaki rakam Rs. ${balance.toLocaleString('en-IN')} ni mudat ${dueDate}${lateClause} na roj purna thai gayi che.\n\nKripa karine payment mokli aapshe ji. Aabhar.`;
+      
+      const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
+
+function openSellModal(id, lotNo, remPcs, remCarat) {
+      document.getElementById('sellInventoryId').value = id;
+      document.getElementById('sellLotDisplay').textContent = lotNo;
+      document.getElementById('sellStockDisplay').textContent = `${remPcs} Pcs (${remCarat} ct)`;
+      document.getElementById('sellPcs').value = remPcs;
+      document.getElementById('sellCarats').value = remCarat;
+      document.getElementById('sellRate').value = 70;
+      toggleBillingType();
+      openModal('sellParcelModal');
+    }
+
+    function calcSaleLive() {
+      const pcs = parseInt(document.getElementById('sellPcs').value) || 0;
+      const rate = parseFloat(document.getElementById('sellRate').value) || 0;
+      const isGST = document.querySelector('input[name="billingType"]:checked').value === 'gst_invoice';
+      const gstRate = isGST ? (parseFloat(document.getElementById('sellGstRate').value) || 0) : 0;
+
+      const subtotal = pcs * rate;
+      const gstAmount = subtotal * (gstRate / 100);
+      const grandTotal = subtotal + gstAmount;
+
+      document.getElementById('sellSubtotalDisplay').textContent = `₹${subtotal.toLocaleString('en-IN')}`;
+      document.getElementById('sellGstDisplay').textContent = `₹${gstAmount.toLocaleString('en-IN')} (${gstRate}%)`;
+      document.getElementById('sellGrandTotalDisplay').textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
+
+      // Min 70 rule
+      const warning = document.getElementById('sellWarning');
+      const submitBtn = document.getElementById('sellSubmitBtn');
+      if (rate > 0 && rate < 70) {
+        warning.classList.remove('hidden');
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        warning.classList.add('hidden');
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+    }
+
+    async function submitSale(e) {
+      e.preventDefault();
+      const rate = parseFloat(document.getElementById('sellRate').value);
+      if (rate < 70) {
+        alert("Policy Violation: Selling price must be at least ₹70/piece!");
+        return;
+      }
+
+      const isGST = document.querySelector('input[name="billingType"]:checked').value === 'gst_invoice';
+
+      const payload = {
+        inventory_id: parseInt(document.getElementById('sellInventoryId').value),
+        sale_type: isGST ? 'gst_invoice' : 'regular',
+        date: document.getElementById('sellDate').value,
+        month_year: document.getElementById('sellMonth').value,
+        customer_party: document.getElementById('sellParty').value.trim(),
+        customer_gstin: isGST ? document.getElementById('sellGstin').value.trim() : "",
+        customer_city: "Surat",
+        customer_state: "Gujarat",
+        broker_name: document.getElementById('sellBroker').value.trim(),
+        brokerage_pct: parseFloat(document.getElementById('sellBrokeragePct').value) || 0,
+        pcs: parseInt(document.getElementById('sellPcs').value),
+        carats: parseFloat(document.getElementById('sellCarats').value),
+        rate_per_pc: rate,
+        gst_rate: isGST ? (parseFloat(document.getElementById('sellGstRate').value) || 0) : 0,
+        terms_days: parseInt(document.getElementById('sellTermsDays').value) || 30,
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch('/api/kv/sell', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Error");
+        
+        showToast(`Sale recorded! Ref: ${d.invoice_no} (Total: ₹${d.grand_total})`);
+        closeModal('sellParcelModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // 4. Jangad / Memo Logic
+    async function loadMemoData() {
+      try {
+        const res = await fetch('/api/memo');
+        const data = await res.json();
+        renderMemoList(data.memos || []);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function populateMemoLotSelect() {
+      const sel = document.getElementById('memoLotSelect');
+      sel.innerHTML = '<option value="">-- Choose Stock Lot --</option>' + 
+        kvInventory.filter(i => i.remaining_pcs > 0).map(i => `<option value="${i.id}" data-lot="${i.lot_no}" data-pcs="${i.remaining_pcs}" data-cts="${i.remaining_carat}">${i.lot_no} (${i.remaining_pcs} pcs, ${i.remaining_carat} ct)</option>`).join('');
+    }
+
+    function fillMemoStockDetails() {
+      const sel = document.getElementById('memoLotSelect');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.value) {
+        document.getElementById('memoPcs').value = opt.getAttribute('data-pcs');
+        document.getElementById('memoCarats').value = opt.getAttribute('data-cts');
+        document.getElementById('memoPcs').max = opt.getAttribute('data-pcs');
+      }
+    }
+
+    async function submitMemoIssue(e) {
+      e.preventDefault();
+      const sel = document.getElementById('memoLotSelect');
+      const opt = sel.options[sel.selectedIndex];
+      const invId = sel.value ? parseInt(sel.value) : null;
+      const lotNo = opt && opt.value ? opt.getAttribute('data-lot') : "General Lot";
+
+      const payload = {
+        date: document.getElementById('memoDate').value,
+        party_name: document.getElementById('memoParty').value.trim(),
+        broker_name: document.getElementById('memoBroker').value.trim(),
+        lot_no: lotNo,
+        inventory_id: invId,
+        pcs: parseInt(document.getElementById('memoPcs').value),
+        carats: parseFloat(document.getElementById('memoCarats').value),
+        est_rate: parseFloat(document.getElementById('memoRate').value),
+        notes: document.getElementById('memoNotes').value.trim(),
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch('/api/memo/issue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Error");
+        
+        showToast(`Memo ${d.memo_no} issued successfully!`);
+        closeModal('memoIssueModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderMemoList(memos) {
+      const el = document.getElementById('memoListContainer');
+      if (!memos.length) {
+        el.innerHTML = '<p class="text-center py-4 text-xs text-slate-500">No goods currently out on memo.</p>';
+        return;
+      }
+
+      el.innerHTML = memos.map(m => {
+        const isOut = m.status === 'out_on_memo';
+        return `
+          <div class="p-3.5 bg-slate-900/60 border ${isOut ? 'border-cyan-800/60' : 'border-slate-800'} rounded-xl space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+              <div class="flex items-center space-x-2">
+                <span class="font-bold text-white text-sm">${m.memo_no}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full ${isOut ? 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/20' : 'bg-slate-800 text-slate-400'}">
+                  ${isOut ? 'Out on Memo' : 'Returned'}
+                </span>
+                <span class="text-slate-400">(${m.date})</span>
+              </div>
+              <div class="flex items-center space-x-2">
+                ${isOut ? `
+                  <button onclick="openMemoReturnModal(${m.id}, '${m.memo_no}', '${m.party_name}', ${m.pcs}, ${m.carats})" class="px-2.5 py-1 bg-emerald-600/80 hover:bg-emerald-600 text-white rounded-lg text-xs font-semibold transition">
+                    Return Goods
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div>
+                <span class="text-slate-500">Party / Broker:</span>
+                <p class="font-bold text-slate-200">${m.party_name}</p>
+                <p class="text-[10px] text-slate-400">${m.broker_name || 'Direct'}</p>
+              </div>
+              <div>
+                <span class="text-slate-500">Stock Quantity:</span>
+                <p class="font-bold text-cyan-300">${m.pcs} Pcs (${m.carats} ct)</p>
+                <p class="text-[10px] text-slate-400">Lot: ${m.lot_no}</p>
+              </div>
+              <div>
+                <span class="text-slate-500">Estimated Value:</span>
+                <p class="font-bold text-white">₹${m.total_val.toLocaleString('en-IN')}</p>
+                <p class="text-[10px] text-slate-400">@ ₹${m.est_rate}/ct</p>
+              </div>
+              <div>
+                <span class="text-slate-500">Notes:</span>
+                <p class="text-slate-300 text-[10px]">${m.notes || 'None'}</p>
+                ${m.return_date ? `<p class="text-[10px] text-emerald-400">Returned: ${m.return_date}</p>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openMemoReturnModal(id, no, party, pcs, cts) {
+      document.getElementById('retMemoId').value = id;
+      document.getElementById('retMemoNo').textContent = no;
+      document.getElementById('retParty').textContent = party;
+      document.getElementById('retIssuedDetails').textContent = `${pcs} Pcs (${cts} ct)`;
+      document.getElementById('retPcs').value = pcs;
+      document.getElementById('retCarats').value = cts;
+      openModal('memoReturnModal');
+    }
+
+    async function submitMemoReturn(e) {
+      e.preventDefault();
+      const payload = {
+        memo_id: parseInt(document.getElementById('retMemoId').value),
+        returned_pcs: parseInt(document.getElementById('retPcs').value),
+        returned_carats: parseFloat(document.getElementById('retCarats').value),
+        return_date: document.getElementById('retDate').value,
+        notes: "Returned to stock",
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch('/api/memo/return', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Return error");
+        showToast("Memo goods returned to stock successfully!");
+        closeModal('memoReturnModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // 5. Installments & Payments
+    function openInstallmentModal(saleId, invNo, party, total, balance) {
+      document.getElementById('instSaleId').value = saleId;
+      document.getElementById('instInvNo').textContent = invNo;
+      document.getElementById('instParty').textContent = party;
+      document.getElementById('instTotal').textContent = `₹${total.toLocaleString('en-IN')}`;
+      document.getElementById('instBalance').textContent = `₹${balance.toLocaleString('en-IN')}`;
+      document.getElementById('instAmount').value = balance;
+      document.getElementById('instAmount').max = balance;
+      openModal('payInstallmentModal');
+    }
+
+    async function submitInstallment(e) {
+      e.preventDefault();
+      const payload = {
+        sale_id: parseInt(document.getElementById('instSaleId').value),
+        date: document.getElementById('instDate').value,
+        amount: parseFloat(document.getElementById('instAmount').value),
+        payment_mode: document.getElementById('instMode').value,
+        reference_no: document.getElementById('instRef').value.trim(),
+        notes: document.getElementById('instNotes').value.trim(),
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch('/api/invoices/pay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Error");
+        
+        showToast(`Payment recorded! New Balance: ₹${d.new_balance}`);
+        closeModal('payInstallmentModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function submitRollover() {
+      const fromM = document.getElementById('rolloverFromMonth').value;
+      const toM = document.getElementById('rolloverToMonth').value;
+      if (!fromM || !toM || fromM === toM) {
+        alert("Please select valid different months!");
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/kv/rollover', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from_month: fromM, to_month: toM, user_name: currentUser.fullName })
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Rollover failed");
+        
+        showToast(`Inventory carried forward to ${toM}! (${d.carried_pcs} Pcs)`);
+        closeModal('rolloverModal');
+        await loadKVMonths();
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // 6. Khata Data
+    async function loadKhataData() {
+      try {
+        const [partiesRes, labourRes, rojmelRes] = await Promise.all([
+          fetch('/api/accounts/parties'),
+          fetch('/api/accounts/labour'),
+          fetch('/api/accounts/rojmel')
+        ]);
+        const pData = await partiesRes.json();
+        const lData = await labourRes.json();
+        const rData = await rojmelRes.json();
+        renderParties(pData.parties || []);
+        renderLabourList(lData.labour_payments || []);
+        renderRojmelList(rData.records || []);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    
+    function renderParties(parties) {
+      const tbody = document.getElementById('partiesTableBody');
+      if (!tbody) return;
+      if (!parties.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500 text-xs">No parties registered.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = parties.map(p => {
+        const isBuyer = p.party_type === 'polish_buyer';
+        const isSeller = p.party_type === 'rough_seller';
+        const receivable = isBuyer ? p.balance : 0;
+        const payable = isSeller ? p.balance : 0;
+
+        return `
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition text-[11px]">
+            <td class="py-2.5 px-3 font-bold text-white whitespace-nowrap">${p.name}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="text-[10px] px-2 py-0.5 rounded font-semibold ${isSeller ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : isBuyer ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' : 'bg-slate-800 text-slate-400'}">
+                ${isSeller ? 'Rough Supplier' : isBuyer ? 'Polish Buyer' : 'Broker'}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${p.city || '-'} ${p.phone ? `(${p.phone})` : ''}</td>
+            <td class="py-2.5 px-3 font-mono font-bold whitespace-nowrap ${receivable > 0 ? 'text-emerald-400' : 'text-slate-500'}">
+              ₹${receivable.toLocaleString('en-IN')}
+            </td>
+            <td class="py-2.5 px-3 font-mono font-bold whitespace-nowrap ${payable > 0 ? 'text-rose-400' : 'text-slate-500'}">
+              ₹${payable.toLocaleString('en-IN')}
+            </td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              <button onclick="quickPayParty('${p.name}', '${p.party_type}')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-semibold transition">
+                Record Payment
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function quickPayParty(name, type) {
+      document.getElementById('ppPartyName').value = name;
+      document.getElementById('ppPartyType').value = type;
+      document.getElementById('ppPaymentType').value = type === 'rough_seller' ? 'paid' : 'received';
+      openModal('partyPaymentModal');
+    }
+
+    function renderLabourList(payments) {
+      const tbody = document.getElementById('labourTableBody');
+      if (!tbody) return;
+      if (!payments.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500 text-xs">No factory labour payments recorded.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = payments.map(p => `
+        <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition text-[11px]">
+          <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap font-mono">${p.date}</td>
+          <td class="py-2.5 px-3 font-bold text-cyan-400 font-mono whitespace-nowrap">${p.lot_no || 'General'}</td>
+          <td class="py-2.5 px-3 text-white whitespace-nowrap">${p.notes || 'Labour Payment'}</td>
+          <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap uppercase">${p.payment_mode || 'Cash'}</td>
+          <td class="py-2.5 px-3 font-bold text-orange-400 font-mono whitespace-nowrap">₹${p.amount.toLocaleString('en-IN')}</td>
+          <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${p.created_by || 'Owner'}</td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderRojmelList(records) {
+      const tbody = document.getElementById('rojmelTableBody');
+      if (!tbody) return;
+      if (!records.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500 text-xs">No entries in cashbook.</td></tr>';
+        return;
+      }
+
+      const typeMap = {
+        kharcho: { label: 'ખર્ચો (Expense)', color: 'text-rose-400', sign: '-', isDebit: true },
+        upad: { label: 'ઉપાડ (Personal Upad)', color: 'text-purple-400', sign: '-', isDebit: true },
+        aavak: { label: 'આવક (Income)', color: 'text-emerald-400', sign: '+', isDebit: false },
+        javak: { label: 'જાવક (Payment Out)', color: 'text-rose-400', sign: '-', isDebit: true },
+        uchhina_lidha: { label: 'ઉછીના લીધા (Loan Taken)', color: 'text-cyan-400', sign: '+', isDebit: false },
+        uchhina_aapya: { label: 'ઉછીના આપ્યા (Loan Given)', color: 'text-amber-400', sign: '-', isDebit: true }
+      };
+
+      tbody.innerHTML = records.map(r => {
+        const t = typeMap[r.type] || { label: r.type, color: 'text-slate-300', sign: '', isDebit: false };
+        const isAuto = r.category === 'customer_payment' || r.category === 'labour' || r.category === 'party_payment';
+        const sourceBadge = isAuto 
+          ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">🤖 Auto</span>' 
+          : '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">✍️ Manual</span>';
+
+        const debitDisplay = t.isDebit ? `<span class="font-bold text-rose-400 font-mono">₹${r.amount.toLocaleString('en-IN')}</span>` : '-';
+        const creditDisplay = !t.isDebit ? `<span class="font-bold text-emerald-400 font-mono">₹${r.amount.toLocaleString('en-IN')}</span>` : '-';
+
+        return `
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition text-[11px]">
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap font-mono">${r.date}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap font-bold ${t.color}">${t.label}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${sourceBadge}</td>
+            <td class="py-2.5 px-3 text-white whitespace-nowrap">
+              <b>${r.party_name || r.category}</b>
+              ${r.notes ? `<span class="text-slate-400 text-[10px] ml-1">(${r.notes})</span>` : ''}
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${debitDisplay}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${creditDisplay}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              ${!isAuto ? `
+                <button onclick="deleteRojmel(${r.id})" class="p-1 text-slate-600 hover:text-rose-400 transition" title="Delete Entry">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : '<span class="text-[10px] text-slate-600">Locked</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+async function submitRojmel(e) {
+      e.preventDefault();
+      const dateVal = document.getElementById('rojmelDate').value;
+      const payload = {
+        date: dateVal,
+        month_year: dateVal.substring(0, 7),
+        type: document.getElementById('rojmelType').value,
+        party_name: document.getElementById('rojmelParty').value.trim(),
+        category: document.getElementById('rojmelType').value,
+        amount: parseFloat(document.getElementById('rojmelAmount').value),
+        notes: document.getElementById('rojmelNotes').value.trim(),
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch('/api/accounts/rojmel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Error");
+        showToast("Cashbook entry saved!");
+        closeModal('rojmelModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function deleteRojmel(id) {
+      if (!confirm("Delete this cashbook entry?")) return;
+      try {
+        const res = await fetch(`/api/accounts/rojmel/${id}?user_name=${encodeURIComponent(currentUser.fullName)}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error("Delete failed");
+        showToast("Entry deleted!");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function submitLabourPayment(e) {
+      e.preventDefault();
+      const payload = {
+        lot_no: document.getElementById('labourLotNo').value.trim(),
+        date: document.getElementById('labourDate').value,
+        amount: parseFloat(document.getElementById('labourAmount').value),
+        payment_mode: document.getElementById('labourMode').value,
+        notes: document.getElementById('labourNotes').value.trim(),
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch('/api/accounts/labour_payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Error");
+        showToast("Labour payment recorded!");
+        closeModal('labourPaymentModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function submitPartyPayment(e) {
+      e.preventDefault();
+      const payload = {
+        party_name: document.getElementById('ppPartyName').value.trim(),
+        party_type: document.getElementById('ppPartyType').value,
+        payment_type: document.getElementById('ppPaymentType').value,
+        date: document.getElementById('ppDate').value,
+        amount: parseFloat(document.getElementById('ppAmount').value),
+        payment_mode: document.getElementById('ppMode').value,
+        user_name: currentUser.fullName
+      };
+
+      try {
+        const res = await fetch('/api/accounts/party_payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Error");
+        showToast("Party payment recorded!");
+        closeModal('partyPaymentModal');
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function loadAuditLogs() {
+      try {
+        const res = await fetch('/api/audit_logs?limit=50');
+        const d = await res.json();
+        const el = document.getElementById('auditLogsTable');
+        if (!d.logs.length) {
+          el.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-slate-500">No logs.</td></tr>';
+          return;
+        }
+
+        const actionColor = {
+          CREATE: 'text-emerald-400 bg-emerald-500/10',
+          UPDATE: 'text-amber-400 bg-amber-500/10',
+          DELETE: 'text-rose-400 bg-rose-500/10',
+          TRANSFER: 'text-cyan-400 bg-cyan-500/10',
+          ROLLOVER: 'text-indigo-400 bg-indigo-500/10'
+        };
+
+        el.innerHTML = d.logs.map(l => `
+          <tr>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.created_at}</td>
+            <td class="py-2.5 px-3 font-bold text-white whitespace-nowrap">${l.user_name}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${actionColor[l.action] || 'text-slate-400 bg-slate-800'}">
+                ${l.action}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-slate-300">${l.description}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  </script>
+</body>
+</html>

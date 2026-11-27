@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="gu" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>App 4: કમલેશ ટ્રેડિંગ, સેલ્સ & એકાઉન્ટ (Kamlesh Dobariya)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background-color: #0b0f19; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.4); }
+    .sheet-table th { background: #0f172a; position: sticky; top: 0; z-index: 10; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; padding: 10px 12px; }
+    .sheet-table td { padding: 8px 12px; border-bottom: 1px solid rgba(51, 65, 85, 0.3); font-size: 12px; }
+    .sheet-table tr:hover { background: rgba(30, 41, 59, 0.5); }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen pb-14">
+
+  <!-- TOP APP SWITCHER NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-3 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center space-x-2">
+        <span class="text-xl">💎</span>
+        <div>
+          <span class="font-bold text-white text-xs sm:text-sm tracking-wide">KRISHNASHRAY JEWELS</span>
+          <span class="block text-[10px] text-blue-400 font-semibold">App 4 • કમલેશભાઈ (ટ્રેડિંગ, વેચાણ & એકાઉન્ટ)</span>
+        </div>
+      </div>
+
+      <!-- Quick App Switcher Tabs -->
+      <nav class="flex items-center space-x-1.5 overflow-x-auto text-[11px] font-semibold py-1">
+        <a href="/app1" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏢 App 1: અંદાજિત રફ</span>
+        </a>
+        <a href="/app2" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏭 App 2: રિયલ રિઝલ્ટ & વેચાણ</span>
+        </a>
+        <a href="/app3" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏭 App 3: મેન્યુફેક્ચરિંગ યુનિટ ખર્ચ</span>
+        </a>
+        <a href="/app4" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white shadow flex items-center gap-1 whitespace-nowrap">
+          <span>💎 App 4: કમલેશ ટ્રેડિંગ</span>
+        </a>
+        <a href="/portfolio" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-amber-400 hover:text-amber-300 transition flex items-center gap-1 whitespace-nowrap">
+          <span>📊 પોર્ટફોલિયો</span>
+        </a>
+      </nav>
+
+      <!-- 1-Click Backup & Excel Export -->
+      <div class="flex items-center space-x-1.5">
+        <a href="/api/backup/download" class="px-2.5 py-1.5 rounded-lg bg-blue-950/80 text-blue-400 border border-blue-600/50 hover:bg-blue-800 hover:text-white transition flex items-center gap-1 font-bold text-[11px] shadow">
+          <span>📥 બેકઅપ (.db)</span>
+        </a>
+        <a href="/api/backup/excel" class="px-2.5 py-1.5 rounded-lg bg-teal-950/80 text-teal-300 border border-teal-600/50 hover:bg-teal-800 hover:text-white transition flex items-center gap-1 font-bold text-[11px] shadow">
+          <span>📊 Excel</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
+    <!-- APP 4 HEADER BANNER (NOTEBOOK SPEC) -->
+    <div class="glass-card rounded-2xl p-4 sm:p-5 border border-blue-500/30 bg-gradient-to-r from-blue-950/40 via-slate-900 to-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-bold uppercase">Just For Me (Owner)</span>
+          <span class="text-xs text-slate-400">4th App • કમલેશભાઈ પોર્ટલ</span>
+        </div>
+        <h1 class="text-lg sm:text-2xl font-black text-white mt-1 flex items-center gap-2">
+          <i data-lucide="gem" class="w-6 h-6 text-blue-400"></i>
+          <span>KV Dobariya: Purchase, Sell, Aavak & Javak</span>
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">ફેક્ટરીમાંથી ₹૫૦ પડતરનો માલ, ₹૭૦+ ના ભાવે બજાર વેચાણ, અને અંગત આવક-જાવક હિસાબ</p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="loadApp4Data()" class="flex items-center space-x-1 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Refresh</span>
+        </button>
+        <button onclick="openModalByActiveTab()" class="flex items-center justify-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-950 transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span id="quickAddBtnLabel">+ નવી એન્ટ્રી કરો</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI STATS CARDS -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+      <div class="glass-card p-3 rounded-xl border border-slate-800">
+        <span class="text-slate-400 text-[11px]">કુલ ખરીદી (@ ₹50)</span>
+        <p id="kpiPurchase50" class="text-lg font-bold text-cyan-400 mt-0.5">₹0</p>
+        <span id="kpiPurchaseSub" class="text-[10px] text-slate-400">0 Lots | 0 pcs</span>
+      </div>
+      <div class="glass-card p-3 rounded-xl border border-slate-800">
+        <span class="text-slate-400 text-[11px]">હાજર સ્ટોક મૂલ્ય (@ ₹70)</span>
+        <p id="kpiStock70" class="text-lg font-bold text-emerald-400 mt-0.5">₹0</p>
+        <span id="kpiStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
+      </div>
+      <div class="glass-card p-3 rounded-xl border border-slate-800">
+        <span class="text-slate-400 text-[11px]">કુલ વેચાણ (Sales)</span>
+        <p id="kpiTotalSales" class="text-lg font-bold text-white mt-0.5">₹0</p>
+        <span id="kpiSalesSub" class="text-[10px] text-slate-400">જમા: ₹0</span>
+      </div>
+      <div onclick="switchApp4Tab('ughrani')" class="glass-card p-3 rounded-xl border border-amber-500/40 hover:border-amber-400 hover:bg-amber-950/20 cursor-pointer transition">
+        <span class="text-amber-300 text-[11px] font-bold">બજાર ઉઘરાણી બાકી 🔍</span>
+        <p id="kpiPendingUgharani" class="text-lg font-bold text-amber-400 mt-0.5">₹0</p>
+        <span class="text-[10px] text-amber-300/90">ક્લિક કરો: પાકેલ ઉઘરાણી ક્રમવાર →</span>
+      </div>
+      <div class="glass-card p-3 rounded-xl border border-slate-800 col-span-2 lg:col-span-1">
+        <span class="text-slate-400 text-[11px]">કમલેશભાઈ અંગત ઉપાડ</span>
+        <p id="kpiKamleshUpad" class="text-lg font-bold text-purple-400 mt-0.5">₹0</p>
+        <span class="text-[10px] text-slate-400">અંગત ઉપાડ (No Partners)</span>
+      </div>
+    </div>
+
+    <!-- MONTH CHANGE & CARRY FORWARD BAR (ઓપનિંગ સ્ટોક @ ₹70 અને રોકડ કેરી ફોરવર્ડ) -->
+    <div class="glass-card rounded-2xl p-4 border border-blue-500/30 bg-slate-900/90 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="calendar" class="w-4 h-4 text-blue-400"></i>
+          <span class="font-bold text-white text-xs sm:text-sm">માસિક કેરી ફોરવર્ડ (Monthly Opening & Closing Stock @ ₹70)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-[11px] text-slate-400 font-semibold">મહિનો:</label>
+          <select id="rolloverMonthSelect" onchange="onRolloverMonthChange()" class="bg-slate-950 border border-slate-700 text-white rounded-lg px-2.5 py-1 text-xs font-bold">
+            <option value="all" selected>બધા મહિના (All Months)</option>
+            <option value="2026-11">2026-11 (નવેમ્બર)</option>
+            <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
+            <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
+            <option value="2027-02">2027-02 (ફેબ્રુઆરી)</option>
+            <option value="2027-03">2027-03 (માર્ચ)</option>
+          </select>
+          <button onclick="carryForwardToNextMonth()" class="px-3 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white rounded-lg text-xs font-bold shadow flex items-center gap-1 transition">
+            <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5"></i>
+            <span>કેરી ફોરવર્ડ (Carry Forward)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Monthly Rollover Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>ઓપનિંગ સ્ટોક (@ ₹70 પડતર)</span>
+            <span class="text-[10px] text-blue-400 font-semibold">C/F IN</span>
+          </div>
+          <p id="rollOpStockVal" class="text-base font-bold text-cyan-400 mt-1">₹0</p>
+          <span id="rollOpStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
+        </div>
+
+        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>ઓપનિંગ રોકડ (Opening Cash)</span>
+            <span class="text-[10px] text-emerald-400 font-semibold">CASH IN</span>
+          </div>
+          <p id="rollOpCash" class="text-base font-bold text-emerald-400 mt-1">₹0</p>
+          <span class="text-[10px] text-slate-400">પાછલા મહિનાની બાકી સિલક</span>
+        </div>
+
+        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>આખર સ્ટોક (@ ₹70 પડતર)</span>
+            <span class="text-[10px] text-amber-400 font-semibold">C/F NEXT</span>
+          </div>
+          <p id="rollClStockVal" class="text-base font-bold text-amber-400 mt-1">₹0</p>
+          <span id="rollClStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
+        </div>
+
+        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>આખર રોકડ (Closing Cash)</span>
+            <span class="text-[10px] text-purple-400 font-semibold">CLOSING</span>
+          </div>
+          <p id="rollClCash" class="text-base font-bold text-purple-400 mt-1">₹0</p>
+          <span class="text-[10px] text-slate-400">નવા મહિનામાં જશે</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DAILY STOCK TELE & RECONCILIATION BAR (ડેઇલી સ્ટોક ટેલી) -->
+    <div class="glass-card rounded-2xl p-4 border border-cyan-500/40 bg-gradient-to-r from-slate-900 via-cyan-950/30 to-slate-900 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="p-1.5 rounded-lg bg-cyan-500/20 text-cyan-400">
+            <i data-lucide="scale" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-sm font-bold text-white">ડેઇલી સ્ટોક ટેલી & બેલેન્સ (Daily Stock Tele & Reconciliation)</h2>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Live In Hand</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-0.5">રોજેરોજ સ્ટોક મેળવવા માટે: હાજર લોટ, નંગ, કેરેટ અને ₹૫૦ પડતર સામે ₹૭૦ લઘુત્તમ મૂલ્ય</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="text-right">
+          <span class="text-[10px] text-slate-400 block">હાજર સ્ટોક (Remaining)</span>
+          <span id="dailyTelePcsCt" class="font-bold text-white text-xs">0 pcs | 0.00 ct</span>
+        </div>
+        <div class="text-right border-l border-slate-800 pl-3">
+          <span class="text-[10px] text-slate-400 block">સ્ટોક વેલ્યુ (@ ₹70)</span>
+          <span id="dailyTeleVal70" class="font-black text-emerald-400 text-sm">₹0</span>
+        </div>
+        <button onclick="openStockTeleModal()" class="px-3.5 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow">
+          <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+          <span>સ્ટોક ટેલી કરો</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4 MAIN NOTEBOOK TABS (PURCHASE, SELL, AAVAK, JAVAK) -->
+    <div class="flex items-center space-x-1 border-b border-slate-800 pb-2 text-xs font-bold overflow-x-auto">
+      <button onclick="switchApp4Tab('purchase')" id="tabBtn-purchase" class="px-4 py-2 rounded-xl bg-blue-600 text-white shadow transition flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+        <span>1. Purchase (ખરીદી @ ₹50)</span>
+      </button>
+      <button onclick="switchApp4Tab('sell')" id="tabBtn-sell" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="badge-dollar-sign" class="w-4 h-4"></i>
+        <span>2. Sell (વેચાણ @ ₹70+)</span>
+      </button>
+      <button onclick="switchApp4Tab('aavak')" id="tabBtn-aavak" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-400"></i>
+        <span>3. Aavak (આવક હિસાબ)</span>
+      </button>
+      <button onclick="switchApp4Tab('javak')" id="tabBtn-javak" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-400"></i>
+        <span>4. Javak (જાવક & ઉપાડ)</span>
+      </button>
+      <button onclick="switchApp4Tab('ughrani')" id="tabBtn-ughrani" class="px-4 py-2 rounded-xl text-amber-300 hover:text-white hover:bg-amber-900/40 border border-amber-500/30 transition flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+        <span>5. ઉઘરાણી (Due Priority)</span>
+      </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 1: PURCHASE (@ ₹50)                    -->
+    <!-- ========================================== -->
+    <section id="panel-purchase" class="space-y-3">
+      <div class="glass-card rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="boxes" class="w-4 h-4 text-cyan-400"></i>
+            <span>Purchase Register (નોટબુકના સ્તંભો મુજબ ખરીદી ખાતાવહી)</span>
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">શૈલેષભાઈના App 2 માંથી "Sell" કરેલો માલ ₹૫૦ મજૂરી સાથે આપોઆપ અહીં આવી જાય છે</p>
+        </div>
+        <button onclick="openPurchaseModal()" class="px-3.5 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>+ નવી ખરીદી ઉમેરો (Add Purchase)</span>
+        </button>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+        <div class="flex items-center justify-between px-3 py-1.5 bg-slate-900/70 border-b border-slate-800 text-[10px] text-slate-400">
+          <span>💡 ઉપર-નીચે કે ડાબે-જમણે જોવા માટે ટેબલની અંદર સ્ક્રોલ કરો (Sticky 5-Row View):</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="scrollBox('app4PurScroll', -260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+            <button type="button" onclick="scrollBox('app4PurScroll', 260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+          </div>
+        </div>
+        <div id="app4PurScroll" class="overflow-x-auto overflow-y-auto max-h-[480px]">
+          <table class="w-full text-left sheet-table">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th>Lot No</th>
+                <th>Date</th>
+                <th>Carate</th>
+                <th>Price</th>
+                <th>Pieces</th>
+                <th>Terms</th>
+                <th class="text-cyan-400">Total Purchase @ 50</th>
+                <th class="text-emerald-400">Sell Costing @ 70</th>
+                <th>Party</th>
+                <th class="text-rose-400">ચૂકવેલ / બાકી (Paid & Bal)</th>
+                <th>Status & Pay</th>
+              </tr>
+            </thead>
+            <tbody id="purchaseTableBody" class="divide-y divide-slate-800/40">
+              <tr>
+                <td colspan="11" class="text-center py-8 text-slate-500">ખરીદી લોડ થઈ રહી છે...</td>
+              </tr>
+            </tbody>
+            <tfoot id="purchaseTableFoot" class="hidden"></tfoot>
+          </table>
+        </div>
+      </div>
+      <!-- Clean Non-Cramped Summary Strip Below Purchase Table (@70 Focus) -->
+      <div id="purchaseSummaryStrip" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs"></div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: SELL (@ ₹70+)                       -->
+    <!-- ========================================== -->
+    <section id="panel-sell" class="space-y-3 hidden">
+      <div class="glass-card rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="badge-dollar-sign" class="w-4 h-4 text-emerald-400"></i>
+            <span>Sell Register (બજાર વેચાણ ખાતાવહી @ ₹૭૦+)</span>
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">રૂલ: ઓછામાં ઓછા ₹૭૦ લેખે માલ વેચવો • સાદી પાવતી અથવા GST બિલ</p>
+        </div>
+        <button onclick="openSellModal()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>+ માલ વેચાણ કરો (Sell Parcel)</span>
+        </button>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+        <div class="flex items-center justify-between px-3 py-1.5 bg-slate-900/70 border-b border-slate-800 text-[10px] text-slate-400">
+          <span>💡 ઉપર-નીચે કે ડાબે-જમણે જોવા માટે ટેબલની અંદર સ્ક્રોલ કરો (Sticky 5-Row View):</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="scrollBox('app4SellScroll', -260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+            <button type="button" onclick="scrollBox('app4SellScroll', 260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+          </div>
+        </div>
+        <div id="app4SellScroll" class="overflow-x-auto overflow-y-auto max-h-[390px]">
+          <table class="w-full text-left sheet-table">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800 text-[11px]">
+                <th>Date</th>
+                <th>Lot No</th>
+                <th class="text-white">ઓરિજિનલ (ct)</th>
+                <th class="text-amber-300">વેચાણ (ct) & ટીપ</th>
+                <th class="text-emerald-400 font-bold">ભાવ/કેરેટ</th>
+                <th>નંગ</th>
+                <th class="text-emerald-400">કુલ બિલ (Gross)</th>
+                <th class="text-orange-400">દલાલી (₹)</th>
+                <th class="text-cyan-400 font-bold">ચોખ્ખી રકમ (Net)</th>
+                <th class="text-purple-300 font-bold">અસલ ભાવ/ct</th>
+                <th>પાર્ટી</th>
+                <th>બાકી રકમ</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="sellTableBody" class="divide-y divide-slate-800/40">
+              <tr>
+                <td colspan="13" class="text-center py-8 text-slate-500">વેચાણ લોડ થઈ રહ્યું છે...</td>
+              </tr>
+            </tbody>
+            <tfoot id="sellTableFoot" class="bg-slate-900 border-t-2 border-emerald-500/50 font-bold font-mono text-[11px] sticky bottom-0 text-white"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: AAVAK (MONEY IN)                    -->
+    <!-- ========================================== -->
+    <section id="panel-aavak" class="space-y-3 hidden">
+      <div class="glass-card rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-400"></i>
+            <span>Aavak Register (આવક ખાતાવહી)</span>
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">પાર્ટી પેમેન્ટ, ઉછીના લીધેલા પૈસા અને નવું રોકાણ (Investment)</p>
+        </div>
+        <button onclick="openAavakModal()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>+ આવક જમા કરો (Add Aavak)</span>
+        </button>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+        <div class="flex items-center justify-between px-3 py-1.5 bg-slate-900/70 border-b border-slate-800 text-[10px] text-slate-400">
+          <span>💡 ઉપર-નીચે કે ડાબે-જમણે જોવા માટે ટેબલની અંદર સ્ક્રોલ કરો (Sticky 5-Row View):</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="scrollBox('app4AavakScroll', -260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+            <button type="button" onclick="scrollBox('app4AavakScroll', 260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+          </div>
+        </div>
+        <div id="app4AavakScroll" class="overflow-x-auto overflow-y-auto max-h-[390px]">
+          <table class="w-full text-left sheet-table">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th>Date</th>
+                <th class="text-emerald-400">Payment (જમા રકમ)</th>
+                <th>Party</th>
+                <th>Category</th>
+                <th>Notes</th>
+                <th>દાખલ કરનાર</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="aavakTableBody" class="divide-y divide-slate-800/40">
+              <tr>
+                <td colspan="6" class="text-center py-8 text-slate-500">આવક લોડ થઈ રહી છે...</td>
+              </tr>
+            </tbody>
+            <tfoot id="aavakTableFoot" class="bg-slate-900 border-t-2 border-emerald-500/50 font-bold font-mono text-[11px] sticky bottom-0 text-white"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: JAVAK (MONEY OUT)                   -->
+    <!-- ========================================== -->
+    <section id="panel-javak" class="space-y-3 hidden">
+      <div class="glass-card rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-400"></i>
+            <span>Javak Register (જાવક & ઉપાડ ખાતાવહી)</span>
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">પાર્ટીને ચૂકવણી, ખર્ચો, ઉછીના આપ્યા, અને કમલેશભાઈનો અંગત ઉપાડ</p>
+        </div>
+        <button onclick="openJavakModal()" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>+ જાવક ઉધારો (Add Javak)</span>
+        </button>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+        <div class="flex items-center justify-between px-3 py-1.5 bg-slate-900/70 border-b border-slate-800 text-[10px] text-slate-400">
+          <span>💡 ઉપર-નીચે કે ડાબે-જમણે જોવા માટે ટેબલની અંદર સ્ક્રોલ કરો (Sticky 5-Row View):</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="scrollBox('app4JavakScroll', -260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+            <button type="button" onclick="scrollBox('app4JavakScroll', 260)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+          </div>
+        </div>
+        <div id="app4JavakScroll" class="overflow-x-auto overflow-y-auto max-h-[390px]">
+          <table class="w-full text-left sheet-table">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th>Date</th>
+                <th>Payment to Party / વિગત</th>
+                <th class="text-rose-400">Amount (ઉધાર રકમ)</th>
+                <th>Category</th>
+                <th>Notes</th>
+                <th>દાખલ કરનાર</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="javakTableBody" class="divide-y divide-slate-800/40">
+              <tr>
+                <td colspan="6" class="text-center py-8 text-slate-500">જાવક લોડ થઈ રહી છે...</td>
+              </tr>
+            </tbody>
+            <tfoot id="javakTableFoot" class="bg-slate-900 border-t-2 border-rose-500/50 font-bold font-mono text-[11px] sticky bottom-0 text-white"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ========================================== -->
+    <!-- TAB 5: URGENT UGHRANI (DUE DATE PRIORITY)  -->
+    <!-- ========================================== -->
+    <section id="panel-ughrani" class="space-y-3 hidden">
+      <div class="glass-card rounded-2xl p-4 border border-amber-500/40 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+            <span>ઉઘરાણી પ્રાયોરિટી લિસ્ટ (જેની મુદત પહેલા પાકે છે તે સૌથી ઉપર)</span>
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">ઓવરડ્યુ અને નજીકના બિલો એક જ લાઇનમાં — અહીંથી સીધા પૈસા જમા કરો અથવા WhatsApp મોકલો</p>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-amber-950/50 border border-amber-600/40 text-xs font-bold text-amber-300">
+          કુલ બાકી ઉઘરાણી: <span id="ughraniPanelTotal" class="font-black text-white">₹0</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+        <div class="overflow-x-auto overflow-y-auto max-h-[480px]">
+          <table class="w-full text-left sheet-table">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th>મુદત સ્થિતિ (Priority)</th>
+                <th>પાકતી તારીખ (Due)</th>
+                <th>પાર્ટી / ગ્રાહક</th>
+                <th>Lot / Marking</th>
+                <th>કુલ બિલ</th>
+                <th>જમા થયેલ</th>
+                <th class="text-amber-300 font-bold">લેવાના બાકી (Due ₹)</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="ughraniTableBody" class="divide-y divide-slate-800/40">
+              <tr><td colspan="8" class="text-center py-8 text-slate-500">ઉઘરાણી લોડ થઈ રહી છે...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODAL 1: ADD OUTSIDE PURCHASE              -->
+  <!-- ========================================== -->
+  <div id="modalPurchase" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="shopping-bag" class="w-4 h-4 text-cyan-400"></i>
+          <span>નવી ખરીદી ઉમેરો (Purchase @ ₹50)</span>
+        </h3>
+        <button onclick="closeModal('modalPurchase')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <form onsubmit="submitPurchase(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="purDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Lot No</label>
+            <input type="text" id="purLotNo" required placeholder="દા.ત. LOT-KV-01" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">કેરેટ (Carats)</label>
+            <input type="number" step="0.01" id="purCarats" required placeholder="0.00" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">કુલ નંગ (Pieces)</label>
+            <input type="number" id="purPieces" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">ભાવ (Price / Ct)</label>
+            <input type="number" step="0.01" id="purPrice" required placeholder="₹ ભાવ" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">મુદત (Terms Days)</label>
+            <input type="number" id="purTerms" value="30" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">પાર્ટીનું નામ (Party)</label>
+            <input type="text" id="purParty" required placeholder="વેચનાર પાર્ટી" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-amber-400 mb-1 font-semibold">અત્યારે ચૂકવેલ રકમ (Paid ₹)</label>
+            <input type="number" step="1" id="purPaidNow" value="0" placeholder="0 (બાકી માટે 0 રાખો)" class="w-full bg-slate-950 border border-amber-700/60 rounded-lg p-2 text-amber-300 font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="purNotes" placeholder="વધારાની વિગત" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl shadow transition">
+            ખરીદી જમા કરો (Save Purchase)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 2: SELL PARCEL                       -->
+  <!-- ========================================== -->
+  <div id="modalSell" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="badge-dollar-sign" class="w-4 h-4 text-emerald-400"></i>
+          <span>માલ વેચાણ કરો (Sell @ ₹70+ Rule)</span>
+        </h3>
+        <button onclick="closeModal('modalSell')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <form onsubmit="submitSell(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">સ્ટોકમાંથી પસંદ કરો (Select Parcel)</label>
+          <select id="sellInventorySelect" onchange="onSelectSellStock()" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <option value="">-- હાજર સ્ટોકમાંથી પસંદ કરો --</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="sellDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-cyan-400 mb-1 font-bold">Lot No / પેકેટ માર્કિંગ</label>
+            <input type="text" id="sellLotNo" list="packetMarkingSuggestions" placeholder="દા.ત. LOT-01, SC, COLL, SD, DEL, EX" class="w-full bg-slate-950 border border-cyan-700/60 rounded-lg p-2 text-white font-bold">
+            <datalist id="packetMarkingSuggestions">
+              <option value="SC">
+              <option value="COLL">
+              <option value="SD">
+              <option value="DEL">
+              <option value="EX">
+              <option value="MIX">
+            </datalist>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">ગ્રાહક / પાર્ટીનું નામ (Customer Party)</label>
+            <input type="text" id="sellParty" required placeholder="દા.ત. Shree Ram Gems / સુરત વેપારી" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-semibold">
+          </div>
+          <div>
+            <label class="block text-cyan-400 mb-1">ગ્રાહક મોબાઈલ નંબર (Mobile No)</label>
+            <input type="tel" id="sellPartyMobile" placeholder="દા.ત. 98250XXXXX (WhatsApp રીમાઇન્ડર)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">શહેર / બજાર (City / Market)</label>
+            <input type="text" id="sellPartyCity" placeholder="દા.ત. સુરત, મહીધરપુરા, મુંબઈ" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">વેચવાના નંગ (Pieces - મરજિયાત)</label>
+            <input type="number" id="sellPcs" placeholder="નંગ ગણ્યા હોય તો જ (મરજિયાત)" oninput="calcSellTotal()" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-emerald-400 mb-1 font-bold">ભાવ / કેરેટ (Rate ₹/ct)</label>
+          <input type="number" step="100" id="sellRatePerCarat" required placeholder="દા.ત. 25000" oninput="calcSellTotal()" class="w-full bg-slate-950 border border-emerald-500/50 rounded-lg p-2 text-emerald-300 font-bold text-sm">
+        </div>
+
+        <!-- 3-Way Weight Row: Original, Tip/Kapat (-0.02), Billed Carats -->
+        <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <span>વજન વિગત (ઓરિજિનલ vs વેચાણ ટીપ ઘટ)</span>
+            <span class="text-[10px] text-amber-400 font-normal">સ્ટોકમાંથી મૂળ વજન બાદ થશે</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-slate-400 text-[10px] mb-0.5">ઓરિજિનલ વજન (ct)</label>
+              <input type="number" step="0.01" id="sellOrigCarats" required oninput="calcSellTotal()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-white font-bold text-xs">
+            </div>
+            <div>
+              <label class="block text-rose-400 text-[10px] mb-0.5">ટીપ કાપ (Tip ct)</label>
+              <input type="number" step="0.01" id="sellTipCarats" value="0.02" oninput="calcSellTotal()" class="w-full bg-slate-900 border border-rose-700/60 rounded-lg p-1.5 text-rose-300 font-bold text-xs">
+            </div>
+            <div>
+              <label class="block text-amber-300 text-[10px] mb-0.5">વેચાણ બિલ વજન</label>
+              <input type="number" step="0.01" id="sellBilledCarats" readonly class="w-full bg-slate-900/60 border border-amber-600/50 rounded-lg p-1.5 text-amber-300 font-bold text-xs">
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-slate-400 mb-1">દલાલ (Broker)</label>
+            <input type="text" id="sellBroker" placeholder="દલાલનું નામ (જો હોય તો)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">દલાલી (%)</label>
+            <input type="number" step="0.1" id="sellDalaliPct" value="1.0" oninput="calcSellTotal()" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-orange-300 font-bold">
+          </div>
+        </div>
+
+        <!-- LIVE REALIZED NET RATE CARD -->
+        <div class="p-3 rounded-xl bg-gradient-to-br from-emerald-950/40 via-slate-950 to-slate-950 border border-emerald-700/40 space-y-1.5 text-xs">
+          <div class="flex justify-between items-center text-slate-300">
+            <span>કુલ બિલ (Gross Sale: બિલ કેરેટ x ભાવ):</span>
+            <span id="sellGrossDisplay" class="font-bold text-white">₹0</span>
+          </div>
+          <div class="flex justify-between items-center text-orange-400">
+            <span id="sellDalaliLabel">દલાલી (1%):</span>
+            <span id="sellDalaliDisplay" class="font-bold">-₹0</span>
+          </div>
+          <div class="flex justify-between items-center text-emerald-400 font-bold border-t border-slate-800 pt-1">
+            <span>હાથમાં આવેલ ચોખ્ખી રકમ (Net In-Hand):</span>
+            <span id="sellNetDisplay" class="font-black text-sm text-emerald-300">₹0</span>
+          </div>
+          <div class="flex justify-between items-center p-1.5 rounded-lg bg-purple-950/40 border border-purple-500/30 text-purple-300 font-bold mt-1">
+            <span>👉 અસલ ચોખ્ખો ભાવ / કેરેટ (Realized Rate):</span>
+            <span id="sellActualRateDisplay" class="font-black text-amber-300 text-sm">₹0 / ct</span>
+          </div>
+          <span id="sellRatePerPcHelper" class="block text-[10px] text-slate-400 text-right">અંદાજિત નંગ દીઠ ભાવ: ₹0/pc</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">મુદત (Terms Days)</label>
+            <input type="number" id="sellTerms" value="30" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">બિલ પ્રકાર (Sale Type)</label>
+            <select id="sellType" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="cash_memo">Cash Memo (સાદી પાવતી)</option>
+              <option value="gst_invoice">GST Invoice</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">અન્ય વિગત / પેકેટ નોંધ (Other Notes / Instructions)</label>
+          <input type="text" id="sellNotes" placeholder="પેકેટ વિગત, ક્વોલિટી, ડિલિવરી કે અન્ય શરતો..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow transition">
+            વેચાણ કન્ફર્મ કરો (Confirm Sale)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 3: ADD AAVAK                         -->
+  <!-- ========================================== -->
+  <div id="modalAavak" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-400"></i>
+          <span>આવક જમા કરો (Add Aavak)</span>
+        </h3>
+        <button onclick="closeModal('modalAavak')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <form onsubmit="submitAavak(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="aavakDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">પ્રકાર (Category)</label>
+            <select id="aavakCategory" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="Payment">Payment (પાર્ટી પેમેન્ટ)</option>
+              <option value="Uchhina">Uchhina (ઉછીના લીધા)</option>
+              <option value="Investment">Investment (રોકાણ)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">પાર્ટીનું નામ (Party)</label>
+          <input type="text" id="aavakParty" required placeholder="કોની પાસેથી પૈસા આવ્યા?" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">જમા રકમ (Amount ₹)</label>
+          <input type="number" step="0.01" id="aavakAmount" required placeholder="₹ 0.00" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-emerald-400 font-bold text-sm">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">રોકડ / સેફ સ્થળ (Cash Safe Location)</label>
+          <select id="aavakLocation" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-cyan-300 font-bold">
+            <option value="surat_safe" selected>🏢 સુરત સેફ (Surat Safe)</option>
+            <option value="navsari_safe" >🏠 નવસારી સેફ (Navsari Safe)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="aavakNotes" placeholder="વિગત / સંદર્ભ" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow transition">
+            આવક જમા કરો (Save Aavak)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 4: ADD JAVAK                         -->
+  <!-- ========================================== -->
+  <div id="modalJavak" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-400"></i>
+          <span>જાવક ઉધારો (Add Javak)</span>
+        </h3>
+        <button onclick="closeModal('modalJavak')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <form onsubmit="submitJavak(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="javakDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">પ્રકાર (Category)</label>
+            <select id="javakCategory" onchange="onJavakCategoryChange()" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="Payment to Party">Payment to Party (પાર્ટીને ચૂકવણી)</option>
+              <option value="Kharcho">Kharcho (ઓફિસ / અન્ય ખર્ચો)</option>
+              <option value="Uchhina">Uchhina (ઉછીના આપ્યા)</option>
+              <option value="Upad">Upad (કમલેશ અંગત ઉપાડ)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1" id="javakPartyLabel">પાર્ટીનું નામ / વિગત</label>
+          <input type="text" id="javakParty" required placeholder="કોને ચૂકવ્યા?" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">ઉધાર રકમ (Amount ₹)</label>
+          <input type="number" step="0.01" id="javakAmount" required placeholder="₹ 0.00" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-rose-400 font-bold text-sm">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">રોકડ / સેફ સ્થળ (Cash Safe Location)</label>
+          <select id="javakLocation" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-cyan-300 font-bold">
+            <option value="surat_safe" selected>🏢 સુરત સેફ (Surat Safe)</option>
+            <option value="navsari_safe" >🏠 નવસારી સેફ (Navsari Safe)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="javakNotes" placeholder="વિગત" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="w-full py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow transition">
+            જાવક ઉધારો (Save Javak)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 5: DAILY STOCK TELE RECONCILIATION   -->
+  <!-- ========================================== -->
+  <div id="modalStockTele" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-slate-700 w-full max-w-4xl rounded-2xl p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
+            <i data-lucide="scale" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <h3 class="font-bold text-white text-base">ડેઇલી સ્ટોક મેળવણી (Daily Stock Tele Reconciliation)</h3>
+            <p class="text-xs text-slate-400">ઇન્વર્ડ માલ, વેચાણ અને હાજર સિલક મેળવણી</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalStockTele')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-800">
+        <table class="w-full text-left text-xs sheet-table">
+          <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
+            <tr>
+              <th>Lot No</th>
+              <th>Inward Date</th>
+              <th>કુલ ઇન્વર્ડ (Pcs / Ct)</th>
+              <th class="text-rose-400">વેચાયેલ (Pcs / Ct)</th>
+              <th class="text-cyan-400">હાજર સ્ટોક (Pcs / Ct)</th>
+              <th class="text-amber-300">પડતર @ ₹50</th>
+              <th class="text-emerald-400 font-bold">સ્ટોક મૂલ્ય @ ₹70</th>
+              <th>ટેલી સ્ટેટસ</th>
+            </tr>
+          </thead>
+          <tbody id="stockTeleTableBody" class="divide-y divide-slate-800"></tbody>
+          <tfoot id="stockTeleTableFoot" class="bg-slate-950 border-t-2 border-cyan-500/50 font-bold text-white"></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- ========================================== -->
+  <!-- MODAL 5: EDIT SALE MODAL (WITH AUDIT)     -->
+  <!-- ========================================== -->
+  <div id="modalEditSale" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3 overflow-y-auto">
+    <div class="glass-card bg-slate-900 border border-amber-500/50 w-full max-w-lg rounded-2xl p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="edit-3" class="w-4 h-4 text-amber-400"></i>
+          <span>વેચાણ એન્ટ્રી સુધારો (Edit Sale Record)</span>
+        </h3>
+        <button onclick="closeModal('modalEditSale')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <form onsubmit="submitEditSale(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editSaleId">
+        <input type="hidden" id="editSaleLotNo">
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="editSaleDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-amber-400 mb-1 font-semibold">પેકેટ માર્કિંગ / લોટ નં</label>
+            <input type="text" id="editSalePacketMarking" required class="w-full bg-slate-950 border border-amber-600/50 rounded-lg p-2 text-amber-300 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-slate-400 mb-1">ગ્રાહક / પાર્ટીનું નામ</label>
+            <input type="text" id="editSaleCustomer" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-bold">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">શહેર (City)</label>
+            <input type="text" id="editSaleCity" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">મોબાઇલ નંબર (WhatsApp)</label>
+          <input type="text" id="editSaleMobile" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-cyan-300 font-mono">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">વેચવાના નંગ (Pieces - Optional)</label>
+            <input type="number" id="editSalePcs" oninput="calcEditSaleTotal()" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-bold">
+          </div>
+          <div>
+            <label class="block text-emerald-400 mb-1 font-bold">ભાવ / કેરેટ (Rate ₹/ct)</label>
+            <input type="number" step="1" id="editSaleRatePerCarat" oninput="calcEditSaleTotal()" required class="w-full bg-slate-950 border border-emerald-600/60 rounded-lg p-2 text-emerald-300 font-bold text-sm">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
+          <div>
+            <label class="block text-slate-300 mb-1 font-semibold">ઓરિજિનલ વજન (ct)</label>
+            <input type="number" step="0.01" id="editSaleOrigCarats" oninput="calcEditSaleTotal()" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-white font-bold">
+          </div>
+          <div>
+            <label class="block text-rose-400 mb-1 font-semibold">ટીપ કાપ (Tip ct)</label>
+            <input type="number" step="0.01" id="editSaleTipCarats" oninput="calcEditSaleTotal()" class="w-full bg-slate-900 border border-rose-800 rounded-lg p-1.5 text-rose-300 font-bold">
+          </div>
+          <div>
+            <label class="block text-amber-300 mb-1 font-semibold">વેચાણ બિલ વજન</label>
+            <input type="number" step="0.01" id="editSaleBilledCarats" readonly class="w-full bg-slate-900/50 border border-slate-800 rounded-lg p-1.5 text-amber-400 font-bold cursor-not-allowed">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">દલાલ (Broker)</label>
+            <input type="text" id="editSaleBroker" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">દલાલી (%)</label>
+            <input type="number" step="0.1" id="editSaleDalaliPct" oninput="calcEditSaleTotal()" value="1.0" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-bold">
+          </div>
+        </div>
+
+        <!-- Live Net In-Hand Summary Card -->
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1.5 font-mono text-xs">
+          <div class="flex justify-between text-slate-300">
+            <span>કુલ બિલ (Gross Sale):</span>
+            <span id="editSaleGrossDisplay" class="font-bold text-white">₹0</span>
+          </div>
+          <div class="flex justify-between text-orange-400">
+            <span id="editSaleDalaliLabel">દલાલી (1%):</span>
+            <span id="editSaleDalaliDisplay" class="font-bold">-₹0</span>
+          </div>
+          <div class="flex justify-between text-emerald-400 font-bold border-t border-slate-800 pt-1 text-sm">
+            <span>હાથમાં આવેલ ચોખ્ખી રકમ (Net):</span>
+            <span id="editSaleNetDisplay">₹0</span>
+          </div>
+          <div class="flex justify-between text-purple-300 font-bold">
+            <span>👉 અસલ ચોખ્ખો ભાવ / કેરેટ:</span>
+            <span id="editSaleActualRateDisplay">₹0 / ct</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-amber-300 mb-1 font-semibold">સુધારનાર (Edited By)</label>
+            <select id="editSaleBy" class="w-full bg-slate-950 border border-amber-700/60 rounded-lg p-2 text-amber-300 font-bold">
+              <option value="Kamlesh Dobariya">Kamlesh Dobariya</option>
+              <option value="Shailesh Bhai">Shailesh Bhai</option>
+              <option value="Pappa (Senior)">Pappa (Senior)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">સુધારાનું કારણ (Reason)</label>
+            <input type="text" id="editSaleReason" placeholder="વજન/દલાલીમાં ભૂલ હતી" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="editSaleNotes" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 text-white font-bold rounded-xl shadow transition">
+            Update Sale (સુધારો સેવ કરો ✏️)
+          </button>
+          <button type="button" onclick="closeModal('modalEditSale')" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- ========================================== -->
+  <!-- MODAL 6: PARTIAL PURCHASE PAYMENT (AUTO JAVAK + APP 2 AAVAK) -->
+  <!-- ========================================== -->
+  <div id="modalPayPurchase" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-cyan-500/50 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div>
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span>💸 ખરીદીનું પેમેન્ટ આપો (Partial Payment)</span>
+          </h3>
+          <p id="payPurSub" class="text-[10px] text-cyan-400 font-mono">LOT-XXX • Factory (Shailesh)</p>
+        </div>
+        <button onclick="closeModal('modalPayPurchase')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono space-y-1">
+        <div class="flex justify-between text-slate-400"><span>કુલ ખરીદી (@ ₹50):</span><span id="payPurTotal" class="text-white font-bold">₹0</span></div>
+        <div class="flex justify-between text-emerald-400"><span>અત્યાર સુધી ચૂકવેલ:</span><span id="payPurPaid" class="font-bold">₹0</span></div>
+        <div class="flex justify-between text-rose-400 border-t border-slate-800 pt-1"><span>બાકી દેવા (Remaining Balance):</span><span id="payPurBal" class="font-black text-sm">₹0</span></div>
+      </div>
+
+      <form onsubmit="submitPayPurchase(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="payPurInvId">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="payPurDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">માધ્યમ (Mode)</label>
+            <select id="payPurMode" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="Cash">Cash (રોકડ)</option>
+              <option value="Angadiya">Angadiya</option>
+              <option value="Bank">Bank / RTGS</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-cyan-400 mb-1 font-bold">આજે ચૂકવવાની રકમ (Amount ₹)</label>
+          <input type="number" step="1" id="payPurAmount" required placeholder="દા.ત. 100000" class="w-full bg-slate-950 border border-cyan-600/60 rounded-lg p-2.5 text-cyan-300 font-black text-base">
+          <span class="text-[10px] text-slate-400">તમે હપ્તે-હપ્તે (Partial) પેમેન્ટ કરી શકો છો (જેમ કે સવારે ₹1,00,000 અને સાંજે ₹1,50,000)</span>
+        </div>
+
+        <label class="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-700/40 cursor-pointer">
+          <input type="checkbox" id="payPurSyncFactory" checked class="w-4 h-4 accent-emerald-500">
+          <span class="text-[11px] text-emerald-300 font-semibold">🔄 શૈલેષભાઈ (App 2 ફેક્ટરી રોજમેળ) માં પણ ઓટો **આવક (Credit)** નોંધો</span>
+        </label>
+
+        <div>
+          <label class="block text-slate-400 mb-1">રોકડ / સેફ સ્થળ (Cash Safe Location)</label>
+          <select id="payPurLocation" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-cyan-300 font-bold">
+            <option value="surat_safe" selected>🏢 સુરત સેફ (Surat Safe)</option>
+            <option value="navsari_safe" >🏠 નવસારી સેફ (Navsari Safe)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="payPurNotes" placeholder="દા.ત. હપ્તો ૧ - રોકડ આપ્યા" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 text-white font-bold rounded-xl shadow transition">
+            પેમેન્ટ કન્ફર્મ કરો (Auto Javak + Sync)
+          </button>
+          <button type="button" onclick="closeModal('modalPayPurchase')" class="px-4 py-2.5 bg-slate-800 text-slate-300 rounded-xl">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 7: RECEIVE CUSTOMER SALE PAYMENT     -->
+  <!-- ========================================== -->
+  <div id="modalReceiveSale" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-emerald-500/50 w-full max-w-sm rounded-2xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div>
+          <h3 class="font-bold text-white text-sm">💰 પાર્ટી પેમેન્ટ જમા કરો (Receive)</h3>
+          <p id="recSaleSub" class="text-[10px] text-emerald-400">Party Name</p>
+        </div>
+        <button onclick="closeModal('modalReceiveSale')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono space-y-1">
+        <div class="flex justify-between text-slate-400"><span>કુલ બિલ:</span><span id="recSaleTot" class="text-white font-bold">₹0</span></div>
+        <div class="flex justify-between text-amber-400"><span>લેવાના બાકી:</span><span id="recSaleBal" class="font-black">₹0</span></div>
+      </div>
+      <form onsubmit="submitReceiveSale(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="recSaleId">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="recSaleDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">માધ્યમ</label>
+            <select id="recSaleMode" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="Cash">Cash (રોકડ)</option>
+              <option value="Angadiya">Angadiya</option>
+              <option value="Bank">Bank / RTGS</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-emerald-400 mb-1 font-bold">આવેલ રકમ (Received ₹)</label>
+          <input type="number" step="1" id="recSaleAmount" required class="w-full bg-slate-950 border border-emerald-600/60 rounded-lg p-2 text-emerald-300 font-bold text-sm">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">રોકડ / સેફ સ્થળ (Cash Safe Location)</label>
+          <select id="recSaleLocation" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-cyan-300 font-bold">
+            <option value="surat_safe" selected>🏢 સુરત સેફ (Surat Safe)</option>
+            <option value="navsari_safe" >🏠 નવસારી સેફ (Navsari Safe)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ</label>
+          <input type="text" id="recSaleNotes" placeholder="પાર્ટ પેમેન્ટ જમા" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+        <p class="text-[10px] text-emerald-300 bg-emerald-950/40 p-2 rounded-lg">🔄 આ રકમ આપમેળે **App 4 આવક** માં જમા થશે અને પાર્ટીનું બાકી ખાતું ઘટશે.</p>
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl">જમા કરો</button>
+          <button type="button" onclick="closeModal('modalReceiveSale')" class="px-4 py-2.5 bg-slate-800 text-slate-300 rounded-xl">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 8: EDIT AAVAK / JAVAK ENTRY          -->
+  <!-- ========================================== -->
+  <div id="modalEditApp4Account" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-amber-500/50 w-full max-w-sm rounded-2xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm">✏️ આવક/જાવક એન્ટ્રી સુધારો</h3>
+        <button onclick="closeModal('modalEditApp4Account')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="submitEditApp4Account(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editA4Id">
+        <input type="hidden" id="editA4Type">
+        <input type="hidden" id="editA4Cat">
+        <input type="hidden" id="editA4Partner">
+        <div>
+          <label class="block text-slate-400 mb-1">તારીખ</label>
+          <input type="date" id="editA4Date" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">પાર્ટી / વિગત</label>
+          <input type="text" id="editA4Party" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-bold">
+        </div>
+        <div>
+          <label class="block text-amber-400 mb-1 font-bold">રકમ (₹)</label>
+          <input type="number" step="1" id="editA4Amount" required class="w-full bg-slate-950 border border-amber-600/60 rounded-lg p-2 text-amber-300 font-bold text-sm">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="editA4Notes" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl">સુધારો સેવ કરો ✏️</button>
+          <button type="button" onclick="closeModal('modalEditApp4Account')" class="px-4 py-2.5 bg-slate-800 text-slate-300 rounded-xl">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- JAVASCRIPT LOGIC                           -->
+  <!-- ========================================== -->
+  <script>
+    let currentApp4Tab = 'purchase';
+    let availableInventory = [];
+    let app4Sales = [];
+    let app4Aavak = [];
+    let app4Javak = [];
+    let app4SoldSummary = {};
+
+    function switchApp4Tab(tab) {
+      currentApp4Tab = tab;
+      ['purchase', 'sell', 'aavak', 'javak', 'ughrani'].forEach(t => {
+        const btn = document.getElementById(`tabBtn-${t}`);
+        const panel = document.getElementById(`panel-${t}`);
+        if (!btn || !panel) return;
+        if (t === tab) {
+          btn.className = "px-4 py-2 rounded-xl bg-blue-600 text-white shadow transition flex items-center gap-1.5 whitespace-nowrap";
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = "px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap";
+          panel.classList.add('hidden');
+        }
+      });
+
+      const labelMap = {
+        'purchase': '+ નવી ખરીદી ઉમેરો',
+        'sell': '+ માલ વેચાણ કરો',
+        'aavak': '+ આવક જમા કરો',
+        'javak': '+ જાવક ઉધારો'
+      };
+      document.getElementById('quickAddBtnLabel').innerText = labelMap[tab] || '+ નવી એન્ટ્રી કરો';
+      if (tab === 'ughrani') loadUghraniDue();
+    }
+
+    function openModalByActiveTab() {
+      if (currentApp4Tab === 'purchase') openPurchaseModal();
+      else if (currentApp4Tab === 'sell') openSellModal();
+      else if (currentApp4Tab === 'aavak') openAavakModal();
+      else if (currentApp4Tab === 'javak') openJavakModal();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function openPurchaseModal() {
+      document.getElementById('purDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('modalPurchase').classList.remove('hidden');
+    }
+
+    function openSellModal() {
+      document.getElementById('sellDate').value = new Date().toISOString().split('T')[0];
+      populateSellStockSelect();
+      document.getElementById('modalSell').classList.remove('hidden');
+    }
+
+    function openAavakModal() {
+      document.getElementById('aavakDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('modalAavak').classList.remove('hidden');
+    }
+
+    function openJavakModal() {
+      document.getElementById('javakDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('modalJavak').classList.remove('hidden');
+    }
+
+    function onJavakCategoryChange() {
+      const cat = document.getElementById('javakCategory').value;
+      const partyInput = document.getElementById('javakParty');
+      if (cat === 'Upad') {
+        partyInput.value = 'Kamlesh Dobariya';
+        partyInput.readOnly = true;
+      } else {
+        partyInput.value = '';
+        partyInput.readOnly = false;
+      }
+    }
+
+    function populateSellStockSelect() {
+      const select = document.getElementById('sellInventorySelect');
+      select.innerHTML = '<option value="">-- હાજર સ્ટોકમાંથી પસંદ કરો --</option>';
+      availableInventory.forEach(inv => {
+        const remPcs = inv.remaining_pcs !== undefined ? inv.remaining_pcs : inv.total_pcs;
+        const remCt = inv.remaining_carat !== undefined ? inv.remaining_carat : (inv.carats || inv.polish_carat || 0);
+        if (remPcs > 0 && remCt > 0) {
+          const opt = document.createElement('option');
+          opt.value = inv.id;
+          const cost50 = inv.total_purchase_50 || inv.total_cost || 0;
+          const sell70 = inv.sell_costing_70 || (cost50 + remPcs * 20);
+          const recRatePerCarat = remCt > 0 ? Math.round(sell70 / remCt) : 25000;
+
+          opt.innerText = `${inv.lot_no} (${remPcs} pcs, ${Number(remCt).toFixed(2)} ct) - લઘુત્તમ @70: ₹${Math.round(sell70).toLocaleString('en-IN')}`;
+          opt.dataset.lotNo = inv.lot_no;
+          opt.dataset.pcs = remPcs;
+          opt.dataset.carats = remCt;
+          opt.dataset.recRatePerCarat = recRatePerCarat;
+          select.appendChild(opt);
+        }
+      });
+    }
+
+    function onSelectSellStock() {
+      const select = document.getElementById('sellInventorySelect');
+      const selected = select.options[select.selectedIndex];
+      if (selected && selected.dataset.lotNo) {
+        document.getElementById('sellLotNo').value = selected.dataset.lotNo;
+        document.getElementById('sellPcs').value = selected.dataset.pcs;
+        document.getElementById('sellOrigCarats').value = parseFloat(selected.dataset.carats || 0).toFixed(2);
+        document.getElementById('sellTipCarats').value = '0.02';
+        if (selected.dataset.recRatePerCarat) {
+          document.getElementById('sellRatePerCarat').value = selected.dataset.recRatePerCarat;
+        }
+        calcSellTotal();
+      }
+    }
+
+    function calcSellTotal() {
+      const origCarats = parseFloat(document.getElementById('sellOrigCarats').value) || 0;
+      const tipCarats = parseFloat(document.getElementById('sellTipCarats').value) || 0;
+      const ratePerCarat = parseFloat(document.getElementById('sellRatePerCarat').value) || 0;
+      const pcs = parseInt(document.getElementById('sellPcs').value) || 0;
+      const dalaliPct = parseFloat(document.getElementById('sellDalaliPct').value) || 0;
+
+      // Billed Carats = Original Carats - Tip Kapat (e.g. 10.00 - 0.02 = 9.98)
+      const billedCarats = Math.max(0, Math.round((origCarats - tipCarats) * 1000) / 1000);
+      document.getElementById('sellBilledCarats').value = billedCarats > 0 ? billedCarats.toFixed(2) : '0.00';
+
+      // Gross Bill = Billed Carats * Rate per Carat
+      const gross = Math.round(billedCarats * ratePerCarat);
+      document.getElementById('sellGrossDisplay').innerText = '₹' + gross.toLocaleString('en-IN');
+
+      // Dalali = (Gross * dalaliPct) / 100
+      const dalaliAmount = Math.round((gross * dalaliPct) / 100);
+      document.getElementById('sellDalaliLabel').innerText = `દલાલી (${dalaliPct}%):`;
+      document.getElementById('sellDalaliDisplay').innerText = '-₹' + dalaliAmount.toLocaleString('en-IN');
+
+      // Net In-Hand = Gross - Dalali
+      const netInHand = Math.max(0, gross - dalaliAmount);
+      document.getElementById('sellNetDisplay').innerText = '₹' + netInHand.toLocaleString('en-IN');
+
+      // Actual Realized Rate per Original Carat = Net In-Hand / Original Carats
+      const actRate = origCarats > 0 ? Math.round(netInHand / origCarats) : 0;
+      document.getElementById('sellActualRateDisplay').innerText = `₹${actRate.toLocaleString('en-IN')} / ct`;
+
+      if (pcs > 0) {
+        const ratePerPc = Math.round(netInHand / pcs);
+        document.getElementById('sellRatePerPcHelper').innerText = `અંદાજિત નંગ દીઠ ચોખ્ખો ભાવ: ₹${ratePerPc.toLocaleString('en-IN')}/pc`;
+      } else {
+        document.getElementById('sellRatePerPcHelper').innerText = `નંગ નોંધેલ નથી (કેરેટ મુજબ વેચાણ)`;
+      }
+    }
+
+    function openStockTeleModal() {
+      const tbody = document.getElementById('stockTeleTableBody');
+      const tfoot = document.getElementById('stockTeleTableFoot');
+      if (!availableInventory || availableInventory.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-500">ટેલી કરવા માટે કોઈ હાજર સ્ટોક નથી.</td></tr>`;
+        tfoot.innerHTML = '';
+        document.getElementById('modalStockTele').classList.remove('hidden');
+        return;
+      }
+
+      let totInPcs = 0, totInCt = 0, totSoldPcs = 0, totSoldCt = 0, totRemPcs = 0, totRemCt = 0, totCost50 = 0, totVal70 = 0;
+
+      tbody.innerHTML = availableInventory.map(inv => {
+        const inPcs = inv.total_pcs || inv.pcs || 0;
+        const inCt = inv.carats || inv.polish_carat || 0;
+        const remPcs = inv.remaining_pcs !== undefined ? inv.remaining_pcs : inPcs;
+        const remCt = inv.remaining_carat !== undefined ? inv.remaining_carat : inCt;
+        const soldPcs = Math.max(0, inPcs - remPcs);
+        const soldCt = Math.max(0, inCt - remCt);
+        const cost50 = inv.total_purchase_50 || (inPcs * 50);
+        const val70 = inv.sell_costing_70 || (cost50 + inPcs * 20);
+
+        totInPcs += inPcs;
+        totInCt += inCt;
+        totSoldPcs += soldPcs;
+        totSoldCt += soldCt;
+        totRemPcs += remPcs;
+        totRemCt += remCt;
+        totCost50 += cost50;
+        totVal70 += val70;
+
+        const isTally = (inPcs === soldPcs + remPcs);
+
+        return `
+          <tr>
+            <td class="font-bold text-white">${inv.lot_no}</td>
+            <td class="text-slate-400">${inv.date || '-'}</td>
+            <td class="text-slate-300">${inPcs} pcs | ${Number(inCt).toFixed(2)} ct</td>
+            <td class="text-rose-400 font-semibold">${soldPcs} pcs | ${Number(soldCt).toFixed(2)} ct</td>
+            <td class="text-cyan-400 font-bold">${remPcs} pcs | ${Number(remCt).toFixed(2)} ct</td>
+            <td class="text-amber-300">₹${Math.round(cost50).toLocaleString('en-IN')}</td>
+            <td class="text-emerald-400 font-bold">₹${Math.round(val70).toLocaleString('en-IN')}</td>
+            <td>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isTally ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
+                ${isTally ? '✅ મેળ મળ્યો (Tally OK)' : '⚠️ તફાવત'}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const strip = document.getElementById('purchaseSummaryStrip');
+      if (strip) {
+        strip.innerHTML = `
+          <div class="glass-card p-3 rounded-xl border border-cyan-500/30 bg-slate-900/90 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] text-slate-400 uppercase font-bold">૧. કુલ ખરીદી / ઓપનિંગ</span>
+              <p class="text-sm font-black text-cyan-300 mt-0.5">${totCt.toFixed(2)} ct <span class="text-xs font-normal text-slate-300">(₹${avgCost50.toLocaleString('en-IN')}/ct @50)</span></p>
+              <span class="text-[10px] text-slate-400">ચૂકવેલ: <b class="text-emerald-400">₹${totPaid.toLocaleString('en-IN')}</b> • બાકી: <b class="text-rose-400">₹${totPurBal.toLocaleString('en-IN')}</b></span>
+            </div>
+            <div class="text-right">
+              <span class="text-[10px] text-slate-400 block">કુલ મૂલ્ય (@70)</span>
+              <span class="font-bold text-emerald-400 text-sm">₹${totSell70.toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+          <div class="glass-card p-3 rounded-xl border border-rose-500/30 bg-slate-900/90 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] text-slate-400 uppercase font-bold">૨. વેચાયેલ માલ (Total Sold)</span>
+              <p class="text-sm font-black text-rose-400 mt-0.5">${totSoldCt.toFixed(2)} ct <span class="text-xs text-amber-300 font-bold">(વેચાણ ભાવ: ₹${mktAvgSoldCt.toLocaleString('en-IN')}/ct)</span></p>
+              <span class="text-[10px] text-slate-400">બજાર વેચાણ (ચોખ્ખું): <b class="text-amber-300">₹${mktSoldNet.toLocaleString('en-IN')}</b></span>
+            </div>
+            <div class="text-right">
+              <span class="text-[10px] text-slate-400 block">વેચાયેલ @70</span>
+              <span class="font-bold text-rose-300 text-sm">₹${soldVal70.toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+          <div class="glass-card p-3 rounded-xl border border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 to-slate-900 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] text-emerald-300 uppercase font-black">૩. હાજર સિલક (Closing = Next Opening @70)</span>
+              <p class="text-base font-black text-white mt-0.5">${totRemCt.toFixed(2)} ct <span class="text-xs text-emerald-300 font-bold">(@70: ₹${rem70PerCt.toLocaleString('en-IN')}/ct)</span></p>
+              <span class="text-[10px] text-slate-400">@50 પડતર: ₹${remCost50Rounded.toLocaleString('en-IN')} (₹${rem50PerCt.toLocaleString('en-IN')}/ct) • મિક્સ સ્ટોક</span>
+            </div>
+            <div class="text-right">
+              <span class="text-[10px] text-emerald-300 block font-bold">Next Opening (@70)</span>
+              <span class="font-black text-emerald-400 text-base">₹${remVal70.toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+        `;
+      }
+      tfoot.innerHTML = '';
+
+      document.getElementById('modalStockTele').classList.remove('hidden');
+    }
+
+    async function loadApp4Data() {
+      try {
+        // 1. Summary
+        const resSum = await fetch('/api/app4/summary');
+        const sum = await resSum.json();
+        
+        const p = sum.purchases || {};
+        const s = sum.sales || {};
+        const a = sum.accounts || {};
+
+        document.getElementById('kpiPurchase50').innerText = '₹' + Number(p.total_purchase_at_50 || 0).toLocaleString('en-IN');
+        document.getElementById('kpiPurchaseSub').innerText = `${p.total_lots || 0} Lots | ${p.total_pcs || 0} pcs`;
+
+        document.getElementById('kpiStock70').innerText = '₹' + Number(p.stock_value_at_70 || 0).toLocaleString('en-IN');
+        document.getElementById('kpiStockSub').innerText = `${p.stock_pcs || 0} pcs | ${Number(p.stock_carats || 0).toFixed(2)} ct`;
+
+        document.getElementById('kpiTotalSales').innerText = '₹' + Number(s.total_sales_amount || 0).toLocaleString('en-IN');
+        document.getElementById('kpiSalesSub').innerText = `જમા: ₹${Number(s.received_cash || 0).toLocaleString('en-IN')}`;
+
+        document.getElementById('kpiPendingUgharani').innerText = '₹' + Number(s.pending_ugharani || 0).toLocaleString('en-IN');
+        document.getElementById('kpiKamleshUpad').innerText = '₹' + Number(a.kamlesh_upad || 0).toLocaleString('en-IN');
+
+        // Update Daily Tele Bar
+        document.getElementById('dailyTelePcsCt').innerText = `${p.stock_pcs || 0} pcs | ${Number(p.stock_carats || 0).toFixed(2)} ct`;
+        document.getElementById('dailyTeleVal70').innerText = '₹' + Number(p.stock_value_at_70 || 0).toLocaleString('en-IN');
+
+        // 2. Purchases (Respecting selected month for Opening Stock C/F view)
+        const selMonth = document.getElementById('rolloverMonthSelect') ? document.getElementById('rolloverMonthSelect').value : 'all';
+        const purUrl = (selMonth && selMonth !== 'all') ? `/api/app4/purchases?month=${selMonth}` : '/api/app4/purchases';
+        const resPur = await fetch(purUrl);
+        const purData = await resPur.json();
+        app4SoldSummary = purData.sold_summary || {};
+        renderPurchases(purData.purchases || []);
+
+        // Keep full available stock list for Sell modal parcel dropdown
+        if (selMonth && selMonth !== 'all') {
+          const resAllPur = await fetch('/api/app4/purchases');
+          const allPurData = await resAllPur.json();
+          availableInventory = allPurData.purchases || [];
+        } else {
+          availableInventory = purData.purchases || [];
+        }
+
+        // 3. Sales
+        const resSales = await fetch('/api/app4/sales');
+        const salesData = await resSales.json();
+        app4Sales = salesData.sales || [];
+        renderSales(app4Sales);
+
+        // 4. Aavak
+        const resAavak = await fetch('/api/app4/aavak');
+        const aavakData = await resAavak.json();
+        app4Aavak = aavakData.aavak || [];
+        renderAavak(app4Aavak);
+
+        // 5. Javak
+        const resJavak = await fetch('/api/app4/javak');
+        const javakData = await resJavak.json();
+        app4Javak = javakData.javak || [];
+        renderJavak(app4Javak);
+
+        // 6. Monthly Rollover
+        await loadMonthlyRollover();
+        await loadUghraniDue();
+
+      } catch (err) {
+        console.error("Failed to load App 4 data:", err);
+      }
+    }
+
+    function renderPurchases(items) {
+      const tbody = document.getElementById('purchaseTableBody');
+      const tfoot = document.getElementById('purchaseTableFoot');
+      if (!items || items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-8 text-slate-500">હજુ કોઈ ખરીદી નોંધાયેલ નથી.</td></tr>`;
+        tfoot.innerHTML = '';
+        return;
+      }
+
+      let totCt = 0, totPcs = 0, totPur50 = 0, totSell70 = 0, totPaid = 0, totPurBal = 0;
+      let totRemCt = 0, totRemPcs = 0, totRemCost50 = 0, totRemVal70 = 0;
+
+      tbody.innerHTML = items.map(r => {
+        const isOp = Boolean(r.is_opening_stock);
+        const ct = parseFloat(r.carats) || 0;
+        const pcs = parseInt(r.pcs) || 0;
+        const pur50 = Math.round(parseFloat(r.total_purchase_50) || 0);
+        const sell70 = Math.round(parseFloat(r.sell_costing_70) || 0);
+        const paidAmt = Math.round(parseFloat(r.paid_amount) || 0);
+        const balAmt = Math.round(r.balance_amount !== undefined ? parseFloat(r.balance_amount) : Math.max(0, pur50 - paidAmt));
+        const isPurPaid = balAmt <= 1;
+        const roundedPrice = Math.round(parseFloat(r.price) || (ct > 0 ? pur50 / ct : 0));
+
+        const cost50PerCt = r.cost_per_ct_50 || (ct > 0 ? Math.round(pur50 / ct) : roundedPrice);
+        const cost70PerCt = r.cost_per_ct_70 || (ct > 0 ? Math.round(sell70 / ct) : Math.round(cost50PerCt * 1.2));
+
+        const remCt = r.remaining_carat !== undefined ? parseFloat(r.remaining_carat) : (r.status === 'sold' ? 0 : ct);
+        const remPcs = r.remaining_pcs !== undefined ? parseInt(r.remaining_pcs) : (r.status === 'sold' ? 0 : pcs);
+
+        const remRatio = (ct > 0 && remCt > 0.01) ? Math.min(1.0, remCt / ct) : 0;
+        const lotRemCost50 = pur50 * remRatio;
+        const lotRemVal70 = sell70 * remRatio;
+
+        totCt += ct;
+        totPcs += pcs;
+        totPur50 += pur50;
+        totSell70 += sell70;
+        totPaid += paidAmt;
+        totPurBal += (isPurPaid ? 0 : balAmt);
+        totRemCt += remCt;
+        totRemPcs += remPcs;
+        totRemCost50 += lotRemCost50;
+        totRemVal70 += lotRemVal70;
+
+        if (isOp) {
+          return `
+            <tr class="bg-blue-950/30 border-b border-blue-500/30">
+              <td class="font-black text-amber-300 whitespace-nowrap">📦 OPENING STOCK (C/F)</td>
+              <td class="text-slate-400 whitespace-nowrap">${r.date || '-'}</td>
+              <td class="text-cyan-300 font-black whitespace-nowrap">${ct.toFixed(2)} ct</td>
+              <td class="font-bold text-white whitespace-nowrap">₹${cost50PerCt.toLocaleString('en-IN')}</td>
+              <td class="text-slate-400 whitespace-nowrap">- <span class="text-[9px] block">(મિક્સ)</span></td>
+              <td class="text-blue-300 whitespace-nowrap font-semibold">C/F Stock</td>
+              <td class="whitespace-nowrap">
+                <span class="font-black text-cyan-300 text-sm block">₹${cost50PerCt.toLocaleString('en-IN')} / ct</span>
+                <span class="text-[10px] text-slate-400 block font-normal font-sans">(કુલ: ₹${pur50.toLocaleString('en-IN')})</span>
+              </td>
+              <td class="whitespace-nowrap">
+                <span class="font-black text-emerald-400 text-sm block">₹${cost70PerCt.toLocaleString('en-IN')} / ct</span>
+                <span class="text-[10px] text-slate-400 block font-normal font-sans">(કુલ: ₹${sell70.toLocaleString('en-IN')})</span>
+              </td>
+              <td class="text-blue-200 whitespace-nowrap font-semibold">Opening Balance</td>
+              <td class="text-slate-500 text-[10px] whitespace-nowrap">- (નો પેમેન્ટ)</td>
+              <td class="whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">ઓપનિંગ સ્ટોક</span>
+              </td>
+            </tr>
+          `;
+        }
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="font-bold text-white">${r.lot_no}</td>
+            <td class="text-slate-400 whitespace-nowrap">${r.date || '-'}</td>
+            <td class="text-cyan-400 font-semibold whitespace-nowrap">${ct.toFixed(2)} ct</td>
+            <td class="font-bold text-white whitespace-nowrap">₹${roundedPrice.toLocaleString('en-IN')}</td>
+            <td class="text-slate-300 font-bold whitespace-nowrap">${pcs.toLocaleString('en-IN')}</td>
+            <td class="text-slate-400 whitespace-nowrap">${r.terms || 30} days</td>
+            <td class="whitespace-nowrap">
+              <span class="font-black text-cyan-300 text-sm block">₹${cost50PerCt.toLocaleString('en-IN')} / ct</span>
+              <span class="text-[10px] text-slate-400 block font-normal font-sans">(કુલ: ₹${pur50.toLocaleString('en-IN')})</span>
+            </td>
+            <td class="whitespace-nowrap">
+              <span class="font-black text-emerald-400 text-sm block">₹${cost70PerCt.toLocaleString('en-IN')} / ct</span>
+              <span class="text-[10px] text-slate-400 block font-normal font-sans">(કુલ: ₹${sell70.toLocaleString('en-IN')})</span>
+            </td>
+            <td class="text-slate-200 whitespace-nowrap">${r.party || 'Factory (Shailesh)'}</td>
+            <td class="whitespace-nowrap">
+              <div class="font-bold ${paidAmt > 0 ? 'text-emerald-400' : 'text-slate-400'}">ચૂકવેલ: ₹${paidAmt.toLocaleString('en-IN')}</div>
+              <div class="text-[10px] font-bold ${isPurPaid ? 'text-emerald-300' : 'text-rose-400'}">${isPurPaid ? '✓ પૂર્ણ ચૂકવેલ' : 'બાકી: ₹' + balAmt.toLocaleString('en-IN')}</div>
+            </td>
+            <td class="whitespace-nowrap">
+              <div class="flex items-center gap-1">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.status === 'sold' ? 'bg-slate-800 text-slate-400' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'}">
+                  ${r.status === 'sold' ? 'વેચાઈ ગયું' : 'હાજર'}
+                </span>
+                ${!isPurPaid ? `<button onclick="openPayPurchaseModal(${r.id})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-bold transition shadow">💸 પેમેન્ટ</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      const totDebit = totPaid;
+
+      const totSoldCt = Math.max(0, totCt - totRemCt);
+      const totSoldPcs = Math.max(0, totPcs - totRemPcs);
+      const avgCost50 = totCt > 0 ? Math.round(totPur50 / totCt) : 0;
+      const remCost50Rounded = Math.round(totRemCost50);
+      const remVal70 = Math.round(totRemVal70);
+      const soldCost50 = Math.max(0, Math.round(totPur50 - totRemCost50));
+      const soldVal70 = Math.max(0, Math.round(totSell70 - totRemVal70));
+      const rem50PerCt = totRemCt > 0 ? Math.round(remCost50Rounded / totRemCt) : 0;
+      const rem70PerCt = totRemCt > 0 ? Math.round(remVal70 / totRemCt) : 0;
+      const mktAvgSoldCt = app4SoldSummary.avg_sold_rate_per_ct || (totSoldCt > 0 ? Math.round(soldVal70 / totSoldCt) : 0);
+      const mktSoldNet = app4SoldSummary.sold_net_amount || 0;
+
+      tfoot.innerHTML = `
+        <tr class="py-2.5 bg-slate-900 border-t-2 border-cyan-500/50">
+          <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-bold">૧. કુલ ખરીદી / ઓપનિંગ:</td>
+          <td class="text-cyan-400 font-bold">${totCt.toFixed(2)} ct</td>
+          <td class="text-slate-300 font-sans">₹${avgCost50.toLocaleString('en-IN')}/ct</td>
+          <td class="text-slate-200 font-bold">${totPcs.toLocaleString('en-IN')}</td>
+          <td>-</td>
+          <td class="text-cyan-400 font-bold">₹${totPur50.toLocaleString('en-IN')}</td>
+          <td class="text-emerald-400 font-bold">₹${totSell70.toLocaleString('en-IN')}</td>
+          <td>-</td>
+          <td class="font-bold"><span class="text-emerald-400 block">ચૂકવેલ: ₹${totPaid.toLocaleString('en-IN')}</span><span class="text-rose-400 text-[10px]">બાકી: ₹${totPurBal.toLocaleString('en-IN')}</span></td>
+          <td></td>
+        </tr>
+        <tr class="py-2 bg-slate-950/90 text-rose-300">
+          <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-semibold">૨. વેચાયેલ માલ (Total Sold):</td>
+          <td class="font-bold text-rose-400">${totSoldCt.toFixed(2)} ct</td>
+          <td class="font-bold text-amber-300 font-sans">વેચાણ: ₹${mktAvgSoldCt.toLocaleString('en-IN')}/ct</td>
+          <td class="font-bold text-rose-400">${totSoldPcs > 0 ? totSoldPcs.toLocaleString('en-IN') : '-'}</td>
+          <td>-</td>
+          <td class="text-rose-300 font-bold">₹${soldCost50.toLocaleString('en-IN')}</td>
+          <td class="text-rose-300 font-bold">₹${soldVal70.toLocaleString('en-IN')}</td>
+          <td colspan="3" class="text-[11px] text-amber-300 font-semibold">
+            બજાર વેચાણ (ચોખ્ખું): ₹${mktSoldNet.toLocaleString('en-IN')}
+          </td>
+        </tr>
+        <tr class="py-3 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border-t border-emerald-500/40 text-emerald-300">
+          <td colspan="2" class="text-right pr-2 uppercase font-black text-xs text-white">
+            📦 હાજર સિલક (Closing = Next Opening):
+          </td>
+          <td class="font-black text-cyan-300 text-sm">${totRemCt.toFixed(2)} ct</td>
+          <td class="font-bold text-amber-300 font-sans">@50: ₹${rem50PerCt.toLocaleString('en-IN')}/ct<span class="block text-[9px] text-emerald-300">@70: ₹${rem70PerCt.toLocaleString('en-IN')}/ct</span></td>
+          <td class="font-black text-slate-300">- <span class="block text-[9px] font-normal">(મિક્સ)</span></td>
+          <td class="text-[10px] text-blue-300 font-bold">Next Month C/F</td>
+          <td class="font-bold text-cyan-300">₹${remCost50Rounded.toLocaleString('en-IN')}</td>
+          <td class="font-black text-emerald-400 text-sm">₹${remVal70.toLocaleString('en-IN')}</td>
+          <td colspan="3" class="text-[10px] text-emerald-400 font-semibold">
+            (આ જ સ્ટોક નવા મહિને ઓપનિંગ બનશે • નો પેમેન્ટ)
+          </td>
+        </tr>
+      `;
+    }
+
+    function renderSales(items) {
+      const tbody = document.getElementById('sellTableBody');
+      const tfoot = document.getElementById('sellTableFoot');
+      if (!items || items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="13" class="text-center py-8 text-slate-500">હજુ કોઈ વેચાણ નોંધાયેલ નથી.</td></tr>`;
+        tfoot.innerHTML = '';
+        return;
+      }
+
+      let totOrigCt = 0, totBilledCt = 0, totPcs = 0, totGross = 0, totDalali = 0, totNet = 0, totBal = 0;
+
+      tbody.innerHTML = items.map(s => {
+        const origCt = parseFloat(s.original_carats || s.carats) || 0;
+        const billedCt = parseFloat(s.billed_carats || s.carats) || 0;
+        const tipCt = parseFloat(s.tip_kapat_carats) || (origCt > billedCt ? Math.round((origCt - billedCt)*100)/100 : 0.02);
+        const ratePerCt = Math.round(parseFloat(s.rate_per_carat || s.price) || 0);
+        const pcs = parseInt(s.pcs) || 0;
+        const gross = Math.round(parseFloat(s.total || (billedCt * ratePerCt)) || 0);
+        const dalali = Math.round(parseFloat(s.dalali_amount) || 0);
+        const dalaliPct = parseFloat(s.dalali_pct) || 1.0;
+        const netInHand = Math.round(parseFloat(s.net_in_hand_amount || (gross - dalali)) || 0);
+        const actRate = Math.round(parseFloat(s.actual_rate_per_carat || (origCt > 0 ? netInHand / origCt : ratePerCt)) || 0);
+        const bal = Math.round(s.balance_amount !== undefined ? parseFloat(s.balance_amount) : gross);
+        const isPaid = bal <= 1;
+
+        totOrigCt += origCt;
+        totBilledCt += billedCt;
+        totPcs += pcs;
+        totGross += gross;
+        totDalali += dalali;
+        totNet += netInHand;
+        totBal += (isPaid ? 0 : bal);
+
+        const partyName = s.party || s.customer_party || '-';
+        const mobile = s.customer_mobile || '';
+        const city = s.customer_city || '';
+        const marking = s.packet_marking || s.lot_no || '-';
+
+        const editBadge = s.is_edited ? `
+          <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-help" title="સુધારેલ: ${s.edited_by || '-'} (${s.edited_at || '-'})">
+            ✏️ સુધારેલ
+          </span>
+        ` : '';
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="whitespace-nowrap">${s.date || '-'}</td>
+            <td class="font-bold text-white whitespace-nowrap">
+              ${marking} ${editBadge}
+              ${s.notes ? `<span class="block text-[10px] text-slate-400 font-normal font-sans">${s.notes}</span>` : ''}
+            </td>
+            <td class="text-white font-semibold whitespace-nowrap">${origCt.toFixed(2)} ct</td>
+            <td class="text-amber-300 font-semibold whitespace-nowrap">
+              ${billedCt.toFixed(2)} ct
+              <span class="text-[10px] text-rose-400 block font-normal">(-${tipCt.toFixed(2)}ct ટીપ)</span>
+            </td>
+            <td class="text-emerald-400 font-bold whitespace-nowrap">₹${ratePerCt.toLocaleString('en-IN')}</td>
+            <td class="text-slate-200 font-bold whitespace-nowrap">${pcs > 0 ? pcs.toLocaleString('en-IN') : '-'}</td>
+            <td class="font-black text-emerald-400 whitespace-nowrap">₹${gross.toLocaleString('en-IN')}</td>
+            <td class="text-orange-400 font-medium whitespace-nowrap">₹${dalali.toLocaleString('en-IN')} <span class="text-[10px] text-slate-400">(${dalaliPct}%)</span></td>
+            <td class="text-cyan-400 font-bold whitespace-nowrap">₹${netInHand.toLocaleString('en-IN')}</td>
+            <td class="text-purple-300 font-bold whitespace-nowrap">₹${actRate.toLocaleString('en-IN')}/ct</td>
+            <td class="font-bold text-slate-100 whitespace-nowrap">
+              ${partyName}
+              ${city ? `<span class="block text-[10px] text-slate-400 font-normal">📍 ${city}</span>` : ''}
+              ${mobile ? `<span class="block text-[10px] text-cyan-400 font-normal font-mono">📱 ${mobile}</span>` : ''}
+            </td>
+            <td class="font-bold whitespace-nowrap ${isPaid ? 'text-emerald-400' : 'text-amber-400'}">
+              ${isPaid ? '✓ ચૂકવાઈ ગયું' : '₹' + bal.toLocaleString('en-IN')}
+            </td>
+            <td class="whitespace-nowrap">
+              <div class="flex items-center gap-1">
+                ${!isPaid ? `
+                  <button onclick="openReceiveSaleModal(${s.id})" class="px-2 py-1 bg-cyan-600/30 hover:bg-cyan-600 border border-cyan-500/40 text-cyan-300 hover:text-white rounded text-[10px] font-bold transition shadow">
+                    💰 જમા
+                  </button>
+                  <button onclick="sendReminder('${partyName}', ${bal}, '${s.due_date || s.date}', '${mobile}')" class="px-2 py-1 bg-emerald-600/30 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-300 hover:text-white rounded text-[10px] font-bold transition flex items-center gap-1 shadow">
+                    💬
+                  </button>
+                ` : `
+                  <span class="text-emerald-400 text-xs font-semibold mr-1">✓ Paid</span>
+                `}
+                <button onclick="openEditSaleModal(${s.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-sans font-bold transition">
+                  ✏️ સુધારો
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const avgActRate = totOrigCt > 0 ? Math.round(totNet / totOrigCt) : 0;
+
+      tfoot.innerHTML = `
+        <tr class="py-2.5 bg-slate-900 border-t-2 border-emerald-500/50">
+          <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-bold">કુલ વેચાણ (Total Sales):</td>
+          <td class="text-white font-bold">${totOrigCt.toFixed(2)} ct</td>
+          <td class="text-amber-300 font-bold">${totBilledCt.toFixed(2)} ct</td>
+          <td>-</td>
+          <td class="text-slate-200 font-bold">${totPcs.toLocaleString('en-IN')}</td>
+          <td class="text-emerald-400 font-black">₹${totGross.toLocaleString('en-IN')}</td>
+          <td class="text-orange-400 font-bold">₹${totDalali.toLocaleString('en-IN')}</td>
+          <td class="text-cyan-400 font-black">₹${totNet.toLocaleString('en-IN')}</td>
+          <td class="text-purple-300 font-bold">₹${avgActRate.toLocaleString('en-IN')}/ct</td>
+          <td>-</td>
+          <td class="text-amber-400 font-black">₹${totBal.toLocaleString('en-IN')}</td>
+          <td></td>
+        </tr>
+      `;
+    }
+
+    let globalAavakTotal = 0;
+    let globalJavakTotal = 0;
+
+    function renderAavak(items) {
+      const tbody = document.getElementById('aavakTableBody');
+      const tfoot = document.getElementById('aavakTableFoot');
+      if (!items || items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-500">હજુ કોઈ આવક નોંધાયેલ નથી.</td></tr>`;
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+      }
+
+      let totAavak = 0;
+
+      tbody.innerHTML = items.map(a => {
+        const amt = Math.round(parseFloat(a.payment) || 0);
+        totAavak += amt;
+        const edBadge = a.is_edited ? `<span class="ml-1 px-1 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="સુધારેલ: ${a.edited_by || '-'} (${a.edited_at || '-'})">✏️ સુધારેલ</span>` : '';
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="whitespace-nowrap">${a.date || '-'}</td>
+            <td class="font-bold text-emerald-400 text-sm whitespace-nowrap">₹${amt.toLocaleString('en-IN')}</td>
+            <td class="font-semibold text-white whitespace-nowrap">${a.party || '-'} ${edBadge}</td>
+            <td class="whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                ${a.category}
+              </span>
+            </td>
+            <td class="text-slate-300">${a.notes || '-'}</td>
+            <td class="text-slate-400 whitespace-nowrap">${a.created_by || 'Kamlesh Dobariya'}</td>
+            <td class="text-right whitespace-nowrap">
+              <button onclick="openEditApp4Account('aavak', ${a.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-bold">✏️ સુધારો</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      globalAavakTotal = totAavak;
+      const netCash = globalAavakTotal - globalJavakTotal;
+
+      tfoot.innerHTML = `
+        <tr class="py-2.5 bg-slate-900 border-t-2 border-emerald-500/50">
+          <td class="text-right pr-2 uppercase text-slate-400 font-bold">કુલ આવક (Total Aavak):</td>
+          <td class="text-emerald-400 font-black text-sm">₹${totAavak.toLocaleString('en-IN')}</td>
+          <td colspan="5"></td>
+        </tr>
+        <tr class="py-2 bg-slate-950/90 border-t border-slate-800">
+          <td class="text-right pr-2 text-xs font-bold text-slate-300">
+            👉 રોકડ સિલક / ચોખ્ખી બચત (આવક - જાવક):
+          </td>
+          <td colspan="6">
+            <span class="px-3 py-1 rounded-lg font-mono font-black text-sm ${netCash >= 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">
+              ₹${Math.round(netCash).toLocaleString('en-IN')} ${netCash >= 0 ? '(પ્લસ રોકડ સિલક)' : '(માઇનસ)'}
+            </span>
+          </td>
+        </tr>
+      `;
+    }
+
+    function renderJavak(items) {
+      const tbody = document.getElementById('javakTableBody');
+      const tfoot = document.getElementById('javakTableFoot');
+      if (!items || items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-500">હજુ કોઈ જાવક નોંધાયેલ નથી.</td></tr>`;
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+      }
+
+      let totJavak = 0;
+
+      tbody.innerHTML = items.map(j => {
+        const amt = Math.round(parseFloat(j.amount) || 0);
+        totJavak += amt;
+        const edBadge = j.is_edited ? `<span class="ml-1 px-1 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="સુધારેલ: ${j.edited_by || '-'} (${j.edited_at || '-'})">✏️ સુધારેલ</span>` : '';
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="whitespace-nowrap">${j.date || '-'}</td>
+            <td class="font-semibold text-white whitespace-nowrap">${j.party || '-'} ${edBadge}</td>
+            <td class="font-bold text-rose-400 text-sm whitespace-nowrap">₹${amt.toLocaleString('en-IN')}</td>
+            <td class="whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${j.category.includes('Upad') ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">
+                ${j.category}
+              </span>
+            </td>
+            <td class="text-slate-300">${j.notes || '-'}</td>
+            <td class="text-slate-400 whitespace-nowrap">${j.created_by || 'Kamlesh Dobariya'}</td>
+            <td class="text-right whitespace-nowrap">
+              <button onclick="openEditApp4Account('javak', ${j.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-bold">✏️ સુધારો</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      globalJavakTotal = totJavak;
+      const netCash = globalAavakTotal - globalJavakTotal;
+
+      tfoot.innerHTML = `
+        <tr class="py-2.5 bg-slate-900 border-t-2 border-rose-500/50">
+          <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-bold">કુલ જાવક (Total Javak):</td>
+          <td class="text-rose-400 font-black text-sm">₹${totJavak.toLocaleString('en-IN')}</td>
+          <td colspan="4"></td>
+        </tr>
+        <tr class="py-2 bg-slate-950/90 border-t border-slate-800">
+          <td colspan="2" class="text-right pr-2 text-xs font-bold text-slate-300">
+            👉 રોકડ સિલક / ચોખ્ખી બચત (આવક - જાવક):
+          </td>
+          <td colspan="5">
+            <span class="px-3 py-1 rounded-lg font-mono font-black text-sm ${netCash >= 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">
+              ₹${Math.round(netCash).toLocaleString('en-IN')} ${netCash >= 0 ? '(પ્લસ રોકડ સિલક)' : '(માઇનસ)'}
+            </span>
+          </td>
+        </tr>
+      `;
+    }
+
+    // FORM SUBMISSIONS
+    async function submitPurchase(e) {
+      e.preventDefault();
+      const payload = {
+        date: document.getElementById('purDate').value,
+        lot_no: document.getElementById('purLotNo').value,
+        carats: parseFloat(document.getElementById('purCarats').value) || 0,
+        pcs: parseInt(document.getElementById('purPieces').value) || 0,
+        price: parseFloat(document.getElementById('purPrice').value) || 0,
+        terms_days: parseInt(document.getElementById('purTerms').value) || 30,
+        party_name: document.getElementById('purParty').value,
+        paid_now: parseFloat(document.getElementById('purPaidNow').value) || 0,
+        notes: document.getElementById('purNotes').value,
+        user_name: 'Kamlesh Dobariya'
+      };
+
+      try {
+        const res = await fetch('/api/app4/purchases', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          closeModal('modalPurchase');
+          loadApp4Data();
+          alert('✅ નવી ખરીદી સફળતાપૂર્વક જમા થઈ ગઈ!');
+        } else {
+          alert('ખરીદી સેવ કરવામાં ભૂલ આવી.');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function submitSell(e) {
+      e.preventDefault();
+      const select = document.getElementById('sellInventorySelect');
+      const invId = select.value ? parseInt(select.value) : null;
+      const origCarats = parseFloat(document.getElementById('sellOrigCarats').value) || 0;
+      const tipCarats = parseFloat(document.getElementById('sellTipCarats').value) || 0;
+      const billedCarats = parseFloat(document.getElementById('sellBilledCarats').value) || Math.max(0, origCarats - tipCarats);
+      const ratePerCarat = parseFloat(document.getElementById('sellRatePerCarat').value) || 0;
+      const pcs = parseInt(document.getElementById('sellPcs').value) || 0;
+      const dalaliPct = parseFloat(document.getElementById('sellDalaliPct').value) || 0;
+      const gross = Math.round(billedCarats * ratePerCarat);
+      const ratePerPc = pcs > 0 ? Math.round(gross / pcs) : 0;
+
+      const mobile = document.getElementById('sellPartyMobile') ? document.getElementById('sellPartyMobile').value.trim() : '';
+      const city = document.getElementById('sellPartyCity') ? document.getElementById('sellPartyCity').value.trim() : '';
+      const marking = document.getElementById('sellLotNo') ? document.getElementById('sellLotNo').value.trim() : 'PARCEL';
+      const notes = document.getElementById('sellNotes') ? document.getElementById('sellNotes').value.trim() : '';
+
+      const payload = {
+        date: document.getElementById('sellDate').value,
+        lot_no: marking || "PARCEL",
+        inventory_id: invId,
+        carats: origCarats, // Backend subtracts original weight from physical stock
+        original_carats: origCarats,
+        tip_kapat_carats: tipCarats,
+        billed_carats: billedCarats,
+        dalali_pct: dalaliPct,
+        pcs: pcs,
+        rate_per_carat: ratePerCarat,
+        rate_per_pc: ratePerPc,
+        terms_days: parseInt(document.getElementById('sellTerms').value) || 30,
+        customer_party: document.getElementById('sellParty').value.trim(),
+        customer_mobile: mobile,
+        customer_city: city,
+        packet_marking: marking,
+        broker_name: document.getElementById('sellBroker').value.trim(),
+        sale_type: document.getElementById('sellType').value,
+        notes: notes || `Sold via App 4 (Rate: ₹${ratePerCarat}/ct, Tip: -${tipCarats}ct, Dalali: ${dalaliPct}%)`,
+        user_name: 'Kamlesh Dobariya'
+      };
+
+      try {
+        const res = await fetch('/api/app4/sales', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          closeModal('modalSell');
+          loadApp4Data();
+          alert('✅ માલનું વેચાણ સફળતાપૂર્વક નોંધાઈ ગયું!');
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert('વેચાણ સેવ કરવામાં ભૂલ આવી: ' + (err.detail || 'Error'));
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function submitAavak(e) {
+      e.preventDefault();
+      const payload = {
+        date: document.getElementById('aavakDate').value,
+        party_name: document.getElementById('aavakParty').value,
+        location: document.getElementById('aavakLocation').value,
+        category: document.getElementById('aavakCategory').value,
+        amount: parseFloat(document.getElementById('aavakAmount').value) || 0,
+        notes: document.getElementById('aavakNotes').value,
+        user_name: 'Kamlesh Dobariya'
+      };
+
+      try {
+        const res = await fetch('/api/app4/aavak', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          closeModal('modalAavak');
+          loadApp4Data();
+          alert('આવક સફળતાપૂર્વક જમા થઈ ગઈ!');
+        } else {
+          alert('આવક સેવ કરવામાં ભૂલ આવી.');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function submitJavak(e) {
+      e.preventDefault();
+      const payload = {
+        date: document.getElementById('javakDate').value,
+        party_name: document.getElementById('javakParty').value,
+        location: document.getElementById('javakLocation').value,
+        category: document.getElementById('javakCategory').value,
+        amount: parseFloat(document.getElementById('javakAmount').value) || 0,
+        notes: document.getElementById('javakNotes').value,
+        user_name: 'Kamlesh Dobariya'
+      };
+
+      try {
+        const res = await fetch('/api/app4/javak', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          closeModal('modalJavak');
+          loadApp4Data();
+          alert('જાવક સફળતાપૂર્વક ઉધારી લેવામાં આવી!');
+        } else {
+          alert('જાવક સેવ કરવામાં ભૂલ આવી.');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function scrollBox(id, px) {
+      const el = document.getElementById(id);
+      if (el) el.scrollBy({ left: px, behavior: 'smooth' });
+    }
+
+    async function onRolloverMonthChange() {
+      await loadApp4Data();
+    }
+
+
+    async function loadUghraniDue() {
+      try {
+        const res = await fetch('/api/app4/ughrani_due');
+        const data = await res.json();
+        const list = data.due_list || [];
+        document.getElementById('ughraniPanelTotal').innerText = '₹' + Math.round(data.total_pending || 0).toLocaleString('en-IN');
+        const tbody = document.getElementById('ughraniTableBody');
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-emerald-400 font-bold">🎉 બધી જ ઉઘરાણી ક્લિયર છે! કોઈ પાર્ટીના પૈસા બાકી નથી.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map(u => {
+          let badge = '';
+          if (u.days_left < 0) {
+            badge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-[10px]">🔴 ${Math.abs(u.days_left)} દિવસ મોડું</span>`;
+          } else if (u.days_left <= 3) {
+            badge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-[10px]">🟠 ${u.days_left} દિવસ બાકી</span>`;
+          } else {
+            badge = `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">🟢 ${u.days_left} દિવસ બાકી</span>`;
+          }
+          return `
+            <tr class="hover:bg-slate-800/40 transition">
+              <td class="whitespace-nowrap">${badge}</td>
+              <td class="font-mono font-bold text-white whitespace-nowrap">${u.due_date}</td>
+              <td class="font-bold text-white whitespace-nowrap">${u.party}${u.city ? ` <span class="text-[10px] text-slate-400 font-normal">(${u.city})</span>` : ''}</td>
+              <td class="text-cyan-300 font-mono whitespace-nowrap">${u.lot_no}</td>
+              <td class="text-slate-300 whitespace-nowrap">₹${u.total.toLocaleString('en-IN')}</td>
+              <td class="text-emerald-400 whitespace-nowrap">₹${u.paid.toLocaleString('en-IN')}</td>
+              <td class="font-black text-amber-400 text-sm whitespace-nowrap">₹${u.balance.toLocaleString('en-IN')}</td>
+              <td class="text-right whitespace-nowrap">
+                <div class="flex items-center justify-end gap-1">
+                  <button onclick="openReceiveSaleModal(${u.id})" class="px-2.5 py-1 bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 rounded text-[10px] font-bold">💰 જમા કરો</button>
+                  <button onclick="sendReminder('${u.party}', ${u.balance}, '${u.due_date}', '${u.mobile}')" class="px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 rounded text-[10px] font-bold">💬 WhatsApp</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function loadMonthlyRollover() {
+      try {
+        let month = document.getElementById('rolloverMonthSelect').value || '2026-11';
+        if (month === 'all') month = '2026-11';
+        const res = await fetch(`/api/app4/monthly_rollover?month=${month}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        
+        const opSt = data.opening_stock || {};
+        const clSt = data.closing_stock || {};
+
+        document.getElementById('rollOpStockVal').innerText = '₹' + Number(opSt.value_70 || 0).toLocaleString('en-IN');
+        document.getElementById('rollOpStockSub').innerText = `${opSt.pcs || 0} pcs | ${opSt.carats || 0} ct`;
+
+        document.getElementById('rollOpCash').innerText = '₹' + Number(data.opening_cash || 0).toLocaleString('en-IN');
+
+        document.getElementById('rollClStockVal').innerText = '₹' + Number(clSt.value_70 || 0).toLocaleString('en-IN');
+        document.getElementById('rollClStockSub').innerText = `${clSt.pcs || 0} pcs | ${clSt.carats || 0} ct`;
+
+        document.getElementById('rollClCash').innerText = '₹' + Number(data.closing_cash || 0).toLocaleString('en-IN');
+      } catch (err) {
+        console.error("Monthly rollover load error:", err);
+      }
+    }
+
+    function carryForwardToNextMonth() {
+      const select = document.getElementById('rolloverMonthSelect');
+      let curIdx = select.selectedIndex;
+      if (select.value === 'all' && select.options.length > 2) curIdx = 1;
+      if (curIdx < select.options.length - 1) {
+        select.selectedIndex = curIdx + 1;
+        const nextMonth = select.options[select.selectedIndex].value;
+        loadApp4Data();
+        alert(`✅ મહિનો કેરી ફોરવર્ડ થયો (${nextMonth})!\nપાછલા મહિનાનો હાજર સ્ટોક 'OPENING STOCK (C/F)' તરીકે Purchase ટેબલમાં સૌથી ઉપર આવી ગયો છે (મિક્સ સ્ટોક: નંગ અને પેમેન્ટ વગર).`);
+      } else {
+        alert("આ છેલ્લો મહિનો સિલેક્ટ થયેલ છે.");
+      }
+    }
+
+    function sendReminder(party, amount, dueDate, mobile) {
+      const msg = `જય શ્રી કૃષ્ણ ${party} જી 🙏 કૃષ્ણઆશ્રય જ્વેલ્સમાંથી કમલેશભાઈ ડોબરિયા (Mo. 9712991507). આપના હીરાના બિલની બાકી રકમ ₹${amount.toLocaleString('en-IN')} ની મુદત (${dueDate}) થઈ ગઈ છે. કૃપા કરીને રકમ જમા કરવા વિનંતી. આભાર.`;
+      let cleanPhone = (mobile || '').replace(/[^0-9]/g, '');
+      if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
+      const url = cleanPhone ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadApp4Data();
+    });
+  
+    // ==========================================
+    // EDIT SALE LOGIC
+    // ==========================================
+    function openEditSaleModal(saleId) {
+      const s = app4Sales.find(x => x.id === saleId);
+      if (!s) return;
+
+      document.getElementById('editSaleId').value = s.id;
+      document.getElementById('editSaleDate').value = s.date || '';
+      document.getElementById('editSaleLotNo').value = s.lot_no || '';
+      document.getElementById('editSalePacketMarking').value = s.packet_marking || s.lot_no || '';
+      document.getElementById('editSaleCustomer').value = s.party || s.customer_party || '';
+      document.getElementById('editSaleCity').value = s.customer_city || '';
+      document.getElementById('editSaleMobile').value = s.customer_mobile || '';
+      document.getElementById('editSalePcs').value = s.pcs || '';
+      document.getElementById('editSaleRatePerCarat').value = s.rate_per_carat || s.price || 0;
+      document.getElementById('editSaleOrigCarats').value = (s.original_carats || s.carats || 0).toFixed(2);
+      document.getElementById('editSaleTipCarats').value = (s.tip_kapat_carats !== undefined ? s.tip_kapat_carats : 0.02);
+      document.getElementById('editSaleBroker').value = s.broker || s.broker_name || '';
+      document.getElementById('editSaleDalaliPct').value = (s.dalali_pct !== undefined ? s.dalali_pct : 1.0);
+      document.getElementById('editSaleNotes').value = s.notes || '';
+      document.getElementById('editSaleReason').value = '';
+
+      calcEditSaleTotal();
+      document.getElementById('modalEditSale').classList.remove('hidden');
+    }
+
+    function calcEditSaleTotal() {
+      const origCarats = parseFloat(document.getElementById('editSaleOrigCarats').value) || 0;
+      const tipCarats = parseFloat(document.getElementById('editSaleTipCarats').value) || 0;
+      const ratePerCarat = parseFloat(document.getElementById('editSaleRatePerCarat').value) || 0;
+      const dalaliPct = parseFloat(document.getElementById('editSaleDalaliPct').value) || 0;
+
+      const billedCarats = Math.max(0, Math.round((origCarats - tipCarats) * 1000) / 1000);
+      document.getElementById('editSaleBilledCarats').value = billedCarats > 0 ? billedCarats.toFixed(2) : '0.00';
+
+      const gross = Math.round(billedCarats * ratePerCarat);
+      document.getElementById('editSaleGrossDisplay').innerText = '₹' + gross.toLocaleString('en-IN');
+
+      const dalaliAmount = Math.round((gross * dalaliPct) / 100);
+      document.getElementById('editSaleDalaliLabel').innerText = `દલાલી (${dalaliPct}%):`;
+      document.getElementById('editSaleDalaliDisplay').innerText = '-₹' + dalaliAmount.toLocaleString('en-IN');
+
+      const netInHand = Math.max(0, gross - dalaliAmount);
+      document.getElementById('editSaleNetDisplay').innerText = '₹' + netInHand.toLocaleString('en-IN');
+
+      const actRate = origCarats > 0 ? Math.round(netInHand / origCarats) : 0;
+      document.getElementById('editSaleActualRateDisplay').innerText = `₹${actRate.toLocaleString('en-IN')} / ct`;
+    }
+
+    async function submitEditSale(e) {
+      e.preventDefault();
+      const saleId = document.getElementById('editSaleId').value;
+      const origCarats = parseFloat(document.getElementById('editSaleOrigCarats').value) || 0;
+      const tipCarats = parseFloat(document.getElementById('editSaleTipCarats').value) || 0;
+      const billedCarats = parseFloat(document.getElementById('editSaleBilledCarats').value) || Math.max(0, origCarats - tipCarats);
+      const ratePerCarat = parseFloat(document.getElementById('editSaleRatePerCarat').value) || 0;
+
+      const payload = {
+        date: document.getElementById('editSaleDate').value,
+        lot_no: document.getElementById('editSaleLotNo').value,
+        packet_marking: document.getElementById('editSalePacketMarking').value.trim(),
+        customer_party: document.getElementById('editSaleCustomer').value.trim(),
+        customer_city: document.getElementById('editSaleCity').value.trim(),
+        customer_mobile: document.getElementById('editSaleMobile').value.trim(),
+        pcs: parseInt(document.getElementById('editSalePcs').value) || 0,
+        rate_per_carat: ratePerCarat,
+        original_carats: origCarats,
+        tip_kapat_carats: tipCarats,
+        billed_carats: billedCarats,
+        broker_name: document.getElementById('editSaleBroker').value.trim(),
+        dalali_pct: parseFloat(document.getElementById('editSaleDalaliPct').value) || 1.0,
+        notes: document.getElementById('editSaleNotes').value.trim(),
+        edited_by: document.getElementById('editSaleBy').value,
+        edit_reason: document.getElementById('editSaleReason').value.trim()
+      };
+
+      try {
+        const res = await fetch(`/api/app4/sales/${saleId}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("વેચાણ સુધારવામાં ભૂલ આવી.");
+        closeModal('modalEditSale');
+        alert("✅ વેચાણ એન્ટ્રી સફળતાપૂર્વક સુધારી લેવાઈ! (✏️ સુધારેલ બેજ દર્શાવાશે)");
+        await loadApp4Data();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+
+    // ==========================================
+    // PARTIAL PURCHASE PAYMENT, SALE RECEIPT & ACCOUNT EDIT
+    // ==========================================
+    function openPayPurchaseModal(invId) {
+      const r = availableInventory.find(x => x.id === invId);
+      if (!r) return;
+      const tot = Math.round(parseFloat(r.total_purchase_50) || 0);
+      const paid = Math.round(parseFloat(r.paid_amount) || 0);
+      const bal = Math.max(0, r.balance_amount !== undefined ? Math.round(parseFloat(r.balance_amount)) : (tot - paid));
+      document.getElementById('payPurInvId').value = r.id;
+      document.getElementById('payPurSub').textContent = `${r.lot_no} • ${r.party || 'Factory (Shailesh)'}`;
+      document.getElementById('payPurTotal').textContent = `₹${tot.toLocaleString('en-IN')}`;
+      document.getElementById('payPurPaid').textContent = `₹${paid.toLocaleString('en-IN')}`;
+      document.getElementById('payPurBal').textContent = `₹${bal.toLocaleString('en-IN')}`;
+      document.getElementById('payPurDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('payPurAmount').value = '';
+      document.getElementById('payPurNotes').value = '';
+      document.getElementById('payPurSyncFactory').checked = Boolean(r.is_factory_parcel);
+      document.getElementById('modalPayPurchase').classList.remove('hidden');
+    }
+
+    async function submitPayPurchase(e) {
+      e.preventDefault();
+      const invId = document.getElementById('payPurInvId').value;
+      const payload = {
+        date: document.getElementById('payPurDate').value,
+        amount: parseFloat(document.getElementById('payPurAmount').value) || 0,
+        payment_mode: document.getElementById('payPurMode').value,
+        location: document.getElementById('payPurLocation').value,
+        sync_to_factory: document.getElementById('payPurSyncFactory').checked,
+        notes: document.getElementById('payPurNotes').value.trim(),
+        user_name: 'Kamlesh Dobariya'
+      };
+      try {
+        const res = await fetch(`/api/app4/purchases/${invId}/pay`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "પેમેન્ટ સેવ કરવામાં ભૂલ આવી.");
+        closeModal('modalPayPurchase');
+        let msg = `✅ ₹${Math.round(payload.amount).toLocaleString('en-IN')} પેમેન્ટ App 4 જાવક માં નોંધાઈ ગયું!\nબાકી રકમ: ₹${Math.round(d.balance_amount).toLocaleString('en-IN')}`;
+        if (d.factory_aavak_id) msg += `\n🔄 શૈલેષભાઈ (App 2 રોજમેળ આવક) માં પણ ઓટો જમા થઈ ગયું!`;
+        alert(msg);
+        await loadApp4Data();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function openReceiveSaleModal(saleId) {
+      const s = app4Sales.find(x => x.id === saleId);
+      if (!s) return;
+      const tot = Math.round(parseFloat(s.total) || 0);
+      const bal = Math.round(s.balance_amount !== undefined ? parseFloat(s.balance_amount) : tot);
+      document.getElementById('recSaleId').value = s.id;
+      document.getElementById('recSaleSub').textContent = `${s.party || s.customer_party} (${s.packet_marking || s.lot_no})`;
+      document.getElementById('recSaleTot').textContent = `₹${tot.toLocaleString('en-IN')}`;
+      document.getElementById('recSaleBal').textContent = `₹${bal.toLocaleString('en-IN')}`;
+      document.getElementById('recSaleDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('recSaleAmount').value = bal;
+      document.getElementById('recSaleNotes').value = '';
+      document.getElementById('modalReceiveSale').classList.remove('hidden');
+    }
+
+    async function submitReceiveSale(e) {
+      e.preventDefault();
+      const saleId = document.getElementById('recSaleId').value;
+      const payload = {
+        date: document.getElementById('recSaleDate').value,
+        amount: parseFloat(document.getElementById('recSaleAmount').value) || 0,
+        payment_mode: document.getElementById('recSaleMode').value,
+        location: document.getElementById('recSaleLocation').value,
+        notes: document.getElementById('recSaleNotes').value.trim(),
+        user_name: 'Kamlesh Dobariya'
+      };
+      try {
+        const res = await fetch(`/api/app4/sales/${saleId}/receive`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "રકમ જમા કરવામાં ભૂલ આવી.");
+        closeModal('modalReceiveSale');
+        alert(`✅ ₹${Math.round(payload.amount).toLocaleString('en-IN')} App 4 આવક માં જમા થઈ ગયા! બાકી ઉઘરાણી: ₹${Math.round(d.balance_amount).toLocaleString('en-IN')}`);
+        await loadApp4Data();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function openEditApp4Account(kind, id) {
+      const list = kind === 'aavak' ? app4Aavak : app4Javak;
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('editA4Id').value = item.id;
+      document.getElementById('editA4Type').value = kind === 'aavak' ? 'aavak' : (item.category === 'Upad' ? 'upad' : 'javak');
+      document.getElementById('editA4Cat').value = item.category || kind;
+      document.getElementById('editA4Partner').value = item.category === 'Upad' ? 'Kamlesh' : '';
+      document.getElementById('editA4Date').value = item.date || '';
+      document.getElementById('editA4Party').value = item.party || '';
+      document.getElementById('editA4Amount').value = Math.round(parseFloat(kind === 'aavak' ? item.payment : item.amount) || 0);
+      document.getElementById('editA4Notes').value = item.notes || '';
+      document.getElementById('modalEditApp4Account').classList.remove('hidden');
+    }
+
+    async function submitEditApp4Account(e) {
+      e.preventDefault();
+      const id = document.getElementById('editA4Id').value;
+      const payload = {
+        date: document.getElementById('editA4Date').value,
+        type: document.getElementById('editA4Type').value,
+        partner_name: document.getElementById('editA4Partner').value,
+        category: document.getElementById('editA4Cat').value,
+        party_name: document.getElementById('editA4Party').value.trim(),
+        amount: parseFloat(document.getElementById('editA4Amount').value) || 0,
+        notes: document.getElementById('editA4Notes').value.trim(),
+        edited_by: 'Kamlesh Dobariya'
+      };
+      try {
+        const res = await fetch(`/api/app2/account/entry/${id}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("સુધારો સેવ કરવામાં ભૂલ આવી.");
+        closeModal('modalEditApp4Account');
+        alert("✅ એન્ટ્રી સફળતાપૂર્વક સુધારી લેવાઈ! (✏️ સુધારેલ બેજ દેખાશે)");
+        await loadApp4Data();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+
+  </script>
+</body>
+</html>

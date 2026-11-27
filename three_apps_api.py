@@ -1,0 +1,2232 @@
+import json
+from datetime import datetime, timedelta
+from typing import Optional, List
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+import shutil
+import pandas as pd
+from pydantic import BaseModel
+from database import get_db, log_audit
+
+router = APIRouter()
+
+# ==========================================
+# PYDANTIC SCHEMAS
+# ==========================================
+
+class App1RoughUpdate(BaseModel):
+    date: str
+    lot_no: str
+    rough_carat: float
+    rate: float
+    chhadti: Optional[float] = 50.0
+    pieces: Optional[int] = None
+    est_polish_carat: Optional[float] = None
+    terms_days: Optional[int] = 30
+    party_name: Optional[str] = ""
+    broker_name: Optional[str] = ""
+    supplier_party: Optional[str] = None
+    broker: Optional[str] = None
+    notes: Optional[str] = ""
+    edited_by: Optional[str] = "Shailesh Bhai"
+    edit_reason: Optional[str] = ""
+
+class App2AccountUpdate(BaseModel):
+    date: str
+    type: str
+    partner_name: Optional[str] = ""
+    category: Optional[str] = "general"
+    party_name: Optional[str] = ""
+    amount: float
+    location: Optional[str] = "surat_safe"
+    notes: Optional[str] = ""
+    edited_by: Optional[str] = "Shailesh Bhai"
+
+class App3KarigarUpdate(BaseModel):
+    date: str
+    karigar_name: str
+    process_type: str
+    lot_no: Optional[str] = ""
+    pcs: Optional[int] = 0
+    rate_per_pc: Optional[float] = 0.0
+    amount: float
+    paid_amount: Optional[float] = 0.0
+    payment_mode: Optional[str] = "cash"
+    notes: Optional[str] = ""
+    edited_by: Optional[str] = "Pappa (Senior)"
+
+class App4SaleUpdate(BaseModel):
+    date: str
+    lot_no: Optional[str] = "PARCEL"
+    original_carats: float
+    tip_kapat_carats: Optional[float] = 0.02
+    billed_carats: Optional[float] = None
+    pcs: Optional[int] = 0
+    rate_per_carat: float
+    terms_days: Optional[int] = 30
+    customer_party: str
+    customer_mobile: Optional[str] = ""
+    customer_city: Optional[str] = ""
+    packet_marking: Optional[str] = ""
+    broker_name: Optional[str] = ""
+    dalali_pct: Optional[float] = 1.0
+    sale_type: Optional[str] = "cash_memo"
+    notes: Optional[str] = ""
+    edited_by: Optional[str] = "Kamlesh Dobariya"
+
+class App1RoughCreate(BaseModel):
+    date: str
+    lot_no: str
+    rough_carat: float
+    rate: float
+    chhadti: Optional[float] = 50.0
+    pieces: Optional[int] = None
+    est_polish_carat: Optional[float] = None
+    terms_days: Optional[int] = 30
+    party_name: Optional[str] = "Market Rough"
+    broker_name: Optional[str] = ""
+    supplier_party: Optional[str] = None
+    broker: Optional[str] = None
+    notes: Optional[str] = ""
+    is_real_app2: Optional[bool] = False
+    user_name: Optional[str] = "Shailesh Bhai"
+
+class App2ResultInput(BaseModel):
+    actual_polish_carat: float
+    actual_pcs: int
+    actual_labour_rate: Optional[float] = 40.0
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Shailesh Bhai"
+
+class App2AccountEntry(BaseModel):
+    date: str
+    type: str
+    partner_name: Optional[str] = ""
+    category: Optional[str] = "general"
+    party_name: Optional[str] = ""
+    amount: float
+    location: Optional[str] = "navsari_safe"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Shailesh Bhai"
+
+class App3KarigarEntry(BaseModel):
+    date: str
+    karigar_name: str
+    process_type: str  # '4P', 'Aathpel', 'Taliya', 'Mathala', 'Table', 'Dai', 'Saran kharch', 'Karigar Upad', 'Manager Pagar', 'Galaxy', 'Planning', 'Laser Cutting', 'Other'
+    lot_no: Optional[str] = ""
+    pcs: Optional[int] = 0
+    rate_per_pc: Optional[float] = 0.0
+    amount: float
+    paid_amount: Optional[float] = 0.0
+    payment_mode: Optional[str] = "cash"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Pappa (Senior)"
+
+class App3KarigarPayment(BaseModel):
+    date: str
+    karigar_name: str
+    amount: float
+    payment_mode: Optional[str] = "cash"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Pappa (Senior)"
+
+class App4PurchaseCreate(BaseModel):
+    date: str
+    lot_no: str
+    carats: float
+    pcs: int
+    price: float
+    terms_days: Optional[int] = 30
+    party_name: Optional[str] = "Market Supplier"
+    paid_now: Optional[float] = 0.0
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class PurchasePayReq(BaseModel):
+    date: str
+    amount: float
+    payment_mode: Optional[str] = "Cash"
+    location: Optional[str] = "surat_safe"
+    sync_to_factory: Optional[bool] = True
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class RoughPayReq(BaseModel):
+    date: str
+    amount: float
+    payment_mode: Optional[str] = "Cash"
+    location: Optional[str] = "navsari_safe"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Shailesh Bhai"
+
+class SaleReceiveReq(BaseModel):
+    date: str
+    amount: float
+    payment_mode: Optional[str] = "Cash"
+    location: Optional[str] = "surat_safe"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class App4SaleCreate(BaseModel):
+    date: str
+    lot_no: Optional[str] = ""
+    inventory_id: Optional[int] = None
+    carats: float  # Original Weight from stock
+    original_carats: Optional[float] = None
+    tip_kapat_carats: Optional[float] = 0.02  # Weight shortage / tip (default 2 cents)
+    billed_carats: Optional[float] = None  # Billed weight to party
+    pcs: Optional[int] = 0  # Optional (નંગ ગણવા ફરજિયાત નથી)
+    rate_per_carat: Optional[float] = None
+    rate_per_pc: Optional[float] = None
+    dalali_pct: Optional[float] = 1.0  # Brokerage % (default 1%)
+    terms_days: Optional[int] = 30
+    customer_party: str
+    customer_mobile: Optional[str] = ""
+    customer_city: Optional[str] = ""
+    packet_marking: Optional[str] = ""
+    broker_name: Optional[str] = ""
+    sale_type: Optional[str] = "cash_memo"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class FixedAssetCreate(BaseModel):
+    date: str
+    asset_name: str
+    category: str
+    amount: float
+    location: Optional[str] = "Navsari Factory"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class App4AavakCreate(BaseModel):
+    date: str
+    amount: float
+    party_name: str
+    category: str
+    location: Optional[str] = "surat_safe"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class App4JavakCreate(BaseModel):
+    date: str
+    amount: float
+    party_name: str
+    category: str
+    location: Optional[str] = "surat_safe"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class SafeCashReq(BaseModel):
+    date: str
+    action: str  # 'deposit', 'withdraw', 'transfer'
+    from_safe: Optional[str] = "surat_safe"
+    to_safe: Optional[str] = "navsari_safe"
+    amount: float
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+# ==========================================
+# 1. APP 1: SHAILESH ANDAJIT ROUGH API
+# ==========================================
+
+@router.get("/api/app1/lots")
+def get_app1_lots(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    if month and month != "all":
+        cursor.execute("SELECT * FROM rough_lots WHERE strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+    else:
+        cursor.execute("SELECT * FROM rough_lots ORDER BY id DESC")
+    rows = cursor.fetchall()
+    
+    cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
+    kv_by_lot = {kr["lot_id"]: dict(kr) for kr in cursor.fetchall()}
+    
+    lots = []
+    for r in rows:
+        d = dict(r)
+        rough_ct = d.get("rough_carat") or 0.0
+        pcs = d.get("est_pcs") or int(round(rough_ct * (d.get("chhadti") or 50)))
+        total_rough = d.get("total_rough_amount") or round(rough_ct * (d.get("rate") or 0), 2)
+        est_polish_ct = d.get("est_polish_carat") or round(rough_ct * 0.30, 2)
+        labour40 = round(pcs * 40.0, 2)
+        labour50 = round(pcs * 50.0, 2)
+        cost40 = round(total_rough + labour40, 2)
+        cost50 = round(total_rough + labour50, 2)
+        cost40_per_ct = round(cost40 / est_polish_ct) if est_polish_ct > 0 else 0
+        cost50_per_ct = round(cost50 / est_polish_ct) if est_polish_ct > 0 else 0
+        
+        d["total"] = total_rough
+        d["total_rough_amount"] = total_rough
+        d["paid_amount"] = round(d.get("paid_amount") or 0.0, 2)
+        d["balance_amount"] = round(d.get("balance_amount") if d.get("balance_amount") is not None else max(0.0, total_rough - (d.get("paid_amount") or 0.0)), 2)
+        d["pieces"] = pcs
+        d["est_polish_carat"] = est_polish_ct
+        d["labour40"] = labour40
+        d["labour50"] = labour50
+        d["cost40"] = cost40
+        d["cost50"] = cost50
+        d["cost40_per_ct"] = cost40_per_ct
+        d["cost50_per_ct"] = cost50_per_ct
+        lots.append(d)
+        
+    conn.close()
+    return {"lots": lots}
+
+@router.post("/api/app1/lots")
+def create_app1_lot(req: App1RoughCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    cursor.execute("SELECT id FROM rough_lots WHERE lot_no = ?", (req.lot_no,))
+    if cursor.fetchone():
+        conn.close()
+        raise HTTPException(status_code=400, detail=f"Lot {req.lot_no} already exists!")
+    
+    total_rough = round(req.rough_carat * req.rate, 2)
+    pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(req.rough_carat * req.chhadti))
+    est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(req.rough_carat * 0.30, 2)
+    
+    terms_days = req.terms_days or 30
+    try:
+        dt = datetime.strptime(req.date, "%Y-%m-%d")
+        due_date = (dt + timedelta(days=terms_days)).strftime("%Y-%m-%d")
+    except Exception:
+        due_date = req.date
+        
+    final_party = req.party_name or req.supplier_party or "Market Rough"
+    final_broker = req.broker_name or req.broker or ""
+
+    cursor.execute('''
+    INSERT INTO rough_lots (
+        lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount,
+        est_pcs, est_polish_carat, est_yield_pct, est_labour_rate, est_total_labour, est_polish_cost_per_ct,
+        status, terms_days, due_date, paid_amount, balance_amount, payment_status, notes, created_by, sold_status, is_real_app2
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 30.0, 40.0, ?, ?, 'in_process', ?, ?, 0.0, ?, 'unpaid', ?, ?, 'available', ?)
+    ''', (
+        req.lot_no, req.date, final_party, final_broker,
+        req.rough_carat, req.rate, req.chhadti, total_rough,
+        pcs, est_polish_carat, round(pcs * 40.0, 2),
+        round((total_rough + (pcs * 40.0)) / (est_polish_carat or 1), 2),
+        terms_days, due_date, total_rough, req.notes, req.user_name or "Shailesh Bhai", 1 if req.is_real_app2 else 0
+    ))
+    
+    lot_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name or "Shailesh Bhai", "CREATE", "app1_rough_lot", str(lot_id),
+              f"App 1 Andajit Rough Lot Created: {req.lot_no} ({req.rough_carat} ct @ ₹{req.rate}, {pcs} pcs, Est. Polish {est_polish_carat} ct)")
+    
+    return {"status": "success", "lot_id": lot_id, "lot_no": req.lot_no}
+
+# ==========================================
+# 2. APP 2: REAL ROUGH RESULT & FACTORY ACCOUNT
+# ==========================================
+
+@router.get("/api/app2/lots")
+def get_app2_lots(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    if month and month != "all":
+        cursor.execute("SELECT * FROM rough_lots WHERE strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+    else:
+        cursor.execute("SELECT * FROM rough_lots ORDER BY id DESC")
+    rows = cursor.fetchall()
+    
+    cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
+    kv_by_lot = {kr["lot_id"]: dict(kr) for kr in cursor.fetchall()}
+    
+    lots = []
+    for r in rows:
+        d = dict(r)
+        rough_ct = d.get("rough_carat") or 0.0
+        est_pcs = d.get("est_pcs") or int(round(rough_ct * (d.get("chhadti") or 50)))
+        actual_pcs = d.get("actual_pcs") or 0
+        actual_ct = d.get("actual_polish_carat") or 0.0
+        est_polish_ct = d.get("est_polish_carat") or round(rough_ct * 0.30, 2)
+        
+        display_pcs = actual_pcs if actual_pcs > 0 else est_pcs
+        display_ct = actual_ct if actual_ct > 0 else est_polish_ct
+        total_rough = d.get("total_rough_amount") or round(rough_ct * (d.get("rate") or 0), 2)
+        
+        labour40 = round(display_pcs * 40.0, 2)
+        labour50 = round(display_pcs * 50.0, 2)
+        cost40 = round(total_rough + labour40, 2)
+        cost50 = round(total_rough + labour50, 2)
+        
+        # Per Carat Cost = Total Cost / Polish Carat
+        cost40_per_ct = round(cost40 / display_ct) if display_ct > 0 else 0
+        cost50_per_ct = round(cost50 / display_ct) if display_ct > 0 else 0
+        
+        d["display_pcs"] = display_pcs
+        d["actual_polish_carat"] = actual_ct
+        d["display_polish_carat"] = display_ct
+        d["labour40"] = labour40
+        d["labour50"] = labour50
+        d["cost40"] = cost40
+        d["cost50"] = cost50
+        d["cost40_per_ct"] = cost40_per_ct
+        d["cost50_per_ct"] = cost50_per_ct
+        d["is_sold"] = (d.get("sold_status") == "sold") or (d.get("status") == "transferred")
+        kv = kv_by_lot.get(d["id"])
+        if kv:
+            tot_c = round(float(kv.get("total_cost") or 0.0))
+            paid_c = round(float(kv.get("paid_amount") or 0.0))
+            bal_c = round(float(kv["balance_amount"]) if kv.get("balance_amount") is not None else max(0.0, tot_c - paid_c))
+            d["kv_inv_id"] = kv["id"]
+            d["kamlesh_total_50"] = tot_c
+            d["kamlesh_credit_paid"] = paid_c
+            d["kamlesh_credit_balance"] = bal_c
+            d["kamlesh_payment_status"] = kv.get("payment_status") or ("paid" if bal_c <= 1 else ("partial" if paid_c > 0 else "unpaid"))
+        else:
+            d["kv_inv_id"] = None
+            d["kamlesh_total_50"] = 0
+            d["kamlesh_credit_paid"] = 0
+            d["kamlesh_credit_balance"] = 0
+            d["kamlesh_payment_status"] = "not_sold"
+        lots.append(d)
+        
+    conn.close()
+    return {"lots": lots}
+
+@router.post("/api/app2/lots/{lot_id}/result")
+def submit_app2_result(lot_id: int, req: App2ResultInput):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rough_lots WHERE id = ?", (lot_id,))
+    lot = cursor.fetchone()
+    if not lot:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Lot not found")
+        
+    rough_carat = lot["rough_carat"]
+    total_rough = lot["total_rough_amount"]
+    ghat_pct = round(((rough_carat - req.actual_polish_carat) / rough_carat) * 100, 2) if rough_carat > 0 else 0
+    actual_labour = round(req.actual_pcs * (req.actual_labour_rate or 40.0), 2)
+    actual_cost_per_ct = round((total_rough + actual_labour) / (req.actual_polish_carat or 1), 2)
+    
+    cursor.execute('''
+    UPDATE rough_lots
+    SET actual_polish_carat = ?, actual_pcs = ?, actual_ghat_pct = ?,
+        actual_labour_rate = ?, actual_total_labour = ?, actual_polish_cost_per_ct = ?,
+        status = 'ready', is_real_app2 = 1, notes = COALESCE(notes, '') || '\n' || ?, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ?
+    ''', (
+        req.actual_polish_carat, req.actual_pcs, ghat_pct,
+        req.actual_labour_rate or 40.0, actual_labour, actual_cost_per_ct,
+        req.notes or f"Actual Result saved: {req.actual_pcs} pcs, {req.actual_polish_carat} ct", lot_id
+    ))
+    
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name or "Shailesh Bhai", "UPDATE", "app2_real_result", str(lot_id),
+              f"App 2 Real Polish Result: Lot {lot['lot_no']} ({req.actual_pcs} pcs, {req.actual_polish_carat} ct, Ghat {ghat_pct}%)")
+    
+    return {"status": "success", "ghat_pct": ghat_pct, "actual_labour": actual_labour}
+
+@router.post("/api/app2/lots/{lot_id}/sell")
+def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rough_lots WHERE id = ?", (lot_id,))
+    lot = cursor.fetchone()
+    if not lot:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Lot not found")
+        
+    lot_dict = dict(lot)
+    lot_no = lot_dict["lot_no"]
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    month_year = today_str[:7]
+    
+    pcs = lot_dict["actual_pcs"] if lot_dict.get("actual_pcs") else lot_dict["est_pcs"]
+    carats = lot_dict["actual_polish_carat"] if lot_dict.get("actual_polish_carat") else lot_dict["est_polish_carat"]
+    total_rough = lot_dict["total_rough_amount"]
+    rough_share = round(total_rough / pcs, 2) if pcs > 0 else 0
+    total_cost = round(total_rough + (pcs * 50.0), 2)
+    
+    # 1. Update rough_lots sold_status & status
+    cursor.execute('''
+    UPDATE rough_lots
+    SET sold_status = 'sold', status = 'transferred', updated_at = CURRENT_TIMESTAMP
+    WHERE id = ?
+    ''', (lot_id,))
+    
+    # 2. Inward automatically into Kamlesh's KV Inventory @ ₹50 labour costing
+    cursor.execute("SELECT id FROM kv_inventory WHERE lot_id = ?", (lot_id,))
+    existing_inv = cursor.fetchone()
+    if existing_inv:
+        cursor.execute('''
+        UPDATE kv_inventory
+        SET total_pcs = ?, polish_carat = ?, labour_cost_per_pc = 50.0, rough_cost_share = ?,
+            total_cost = ?, remaining_pcs = ?, remaining_carat = ?, status = 'available',
+            party_name = 'Factory (Shailesh)', balance_amount = ROUND(? - COALESCE(paid_amount, 0.0), 2)
+        WHERE id = ?
+        ''', (pcs, carats, rough_share, total_cost, pcs, carats, total_cost, existing_inv["id"]))
+    else:
+        cursor.execute('''
+        INSERT INTO kv_inventory (
+            lot_no, lot_id, inward_date, month_year, total_pcs, polish_carat,
+            labour_cost_per_pc, rough_cost_share, total_cost, sold_pcs, sold_carats,
+            remaining_pcs, remaining_carat, status, party_name, paid_amount, balance_amount, payment_status, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', 'Factory (Shailesh)', 0.0, ?, 'unpaid', ?)
+        ''', (lot_no, lot_id, today_str, month_year, pcs, carats, rough_share, total_cost, pcs, carats, total_cost, user_name))
+        
+    conn.commit()
+    conn.close()
+    
+    log_audit(user_name, "TRANSFER", "app2_sell_to_kamlesh", str(lot_id),
+              f"App 2: Lot {lot_no} Sold to Kamlesh @ ₹50 labour cost ({pcs} pcs, {carats} ct, Total Cost: ₹{total_cost})")
+    
+    return {"status": "success", "lot_no": lot_no, "sold_status": "sold", "total_pcs": pcs, "total_cost": total_cost}
+
+# Factory Account APIs (App 2 Account Section)
+@router.get("/api/app2/account/summary")
+def get_app2_account_summary(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope, 'factory') = 'factory' ORDER BY id DESC")
+    all_records = [dict(r) for r in cursor.fetchall()]
+    
+    opening_cash = 0.0
+    if month and month != "all":
+        # Calculate opening cash = all aavak before this month minus all javak before this month
+        before_records = [r for r in all_records if (r.get("date") or "")[:7] < month]
+        before_aavak = sum(r["amount"] for r in before_records if r["type"] in ["aavak", "uchhina_lidha"])
+        before_javak = sum(r["amount"] for r in before_records if r["type"] in ["javak", "kharcho", "upad", "partner_upad", "uchhina_aapya", "manager_pagar"])
+        opening_cash = round(before_aavak - before_javak, 2)
+        
+        records = [r for r in all_records if (r.get("date") or "")[:7] == month]
+    else:
+        records = all_records
+    
+    total_aavak = sum(r["amount"] for r in records if r["type"] in ["aavak", "uchhina_lidha"])
+    total_javak = sum(r["amount"] for r in records if r["type"] in ["javak", "kharcho", "upad", "partner_upad", "uchhina_aapya", "manager_pagar"])
+    closing_cash = round(opening_cash + total_aavak - total_javak, 2)
+    
+    kamlesh_upad = sum(r["amount"] for r in records if (r.get("partner_name") == "Kamlesh" or "kamlesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    pappa_upad = sum(r["amount"] for r in records if (r.get("partner_name") in ["Pappa", "Father"] or "pappa" in (r.get("party_name") or "").lower() or "father" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    shailesh_upad = sum(r["amount"] for r in records if (r.get("partner_name") == "Shailesh" or "shailesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    dinesh_manager_pagar = sum(r["amount"] for r in records if r.get("type") == "manager_pagar" or r.get("category") in ["manager_pagar", "staff_pagar", "manager"] or any(nm in (r.get("party_name") or "").lower() for nm in ["dinesh", "dayabhai", "arvindbhai", "maheshbhai", "manojbhai", "weight", "fixing", "staff"]))
+    
+    expense_cats = ["office_kharch", "manufacturing_kharch", "kharcho", "galaxy_bill", "laser_soing_bill", "light_bill", "saran_manjavanu", "new_saran", "new_dai", "nobel_saman", "mal_boil_saman", "other_expense"]
+    office_kharch = sum(r["amount"] for r in records if r.get("category") in expense_cats or r.get("type") == "kharcho")
+    labour_charge_total = sum(r["amount"] for r in records if r.get("category") in ["labour_charge", "karigar_labour", "karigar_payment"])
+    hand_loans_borrowed = sum(r["amount"] for r in records if r["type"] == "uchhina_lidha")
+    hand_loans_given = sum(r["amount"] for r in records if r["type"] == "uchhina_aapya")
+    
+    conn.close()
+    return {
+        "total_aavak": total_aavak,
+        "total_javak": total_javak,
+        "cash_balance": closing_cash,
+        "opening_cash": opening_cash,
+        "closing_cash": closing_cash,
+        "selected_month": month or "all",
+        "kamlesh_upad": kamlesh_upad,
+        "pappa_upad": pappa_upad,
+        "shailesh_upad": shailesh_upad,
+        "dinesh_manager_pagar": dinesh_manager_pagar,
+        "total_partner_upad": kamlesh_upad + pappa_upad + shailesh_upad,
+        "office_kharch": office_kharch,
+        "labour_charge_total": labour_charge_total,
+        "hand_loans_borrowed": hand_loans_borrowed,
+        "hand_loans_given": hand_loans_given
+    }
+
+@router.get("/api/app2/account/entries")
+def get_app2_account_entries(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    if month and month != "all":
+        cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope, 'factory') = 'factory' AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+    else:
+        cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope, 'factory') = 'factory' ORDER BY id DESC")
+    records = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return {"entries": records}
+
+@router.post("/api/app2/account/entry")
+def create_app2_account_entry(req: App2AccountEntry):
+    conn = get_db()
+    cursor = conn.cursor()
+    month_year = req.date[:7]
+    
+    cursor.execute('''
+    INSERT INTO rojmel (date, month_year, type, party_name, partner_name, category, amount, location, notes, app_scope, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'factory', ?)
+    ''', (
+        req.date, month_year, req.type, req.party_name or (f"{req.partner_name} Upad" if req.partner_name else req.type),
+        req.partner_name or "", req.category or req.type, req.amount, req.location or "navsari_safe", req.notes, req.user_name or "Shailesh Bhai"
+    ))
+    rid = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name or "Shailesh Bhai", "CREATE", "app2_account_entry", str(rid),
+              f"App 2 Account: {req.type.upper()} ₹{req.amount} ({req.partner_name or req.party_name or req.category})")
+    
+    return {"status": "success", "id": rid}
+
+# ==========================================
+# 3. APP 3: KARIGAR & FACTORY UNIT API
+# ==========================================
+
+@router.get("/api/app3/summary")
+def get_app3_summary(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM karigar_entries ORDER BY id DESC")
+    all_entries = [dict(r) for r in cursor.fetchall()]
+    
+    opening_pending = 0.0
+    if month and month != "all":
+        before_entries = [e for e in all_entries if (e.get("date") or "")[:7] < month]
+        opening_pending = round(sum(e["balance"] for e in before_entries), 2)
+        entries = [e for e in all_entries if (e.get("date") or "")[:7] == month]
+    else:
+        entries = all_entries
+        
+    total_amount = sum(e["amount"] for e in entries)
+    total_paid = sum(e["paid_amount"] for e in entries)
+    total_pending = sum(e["balance"] for e in entries)
+    closing_pending = round(opening_pending + total_pending, 2)
+    
+    # Process breakdown
+    processes = {}
+    for e in entries:
+        pt = e.get("process_type") or "Other"
+        if pt not in processes:
+            processes[pt] = {"pcs": 0, "amount": 0.0, "paid": 0.0, "balance": 0.0}
+        processes[pt]["pcs"] += e.get("pcs") or 0
+        processes[pt]["amount"] += e.get("amount") or 0.0
+        processes[pt]["paid"] += e.get("paid_amount") or 0.0
+        processes[pt]["balance"] += e.get("balance") or 0.0
+        
+    # Karigar count
+    cursor.execute("SELECT COUNT(DISTINCT karigar_name) as count FROM karigar_entries WHERE karigar_name != ''")
+    karigar_count = cursor.fetchone()["count"]
+    
+    conn.close()
+    return {
+        "total_amount": total_amount,
+        "total_paid": total_paid,
+        "total_pending": closing_pending,
+        "opening_pending": opening_pending,
+        "closing_pending": closing_pending,
+        "selected_month": month or "all",
+        "karigar_count": karigar_count,
+        "process_breakdown": processes
+    }
+
+@router.get("/api/app3/karigars")
+def get_app3_karigars():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('''
+    SELECT 
+        karigar_name,
+        process_type,
+        SUM(pcs) as total_pcs,
+        SUM(amount) as total_amount,
+        SUM(paid_amount) as total_paid,
+        SUM(balance) as current_balance,
+        MAX(date) as last_work_date
+    FROM karigar_entries
+    WHERE karigar_name != ''
+    GROUP BY karigar_name
+    ORDER BY current_balance DESC
+    ''')
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return {"karigars": rows}
+
+@router.get("/api/app3/entries")
+def get_app3_entries(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    if month and month != "all":
+        cursor.execute("SELECT * FROM karigar_entries WHERE strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+    else:
+        cursor.execute("SELECT * FROM karigar_entries ORDER BY id DESC")
+    entries = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return {"entries": entries}
+
+@router.post("/api/app3/entries")
+def create_app3_entry(req: App3KarigarEntry):
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    balance = round(req.amount - (req.paid_amount or 0.0), 2)
+    
+    cursor.execute('''
+    INSERT INTO karigar_entries (
+        date, karigar_name, process_type, lot_no, pcs, rate_per_pc,
+        amount, paid_amount, balance, payment_mode, notes, created_by
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (
+        req.date, req.karigar_name, req.process_type, req.lot_no or "",
+        req.pcs or 0, req.rate_per_pc or 0.0, req.amount,
+        req.paid_amount or 0.0, balance, req.payment_mode or "cash",
+        req.notes or "", req.user_name or "Pappa (Senior)"
+    ))
+    entry_id = cursor.lastrowid
+    
+    # Auto-sync paid amount into App 2 Factory Cashbook as Javak -> Labour Charge
+    if req.paid_amount and req.paid_amount > 0:
+        month_year = req.date[:7]
+        cursor.execute('''
+        INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
+        VALUES (?, ?, 'javak', ?, 'labour_charge', ?, ?, 'factory', 'karigar_payment', ?, ?)
+        ''', (req.date, month_year, f"{req.karigar_name} ({req.process_type})", req.paid_amount, f"Labour Charge (App 3): {req.pcs} pcs - {req.notes or ''}", entry_id, req.user_name or "Pappa"))
+        
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name or "Pappa", "CREATE", "app3_karigar_entry", str(entry_id),
+              f"App 3: {req.karigar_name} - {req.process_type} ({req.pcs} pcs @ ₹{req.rate_per_pc}, Total: ₹{req.amount}, Paid: ₹{req.paid_amount})")
+    
+    return {"status": "success", "id": entry_id, "balance": balance}
+
+@router.post("/api/app3/pay")
+@router.post("/api/app3/karigars/pay")
+def pay_app3_karigar(req: App3KarigarPayment):
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    # Insert a payment-only record
+    cursor.execute('''
+    INSERT INTO karigar_entries (
+        date, karigar_name, process_type, lot_no, pcs, rate_per_pc,
+        amount, paid_amount, balance, payment_mode, notes, created_by
+    ) VALUES (?, ?, 'કારીગર ઉપાડ', '', 0, 0.0, 0.0, ?, ?, ?, ?, ?)
+    ''', (
+        req.date, req.karigar_name, req.amount, -req.amount,
+        req.payment_mode or "cash", req.notes or f"Paid to {req.karigar_name}", req.user_name or "Pappa"
+    ))
+    pid = cursor.lastrowid
+    
+    # Auto-sync into App 2 Factory Cashbook as Javak -> Labour Charge
+    month_year = req.date[:7]
+    cursor.execute('''
+    INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
+    VALUES (?, ?, 'javak', ?, 'labour_charge', ?, ?, 'factory', 'karigar_payment', ?, ?)
+    ''', (req.date, month_year, req.karigar_name, req.amount, f"Labour Charge (App 3 Upad): {req.notes or 'Labour payout'}", pid, req.user_name or "Pappa"))
+    
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name or "Pappa", "CREATE", "app3_karigar_pay", str(pid),
+              f"App 3: Paid ₹{req.amount} to Karigar {req.karigar_name}")
+              
+    return {"status": "success", "payment_id": pid}
+
+# ==========================================
+# 4. MASTER PORTFOLIO CONSOLIDATION API
+# ==========================================
+
+@router.get("/api/portfolio/summary")
+def get_master_portfolio_summary():
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    # 1. Rough Purchases (App 1)
+    cursor.execute("SELECT COUNT(*) as lots, SUM(rough_carat) as carats, SUM(total_rough_amount) as amount FROM rough_lots WHERE COALESCE(is_real_app2, 0) = 1 OR actual_polish_carat > 0 OR status IN ('ready', 'transferred')")
+    rough_stat = cursor.fetchone()
+    
+    # 2. Polish Produced & Ready (App 2)
+    cursor.execute("SELECT SUM(actual_pcs) as pcs, SUM(actual_polish_carat) as carats, SUM(actual_total_labour) as labour FROM rough_lots WHERE actual_polish_carat > 0")
+    polish_stat = cursor.fetchone()
+    
+    # 3. Sold to Kamlesh @ ₹50 (App 2 -> App 4)
+    cursor.execute("SELECT COUNT(*) as lots, SUM(total_pcs) as pcs, SUM(polish_carat) as carats, SUM(total_cost) as cost FROM kv_inventory")
+    sold_to_kv_stat = cursor.fetchone()
+    
+    # 4. Karigar & Factory Unit (App 3)
+    cursor.execute("SELECT SUM(amount) as work_amount, SUM(paid_amount) as paid, SUM(balance) as pending FROM karigar_entries")
+    karigar_stat = cursor.fetchone()
+    
+    # 5. Partners Upad & Office Expenses
+    cursor.execute("SELECT * FROM rojmel")
+    records = [dict(r) for r in cursor.fetchall()]
+    
+    kamlesh_upad = sum(r["amount"] for r in records if (r.get("partner_name") == "Kamlesh" or "kamlesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    pappa_upad = sum(r["amount"] for r in records if (r.get("partner_name") in ["Pappa", "Father"] or "pappa" in (r.get("party_name") or "").lower() or "father" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    shailesh_upad = sum(r["amount"] for r in records if (r.get("partner_name") == "Shailesh" or "shailesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    dinesh_salary = sum(r["amount"] for r in records if "dinesh" in (r.get("party_name") or "").lower() or r.get("category") in ["manager_pagar", "manager"])
+    office_kharch = sum(r["amount"] for r in records if r.get("category") in ["office_kharch", "manufacturing_kharch", "kharcho"])
+    
+    # 6. Kamlesh Market Sales & Stock (App 4)
+    cursor.execute("SELECT SUM(remaining_pcs) as stock_pcs, SUM(remaining_carat) as stock_carats, SUM(remaining_pcs * (rough_cost_share + labour_cost_per_pc)) as stock_cost FROM kv_inventory WHERE remaining_pcs > 0")
+    stock_stat = cursor.fetchone()
+    stock_pcs_val = stock_stat["stock_pcs"] or 0
+    stock_cost_val = round(stock_stat["stock_cost"] or 0.0, 2)
+    sell_value_70_val = round(stock_cost_val + (stock_pcs_val * 20.0), 2)
+    
+    cursor.execute("SELECT SUM(total_amount) as sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
+    sales_stat = cursor.fetchone()
+    
+    conn.close()
+    
+    return {
+        "rough_purchase": {
+            "total_lots": rough_stat["lots"] or 0,
+            "total_carats": round(rough_stat["carats"] or 0.0, 2),
+            "total_amount": round(rough_stat["amount"] or 0.0, 2)
+        },
+        "factory_production": {
+            "ready_pcs": polish_stat["pcs"] or 0,
+            "ready_carats": round(polish_stat["carats"] or 0.0, 2),
+            "factory_labour_earned": round(polish_stat["labour"] or 0.0, 2)
+        },
+        "sold_to_kamlesh": {
+            "lots": sold_to_kv_stat["lots"] or 0,
+            "pcs": sold_to_kv_stat["pcs"] or 0,
+            "carats": round(sold_to_kv_stat["carats"] or 0.0, 2),
+            "total_cost_at_50": round(sold_to_kv_stat["cost"] or 0.0, 2)
+        },
+        "karigar_and_unit": {
+            "total_work_done": round(karigar_stat["work_amount"] or 0.0, 2),
+            "total_paid": round(karigar_stat["paid"] or 0.0, 2),
+            "pending_due": round(karigar_stat["pending"] or 0.0, 2)
+        },
+        "partners_upad": {
+            "kamlesh": kamlesh_upad,
+            "pappa": pappa_upad,
+            "shailesh": shailesh_upad,
+            "total": kamlesh_upad + pappa_upad + shailesh_upad,
+            "dinesh_manager_pagar": dinesh_salary,
+            "office_kharch": office_kharch
+        },
+        "kamlesh_trading": {
+            "stock_pcs": stock_pcs_val,
+            "stock_carats": round(stock_stat["stock_carats"] or 0.0, 2),
+            "stock_cost_value": stock_cost_val,
+            "min_market_value_at_70": sell_value_70_val,
+            "total_sales": round(sales_stat["sales"] or 0.0, 2),
+            "received_cash": round(sales_stat["received"] or 0.0, 2),
+            "pending_ugharani": round(sales_stat["ugharani"] or 0.0, 2)
+        }
+    }
+
+# ==========================================
+# 5. APP 4: KAMLESH TRADING & ACCOUNT API
+# ==========================================
+
+@router.get("/api/app4/summary")
+def get_app4_summary():
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    # 1. Purchases & Stock (Exact Total Purchase @70 minus Sold @70 by Carat Weight Share)
+    cursor.execute("SELECT * FROM kv_inventory")
+    pur_rows = [dict(r) for r in cursor.fetchall()]
+    total_lots = len(pur_rows)
+    total_pcs = sum(r.get("total_pcs") or 0 for r in pur_rows)
+    total_carats = sum(r.get("polish_carat") or 0.0 for r in pur_rows)
+    total_purchase_50 = sum(r.get("total_cost") or 0.0 for r in pur_rows)
+    
+    stock_pcs = sum(r.get("remaining_pcs") or 0 for r in pur_rows if (r.get("remaining_carat") or 0) > 0.01)
+    stock_carats = sum(r.get("remaining_carat") or 0.0 for r in pur_rows)
+    stock_cost_50 = 0.0
+    stock_value_70 = 0.0
+    for r in pur_rows:
+        p_ct = float(r.get("polish_carat") or 0.0)
+        rem_ct = float(r.get("remaining_carat") or 0.0)
+        t_pcs = int(r.get("total_pcs") or 0)
+        t_cost = float(r.get("total_cost") or 0.0)
+        t_val_70 = t_cost + (t_pcs * 20.0)
+        if p_ct > 0 and rem_ct > 0.01:
+            ratio = min(1.0, rem_ct / p_ct)
+            stock_cost_50 += t_cost * ratio
+            stock_value_70 += t_val_70 * ratio
+    stock_cost_50 = round(stock_cost_50, 2)
+    stock_value_70 = round(stock_value_70, 2)
+    
+    # 2. Sales
+    cursor.execute("SELECT COUNT(*) as sales_count, SUM(pcs) as sold_pcs, SUM(carats) as sold_carats, SUM(total_amount) as total_sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
+    sales_stat = cursor.fetchone()
+    
+    # 3. Aavak (Kamlesh Trading Scope)
+    cursor.execute("SELECT SUM(amount) as total_aavak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND (type = 'aavak' OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak'))")
+    aavak_row = cursor.fetchone()
+    total_aavak = aavak_row["total_aavak"] or 0.0
+    
+    # 4. Javak (Kamlesh Trading Scope)
+    cursor.execute("SELECT SUM(amount) as total_javak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND type IN ('javak', 'upad')")
+    javak_row = cursor.fetchone()
+    total_javak = javak_row["total_javak"] or 0.0
+    
+    # 5. Kamlesh personal Upad
+    cursor.execute("SELECT SUM(amount) as upad FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND (partner_name = 'Kamlesh' OR LOWER(party_name) LIKE '%kamlesh%') AND type IN ('upad', 'partner_upad')")
+    upad_row = cursor.fetchone()
+    kamlesh_upad = upad_row["upad"] or 0.0
+    
+    conn.close()
+    
+    return {
+        "purchases": {
+            "total_lots": total_lots,
+            "total_pcs": total_pcs,
+            "total_carats": round(total_carats, 2),
+            "total_purchase_at_50": round(total_purchase_50, 2),
+            "stock_pcs": stock_pcs,
+            "stock_carats": round(stock_carats, 2),
+            "stock_cost_at_50": round(stock_cost_50, 2),
+            "stock_value_at_70": round(stock_value_70, 2)
+        },
+        "sales": {
+            "total_sales_count": sales_stat["sales_count"] or 0,
+            "sold_pcs": sales_stat["sold_pcs"] or 0,
+            "sold_carats": round(sales_stat["sold_carats"] or 0.0, 2),
+            "total_sales_amount": round(sales_stat["total_sales"] or 0.0, 2),
+            "received_cash": round(sales_stat["received"] or 0.0, 2),
+            "pending_ugharani": round(sales_stat["ugharani"] or 0.0, 2)
+        },
+        "accounts": {
+            "total_aavak": round(total_aavak, 2),
+            "total_javak": round(total_javak, 2),
+            "net_cash_balance": round(total_aavak - total_javak, 2),
+            "kamlesh_upad": round(kamlesh_upad, 2)
+        }
+    }
+
+@router.get("/api/app4/purchases")
+def get_app4_purchases(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT ki.*, rl.party_name as rough_party, rl.terms_days, rl.broker_name
+        FROM kv_inventory ki
+        LEFT JOIN rough_lots rl ON ki.lot_id = rl.id
+        ORDER BY ki.id DESC
+    """)
+    all_rows = [dict(r) for r in cursor.fetchall()]
+
+    if month and month != "all":
+        cursor.execute("SELECT SUM(carats) as s_ct, SUM(original_carats) as orig_ct, SUM(total_amount) as s_amt, SUM(net_in_hand_amount) as s_net, SUM(pcs) as s_pcs FROM sales_records WHERE strftime('%Y-%m', date) = ?", (month,))
+    else:
+        cursor.execute("SELECT SUM(carats) as s_ct, SUM(original_carats) as orig_ct, SUM(total_amount) as s_amt, SUM(net_in_hand_amount) as s_net, SUM(pcs) as s_pcs FROM sales_records")
+    srow = cursor.fetchone()
+    conn.close()
+
+    sold_orig_ct = float((srow["orig_ct"] or srow["s_ct"] or 0.0) if srow else 0.0)
+    sold_mkt_gross = float((srow["s_amt"] or 0.0) if srow else 0.0)
+    sold_mkt_net = float((srow["s_net"] or srow["s_amt"] or 0.0) if srow else 0.0)
+    sold_avg_rate_ct = round(sold_mkt_net / sold_orig_ct) if sold_orig_ct > 0 else 0
+
+    def map_row(d):
+        pcs = d.get("total_pcs") or 0
+        carats = d.get("polish_carat") or 0.0
+        tot_cost = d.get("total_cost") or 0.0
+        cost_50_per_ct = round(tot_cost / carats) if carats > 0 else 0
+        sell_70 = round(tot_cost + (pcs * 20.0))
+        cost_70_per_ct = round(sell_70 / carats) if carats > 0 else 0
+
+        d["lot_no"] = d.get("lot_no") or f"LOT-{d['id']}"
+        d["date"] = d.get("inward_date") or ""
+        d["carats"] = carats
+        d["pcs"] = pcs
+        d["price"] = cost_50_per_ct
+        d["cost_per_ct_50"] = cost_50_per_ct
+        d["cost_per_ct_70"] = cost_70_per_ct
+        d["terms"] = d.get("terms_days") or 30
+        d["total_purchase_50"] = round(tot_cost)
+        d["sell_costing_70"] = sell_70
+        party_val = d.get("party_name") or ("Factory (Shailesh)" if d.get("lot_id") else (d.get("rough_party") or "Market Supplier"))
+        paid_amt = round(float(d.get("paid_amount") or 0.0))
+        bal_amt = round(float(d.get("balance_amount") if d.get("balance_amount") is not None else max(0.0, tot_cost - paid_amt)))
+        pay_st = d.get("payment_status") or ("paid" if bal_amt <= 1 else ("partial" if paid_amt > 0 else "unpaid"))
+
+        d["party"] = party_val
+        d["party_name"] = party_val
+        d["paid_amount"] = paid_amt
+        d["balance_amount"] = bal_amt
+        d["payment_status"] = pay_st
+        d["is_factory_parcel"] = bool(d.get("lot_id") or "shailesh" in party_val.lower() or "factory" in party_val.lower())
+        d["debit"] = paid_amt
+        d["is_opening_stock"] = False
+        return d
+
+    items = []
+    if month and month != "all":
+        # 1. Opening Stock C/F Row from all previous months (No Pieces, No Payment option)
+        prev_rows = [r for r in all_rows if (r.get("inward_date") or "")[:7] < month and (r.get("remaining_carat") or 0.0) > 0.01]
+        if prev_rows:
+            op_ct = 0.0
+            op_cost50 = 0.0
+            op_val70 = 0.0
+            for r in prev_rows:
+                p_ct = float(r.get("polish_carat") or 0.0)
+                rem_ct = float(r.get("remaining_carat") or 0.0)
+                t_cost = float(r.get("total_cost") or 0.0)
+                t_val70 = t_cost + ((r.get("total_pcs") or 0) * 20.0)
+                if p_ct > 0:
+                    ratio = min(1.0, rem_ct / p_ct)
+                    op_ct += rem_ct
+                    op_cost50 += t_cost * ratio
+                    op_val70 += t_val70 * ratio
+            if op_ct > 0:
+                op_50_ct = round(op_cost50 / op_ct)
+                op_70_ct = round(op_val70 / op_ct)
+                items.append({
+                    "id": 0,
+                    "lot_no": "OPENING STOCK (C/F)",
+                    "date": f"{month}-01",
+                    "carats": round(op_ct, 2),
+                    "remaining_carat": round(op_ct, 2),
+                    "pcs": 0,
+                    "remaining_pcs": 0,
+                    "price": op_50_ct,
+                    "cost_per_ct_50": op_50_ct,
+                    "cost_per_ct_70": op_70_ct,
+                    "terms": "C/F",
+                    "total_purchase_50": round(op_cost50),
+                    "sell_costing_70": round(op_val70),
+                    "party": "Opening Balance (Mixed)",
+                    "party_name": "Opening Balance (Mixed)",
+                    "paid_amount": 0,
+                    "balance_amount": 0,
+                    "payment_status": "opening",
+                    "status": "in_stock",
+                    "is_opening_stock": True
+                })
+        # 2. Month's new purchases
+        for r in all_rows:
+            if (r.get("inward_date") or "")[:7] == month:
+                items.append(map_row(r))
+    else:
+        for r in all_rows:
+            items.append(map_row(r))
+
+    return {
+        "purchases": items,
+        "sold_summary": {
+            "sold_carats": round(sold_orig_ct, 2),
+            "sold_gross_amount": round(sold_mkt_gross),
+            "sold_net_amount": round(sold_mkt_net),
+            "avg_sold_rate_per_ct": sold_avg_rate_ct
+        }
+    }
+
+@router.post("/api/app4/purchases")
+def create_app4_purchase(req: App4PurchaseCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    month_year = req.date[:7]
+    rough_share = round(req.price / req.pcs, 2) if req.pcs > 0 else req.price
+    total_cost = round((req.carats * req.price) + (req.pcs * 50.0))
+    paid_now = min(round(float(req.paid_now or 0.0)), total_cost)
+    bal_amt = round(max(0.0, total_cost - paid_now))
+    pay_st = "paid" if bal_amt <= 1 else ("partial" if paid_now > 0 else "unpaid")
+    party_clean = req.party_name or "Market Supplier"
+    
+    cursor.execute("""
+        INSERT INTO kv_inventory (
+            lot_no, inward_date, month_year, total_pcs, polish_carat,
+            labour_cost_per_pc, rough_cost_share, total_cost,
+            sold_pcs, sold_carats, remaining_pcs, remaining_carat, status,
+            party_name, paid_amount, balance_amount, payment_status, created_by
+        ) VALUES (?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', ?, ?, ?, ?, ?)
+    """, (
+        req.lot_no, req.date, month_year, req.pcs, req.carats,
+        rough_share, total_cost, req.pcs, req.carats,
+        party_clean, paid_now, bal_amt, pay_st, req.user_name
+    ))
+    inv_id = cursor.lastrowid
+    
+    # Only record partial/initial payment actually paid now into App 4 Javak (and App 2 Aavak if Factory)
+    if paid_now > 0:
+        cursor.execute("""
+            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
+            VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, 'kamlesh', 'purchase_payment', ?, ?)
+        """, (
+            req.date, month_year, party_clean, paid_now,
+            f"Purchase Payment: Lot {req.lot_no} ({req.notes or 'Initial Paid'})", inv_id, req.user_name
+        ))
+        if "shailesh" in party_clean.lower() or "factory" in party_clean.lower():
+            cursor.execute("""
+                INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
+                VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, ?, 'factory', 'purchase_payment', ?, ?)
+            """, (
+                req.date, month_year, paid_now,
+                f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: Lot {req.lot_no}", inv_id, req.user_name
+            ))
+    
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name, "CREATE", "app4_purchase", str(inv_id),
+              f"App 4: Purchased Lot {req.lot_no} ({req.pcs} pcs @ ₹50 costing = ₹{total_cost}, Paid Now: ₹{paid_now}) from {party_clean}")
+              
+    return {"status": "success", "inventory_id": inv_id, "total_cost": total_cost, "paid_now": paid_now, "balance": bal_amt}
+
+@router.get("/api/app4/sales")
+def get_app4_sales():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM sales_records ORDER BY id DESC")
+    rows = cursor.fetchall()
+    conn.close()
+    
+    sales = []
+    for r in rows:
+        d = dict(r)
+        orig_ct = d.get("original_carats") or d.get("carats") or 0.0
+        billed_ct = d.get("billed_carats") or d.get("carats") or orig_ct
+        tip_ct = d.get("tip_kapat_carats") if d.get("tip_kapat_carats") is not None else round(orig_ct - billed_ct, 2)
+        pcs = d.get("pcs") or 0
+        total_amt = round(d.get("total_amount") or d.get("grand_total") or 0.0)
+        
+        dalali_pct = d.get("dalali_pct") if d.get("dalali_pct") is not None else (d.get("brokerage_pct") or 1.0)
+        dalali_amt = round(d.get("dalali_amount") if d.get("dalali_amount") is not None else (d.get("brokerage_amount") or ((total_amt * dalali_pct) / 100.0)))
+        net_in_hand = round(d.get("net_in_hand_amount") if d.get("net_in_hand_amount") is not None else (total_amt - dalali_amt))
+        actual_rate_ct = round(d.get("actual_rate_per_carat") if d.get("actual_rate_per_carat") is not None else (net_in_hand / orig_ct if orig_ct > 0 else 0.0))
+        
+        rate_ct = round(d.get("rate_per_carat") or (total_amt / billed_ct if billed_ct > 0 else 0.0))
+        rate_pc = round(d.get("rate_per_pc") or (total_amt / pcs if pcs > 0 else 0.0))
+        
+        d["date"] = d.get("date") or ""
+        d["lot_no"] = d.get("lot_no") or "-"
+        d["carats"] = orig_ct
+        d["original_carats"] = orig_ct
+        d["billed_carats"] = billed_ct
+        d["tip_kapat_carats"] = tip_ct
+        d["pcs"] = pcs
+        d["price"] = rate_ct  # Rate per Carat as requested by Kamleshbhai
+        d["rate_per_carat"] = rate_ct
+        d["rate_per_pc"] = rate_pc
+        d["dalali_pct"] = dalali_pct
+        d["dalali_amount"] = dalali_amt
+        d["net_in_hand_amount"] = net_in_hand
+        d["actual_rate_per_carat"] = actual_rate_ct
+        d["terms"] = d.get("terms_days") or 0
+        d["total"] = total_amt
+        d["broker"] = d.get("broker_name") or "-"
+        d["party"] = d.get("customer_party") or ""
+        d["customer_mobile"] = d.get("customer_mobile") or ""
+        d["customer_city"] = d.get("customer_city") or ""
+        d["packet_marking"] = d.get("packet_marking") or ""
+        d["credit"] = total_amt
+        sales.append(d)
+        
+    return {"sales": sales}
+
+@router.post("/api/app4/sales")
+def create_app4_sale(req: App4SaleCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    month_year = req.date[:7]
+    
+    orig_ct = float(req.original_carats if req.original_carats is not None else (req.carats or 0.0))
+    tip_ct = float(req.tip_kapat_carats if req.tip_kapat_carats is not None else 0.02)
+    billed_ct = float(req.billed_carats if req.billed_carats is not None else max(0.0, round(orig_ct - tip_ct, 2)))
+    pcs = int(req.pcs or 0)
+    
+    if req.rate_per_carat is not None and req.rate_per_carat > 0:
+        rate_per_carat = round(float(req.rate_per_carat))
+        total_amount = round(billed_ct * rate_per_carat)
+        rate_per_pc = round(total_amount / pcs) if pcs > 0 else 0
+    else:
+        rate_per_pc = round(float(req.rate_per_pc or 70.0))
+        total_amount = round(pcs * rate_per_pc)
+        rate_per_carat = round(total_amount / billed_ct) if billed_ct > 0 else 0
+        
+    dalali_pct = float(req.dalali_pct if req.dalali_pct is not None else 1.0)
+    dalali_amount = round((total_amount * dalali_pct) / 100.0)
+    net_in_hand = round(total_amount - dalali_amount)
+    actual_rate_per_ct = round(net_in_hand / orig_ct) if orig_ct > 0 else 0
+    
+    try:
+        s_date = datetime.strptime(req.date, "%Y-%m-%d")
+        due_date = (s_date + timedelta(days=req.terms_days or 30)).strftime("%Y-%m-%d")
+    except Exception:
+        due_date = req.date
+        
+    cursor.execute("""
+        INSERT INTO sales_records (
+            sale_type, invoice_no, lot_no, inventory_id, date, month_year,
+            customer_party, customer_city, broker_name, carats, pcs, rate_per_pc, rate_per_carat,
+            total_amount, grand_total, terms_days, due_date,
+            paid_amount, balance_amount, payment_status, notes, created_by,
+            original_carats, billed_carats, tip_kapat_carats, dalali_pct, dalali_amount,
+            net_in_hand_amount, actual_rate_per_carat, customer_mobile, packet_marking
+        ) VALUES (
+            ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?,
+            0.0, ?, 'unpaid', ?, ?,
+            ?, ?, ?, ?, ?,
+            ?, ?, ?, ?
+        )
+    """, (
+        req.sale_type or "cash_memo", f"SALE-{datetime.now().strftime('%m%d%H%M%S')}",
+        req.lot_no or "PARCEL", req.inventory_id, req.date, month_year,
+        req.customer_party, req.customer_city or "Surat", req.broker_name or "", orig_ct, pcs, rate_per_pc, rate_per_carat,
+        total_amount, total_amount, req.terms_days or 30, due_date,
+        total_amount, req.notes or f"Sale to {req.customer_party}", req.user_name,
+        orig_ct, billed_ct, tip_ct, dalali_pct, dalali_amount,
+        net_in_hand, actual_rate_per_ct, req.customer_mobile or "", req.packet_marking or (req.lot_no or "")
+    ))
+    sale_id = cursor.lastrowid
+    
+    # Deduct EXACT original stock weight (and proportional pieces if sold by carat)
+    if req.inventory_id:
+        cursor.execute("SELECT total_pcs, polish_carat, remaining_pcs, remaining_carat, sold_pcs, sold_carats FROM kv_inventory WHERE id = ?", (req.inventory_id,))
+        inv = cursor.fetchone()
+        if inv:
+            new_rem_ct = max(0.0, round((inv["remaining_carat"] or 0.0) - orig_ct, 2))
+            if new_rem_ct <= 0.05:
+                new_rem_ct = 0.0
+                new_rem_pcs = 0
+                pcs_deduct = inv["remaining_pcs"] or 0
+            else:
+                if pcs > 0:
+                    pcs_deduct = pcs
+                elif (inv["polish_carat"] or 0) > 0:
+                    pcs_deduct = int(round((orig_ct / inv["polish_carat"]) * (inv["total_pcs"] or 0)))
+                else:
+                    pcs_deduct = 0
+                new_rem_pcs = max(0, (inv["remaining_pcs"] or 0) - pcs_deduct)
+            new_sold_pcs = (inv["sold_pcs"] or 0) + pcs_deduct
+            new_sold_ct = round((inv["sold_carats"] or 0.0) + orig_ct, 2)
+            new_status = "sold" if new_rem_ct <= 0.0 else "in_stock"
+            cursor.execute("""
+                UPDATE kv_inventory
+                SET remaining_pcs = ?, remaining_carat = ?, sold_pcs = ?, sold_carats = ?, status = ?
+                WHERE id = ?
+            """, (new_rem_pcs, new_rem_ct, new_sold_pcs, new_sold_ct, new_status, req.inventory_id))
+            
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name, "CREATE", "app4_sale", str(sale_id),
+              f"App 4: Sold {pcs} pcs (Orig {orig_ct} ct, Billed {billed_ct} ct @ ₹{rate_per_carat}/ct) to {req.customer_party}. Gross ₹{total_amount}, Net In-Hand ₹{net_in_hand} (@ ₹{actual_rate_per_ct}/ct)")
+              
+    return {
+        "status": "success",
+        "sale_id": sale_id,
+        "original_carats": orig_ct,
+        "billed_carats": billed_ct,
+        "tip_kapat_carats": tip_ct,
+        "total_amount": total_amount,
+        "dalali_amount": dalali_amount,
+        "net_in_hand_amount": net_in_hand,
+        "actual_rate_per_carat": actual_rate_per_ct,
+        "due_date": due_date
+    }
+
+@router.get("/api/app4/aavak")
+def get_app4_aavak():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT * FROM rojmel
+        WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh'
+          AND (type = 'aavak' OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak'))
+        ORDER BY id DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+    
+    items = []
+    for r in rows:
+        d = dict(r)
+        cat_lower = (d.get("category") or "").lower()
+        if "uchhina" in cat_lower:
+            cat_display = "Uchhina"
+        elif "invest" in cat_lower:
+            cat_display = "Investment"
+        else:
+            cat_display = "Payment"
+            
+        items.append({
+            "id": d["id"],
+            "date": d.get("date") or "",
+            "payment": d.get("amount") or 0.0,
+            "party": d.get("party_name") or "-",
+            "category": cat_display,
+            "notes": d.get("notes") or "",
+            "created_by": d.get("created_by") or "",
+            "is_edited": d.get("is_edited", 0),
+            "edited_by": d.get("edited_by") or "",
+            "edited_at": d.get("edited_at") or ""
+        })
+    return {"aavak": items}
+
+@router.post("/api/app4/aavak")
+def create_app4_aavak(req: App4AavakCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    month_year = req.date[:7]
+    cat_code = "uchhina_aavak" if "uchhina" in req.category.lower() else ("investment" if "invest" in req.category.lower() else "party_payment")
+    
+    cursor.execute("""
+        INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
+        VALUES (?, ?, 'aavak', ?, ?, ?, ?, ?, 'kamlesh', ?)
+    """, (req.date, month_year, req.party_name, cat_code, req.amount, req.location or 'surat_safe', req.notes or f"Aavak: {req.category}", req.user_name))
+    aid = cursor.lastrowid
+    
+    if cat_code == "party_payment":
+        cursor.execute("SELECT id, balance_amount, paid_amount FROM sales_records WHERE customer_party = ? AND balance_amount > 0 ORDER BY id ASC", (req.party_name,))
+        rem_pay = req.amount
+        for s in cursor.fetchall():
+            if rem_pay <= 0:
+                break
+            bal = s["balance_amount"]
+            settle = min(rem_pay, bal)
+            new_bal = bal - settle
+            new_paid = s["paid_amount"] + settle
+            new_st = "paid" if new_bal <= 0.01 else "partial"
+            cursor.execute("UPDATE sales_records SET balance_amount = ?, paid_amount = ?, payment_status = ? WHERE id = ?", (new_bal, new_paid, new_st, s["id"]))
+            rem_pay -= settle
+            
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name, "CREATE", "app4_aavak", str(aid),
+              f"App 4 Aavak: ₹{req.amount} from {req.party_name} ({req.category})")
+              
+    return {"status": "success", "aavak_id": aid}
+
+@router.get("/api/app4/javak")
+def get_app4_javak():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT * FROM rojmel
+        WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh'
+          AND type IN ('javak', 'upad')
+        ORDER BY id DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+    
+    items = []
+    for r in rows:
+        d = dict(r)
+        cat_lower = (d.get("category") or "").lower()
+        typ = (d.get("type") or "").lower()
+        if "upad" in typ or "upad" in cat_lower:
+            cat_display = "Upad"
+        elif "uchhina" in cat_lower:
+            cat_display = "Uchhina"
+        elif "kharch" in cat_lower:
+            cat_display = "Kharcho"
+        else:
+            cat_display = "Payment to party"
+            
+        items.append({
+            "id": d["id"],
+            "date": d.get("date") or "",
+            "party": d.get("party_name") or "-",
+            "amount": d.get("amount") or 0.0,
+            "category": cat_display,
+            "notes": d.get("notes") or "",
+            "created_by": d.get("created_by") or "",
+            "is_edited": d.get("is_edited", 0),
+            "edited_by": d.get("edited_by") or "",
+            "edited_at": d.get("edited_at") or ""
+        })
+    return {"javak": items}
+
+@router.post("/api/app4/javak")
+def create_app4_javak(req: App4JavakCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    month_year = req.date[:7]
+    cat_lower = req.category.lower()
+    
+    if "upad" in cat_lower:
+        typ = "upad"
+        cat_code = "partner_upad"
+        partner = "Kamlesh"
+    elif "uchhina" in cat_lower:
+        typ = "javak"
+        cat_code = "uchhina_javak"
+        partner = ""
+    elif "kharch" in cat_lower:
+        typ = "javak"
+        cat_code = "kharcho"
+        partner = ""
+    else:
+        typ = "javak"
+        cat_code = "payment_to_party"
+        partner = ""
+        
+    cursor.execute("""
+        INSERT INTO rojmel (date, month_year, type, party_name, category, amount, partner_name, location, notes, app_scope, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'kamlesh', ?)
+    """, (req.date, month_year, typ, req.party_name, cat_code, req.amount, partner, req.location or 'surat_safe', req.notes or f"Javak: {req.category}", req.user_name))
+    jid = cursor.lastrowid
+    
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.user_name, "CREATE", "app4_javak", str(jid),
+              f"App 4 Javak: ₹{req.amount} for {req.party_name} ({req.category})")
+              
+    return {"status": "success", "javak_id": jid}
+
+# ==========================================
+# 6. MASTER CAPITAL ALLOCATION & ASSET BREAKDOWN
+# ==========================================
+
+@router.get("/api/portfolio/assets")
+def get_portfolio_assets():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM fixed_assets ORDER BY id ASC")
+    assets = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    total_amount = sum(a["amount"] for a in assets)
+    return {"assets": assets, "total_amount": total_amount}
+
+@router.post("/api/portfolio/assets")
+def create_portfolio_asset(req: FixedAssetCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO fixed_assets (date, asset_name, category, amount, location, notes, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (req.date, req.asset_name, req.category, req.amount, req.location or "Navsari Factory", req.notes or "", req.user_name or "Kamlesh Dobariya"))
+    aid = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return {"status": "success", "asset_id": aid}
+
+@router.delete("/api/portfolio/assets/{asset_id}")
+def delete_portfolio_asset(asset_id: int):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM fixed_assets WHERE id = ?", (asset_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success", "asset_id": asset_id}
+
+@router.get("/api/portfolio/capital_breakdown")
+def get_master_capital_breakdown():
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    # 1. Fixed Assets (ઓફિસ & મશીનરી)
+    cursor.execute("SELECT * FROM fixed_assets ORDER BY id ASC")
+    asset_rows = [dict(r) for r in cursor.fetchall()]
+    fixed_assets_total = sum(a["amount"] for a in asset_rows)
+    
+    # 2. REAL Rough Stock on Hand from App 2 ONLY (EXCLUDES App 1 Virtual/Assumed Lots!)
+    cursor.execute("SELECT * FROM rough_lots WHERE (COALESCE(is_real_app2, 0) = 1 OR actual_polish_carat > 0 OR status = 'ready') AND sold_status != 'sold' AND (status != 'transferred' OR status IS NULL)")
+    rough_rows = [dict(r) for r in cursor.fetchall()]
+    rough_on_hand_amount = sum(r.get("total_rough_amount") or 0.0 for r in rough_rows)
+    rough_on_hand_carats = sum(r.get("rough_carat") or 0.0 for r in rough_rows)
+    
+    # 3. WIP Factory Running Labour (ONLY Real Paid Karigar Labour from App 3 - NEVER App 1 virtual est_total_labour!)
+    cursor.execute("SELECT SUM(paid_amount) as paid_labour FROM karigar_entries WHERE paid_amount > 0")
+    karigar_paid_row = cursor.fetchone()
+    wip_labour_total = round(float(karigar_paid_row["paid_labour"] or 0.0), 2)
+        
+    # 4. Polish Stock on Hand @ ₹70 (હાજર પોલિશ હીરાનો સ્ટોક)
+    cursor.execute("SELECT * FROM kv_inventory WHERE remaining_carat > 0.01")
+    inv_rows = [dict(r) for r in cursor.fetchall()]
+    stock_pcs_total = sum(r.get("remaining_pcs") or 0 for r in inv_rows)
+    stock_carats_total = sum(r.get("remaining_carat") or 0.0 for r in inv_rows)
+    stock_cost_50 = 0.0
+    stock_value_70 = 0.0
+    for r in inv_rows:
+        p_ct = float(r.get("polish_carat") or 0.0)
+        rem_ct = float(r.get("remaining_carat") or 0.0)
+        t_cost = float(r.get("total_cost") or 0.0)
+        t_val70 = t_cost + ((r.get("total_pcs") or 0) * 20.0)
+        if p_ct > 0:
+            ratio = min(1.0, rem_ct / p_ct)
+            stock_cost_50 += t_cost * ratio
+            stock_value_70 += t_val70 * ratio
+    stock_cost_50 = round(stock_cost_50, 2)
+    stock_value_70 = round(stock_value_70, 2)
+    
+    # 5. Market Receivables (બજાર ઉઘરાણી બાકી)
+    cursor.execute("SELECT * FROM sales_records WHERE balance_amount > 0.01")
+    unpaid_sales = [dict(r) for r in cursor.fetchall()]
+    market_receivables_total = sum(s["balance_amount"] for s in unpaid_sales)
+    
+    # 6. Partners Upad (ભાગીદારોનો કુલ ઉપાડ)
+    cursor.execute("SELECT * FROM rojmel")
+    rojmel_records = [dict(r) for r in cursor.fetchall()]
+    kamlesh_upad = sum(r["amount"] for r in rojmel_records if (r.get("partner_name") == "Kamlesh" or "kamlesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    pappa_upad = sum(r["amount"] for r in rojmel_records if (r.get("partner_name") in ["Pappa", "Father"] or "pappa" in (r.get("party_name") or "").lower() or "father" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    shailesh_upad = sum(r["amount"] for r in rojmel_records if (r.get("partner_name") == "Shailesh" or "shailesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
+    partners_total_upad = kamlesh_upad + pappa_upad + shailesh_upad
+    
+    # 7. Cash in Hand & Safes (રોકડ સિલક: નવસારી & સુરત સેફ)
+    total_aavak = sum(r["amount"] for r in rojmel_records if r["type"] == "aavak" or r.get("category") in ['party_payment', 'uchhina_aavak', 'investment', 'aavak'])
+    total_javak = sum(r["amount"] for r in rojmel_records if r["type"] in ["javak", "upad", "partner_upad", "kharcho"])
+    total_cash_in_hand = round(total_aavak - total_javak, 2)
+    
+    # Calculate Real Safe Balances from rojmel.location
+    def calc_safe(loc_name):
+        av = sum(r["amount"] for r in rojmel_records if (r.get("location") or "surat_safe") == loc_name and (r["type"] == "aavak" or r.get("category") in ['party_payment', 'uchhina_aavak', 'investment', 'aavak', 'safe_deposit', 'safe_transfer_in', 'kamlesh_payment']))
+        jv = sum(r["amount"] for r in rojmel_records if (r.get("location") or "surat_safe") == loc_name and r["type"] in ["javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya"])
+        return round(av - jv, 2)
+    
+    surat_safe = calc_safe("surat_safe")
+    navsari_safe = calc_safe("navsari_safe")
+    
+    # 8. Total Bhandol (કુલ ભંડોળ / Total Capital Allocation)
+    total_bhandol = round(
+        fixed_assets_total +
+        rough_on_hand_amount +
+        wip_labour_total +
+        stock_value_70 +
+        market_receivables_total +
+        partners_total_upad +
+        total_cash_in_hand, 2
+    )
+    
+    # 9. Smart Financial Health & Suggestions (નફો / ખોટ અને સલાહ)
+    net_position = round((stock_value_70 + market_receivables_total + total_cash_in_hand) - (rough_on_hand_amount + total_javak), 2)
+    
+    is_positive = net_position >= 0
+    if is_positive:
+        health_status = "positive"
+        health_badge = "✅ ઉત્તમ: Right Track પર છો"
+        health_message = f"દોસ્ત તમે એકદમ Right Track પર જઈ રહ્યા છો! કંપની પ્લસમાં (₹{net_position:,.2f}) છે. હાજર હીરાનો સ્ટોક અને બજાર ઉઘરાણીનું બેલેન્સ મજબૂત છે. આવી જ રીતે આગળ વધો!"
+        health_suggestions = [
+            "તૈયાર સ્ટોકનું વેચાણ ભાવ/કેરેટ મુજબ ₹70+ મજૂરી પડતર જાળવીને જ કરો.",
+            "બજારમાંથી સમયસર ઉઘરાણી આવતી રહે તેનું ૧-ક્લિક WhatsApp રીમાઇન્ડર મોકલતા રહો.",
+            "નવી રફની ખરીદી વખતે એપ 1 માં 40/50 મજૂરીની ગણતરી ચકાસીને જ સોદો કરો."
+        ]
+    else:
+        health_status = "negative"
+        health_badge = "⚠️ અલર્ટ: કંપની માઇનસમાં છે"
+        health_message = f"દોસ્ત કંપની માઇનસમાં (₹{abs(net_position):,.2f}) જઈ રહી છે! કંઈક સુધારો કરો — બજારમાંથી ઉઘરાણી ઝડપી વસૂલ કરો અને કારખાનાના બિનજરૂરી ખર્ચા તથા ઉપાડ પર નિયંત્રણ લાવો."
+        health_suggestions = [
+            "બજારમાં બાકી રહેલી ₹" + f"{market_receivables_total:,.0f}" + " ની ઉઘરાણી ઝડપથી વસૂલ કરો.",
+            "ભાગીદારોના અંગત ઉપાડ (કુલ ₹" + f"{partners_total_upad:,.0f}" + ") પર કામચલાઉ નિયંત્રણ લાવો.",
+            "હાજર સ્ટોક ઝડપથી રોકડમાં કન્વર્ટ કરવા ગ્રાહકો સાથે ડીલ ફાઇનલ કરો."
+        ]
+        
+    conn.close()
+    
+    return {
+        "total_bhandol": total_bhandol,
+        "buckets": {
+            "fixed_assets": {
+                "title": "મિલકત & મશીનરી રોકાણ (Fixed Assets)",
+                "total": round(fixed_assets_total, 2),
+                "items": asset_rows
+            },
+            "rough_on_hand": {
+                "title": "હાજર રફ માલ (Rough on Hand)",
+                "total": round(rough_on_hand_amount, 2),
+                "carats": round(rough_on_hand_carats, 2),
+                "lots_count": len(rough_rows),
+                "items": rough_rows
+            },
+            "wip_running_labour": {
+                "title": "ફેક્ટરીમાં અધૂરી કાપણ મજૂરી (WIP Running Labour)",
+                "total": round(wip_labour_total, 2),
+                "notes": "મજૂરી ચૂકવાઈ ગઈ છે પણ પોલિશ હજી તૈયાર થઈને હાથ પર નથી આવ્યું"
+            },
+            "polish_stock_at_70": {
+                "title": "હાજર પોલિશ હીરાનો સ્ટોક (@ ₹70 Labour)",
+                "total": stock_value_70,
+                "cost_50": round(stock_cost_50, 2),
+                "pcs": stock_pcs_total,
+                "carats": round(stock_carats_total, 2),
+                "items": inv_rows
+            },
+            "market_receivables": {
+                "title": "બજાર ઉઘરાણી બાકી (Pending Ugharani)",
+                "total": round(market_receivables_total, 2),
+                "unpaid_count": len(unpaid_sales),
+                "items": unpaid_sales
+            },
+            "partners_upad": {
+                "title": "ભાગીદારોનો કુલ ઉપાડ (3 Partners Upad)",
+                "total": round(partners_total_upad, 2),
+                "kamlesh": round(kamlesh_upad, 2),
+                "pappa": round(pappa_upad, 2),
+                "shailesh": round(shailesh_upad, 2)
+            },
+            "cash_and_safes": {
+                "title": "હાથ પર રોકડ & સેફ સિલક (Cash & Safes)",
+                "total": round(total_cash_in_hand, 2),
+                "surat_safe": surat_safe,
+                "navsari_safe": navsari_safe
+            }
+        },
+        "financial_health": {
+            "status": health_status,
+            "badge": health_badge,
+            "net_position": net_position,
+            "message": health_message,
+            "suggestions": health_suggestions
+        }
+    }
+
+@router.get("/api/app4/monthly-rollover")
+@router.get("/api/app4/monthly_rollover")
+def get_app4_monthly_rollover(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    target_month = month or datetime.now().strftime("%Y-%m")
+    
+    # Opening Stock (Stock parcels inwarded before target_month with remaining_pcs > 0)
+    cursor.execute("SELECT * FROM kv_inventory WHERE inward_date < ? AND remaining_pcs > 0", (f"{target_month}-01",))
+    op_stock_rows = [dict(r) for r in cursor.fetchall()]
+    op_pcs = sum(r["remaining_pcs"] for r in op_stock_rows)
+    op_carats = sum(r["remaining_carat"] for r in op_stock_rows)
+    op_cost_50 = 0.0
+    op_value_70 = 0.0
+    for r in op_stock_rows:
+        p_ct = float(r.get("polish_carat") or 0.0)
+        rem_ct = float(r.get("remaining_carat") or 0.0)
+        t_cost = float(r.get("total_cost") or 0.0)
+        t_val_70 = t_cost + ((r.get("total_pcs") or 0) * 20.0)
+        if p_ct > 0:
+            ratio = min(1.0, rem_ct / p_ct)
+            op_cost_50 += t_cost * ratio
+            op_value_70 += t_val_70 * ratio
+    op_cost_50 = round(op_cost_50, 2)
+    op_value_70 = round(op_value_70, 2)
+    
+    # Opening Cash (Net cash balance before target_month)
+    cursor.execute("SELECT SUM(amount) as aavak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND date < ? AND (type = 'aavak' OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak'))", (f"{target_month}-01",))
+    op_aavak = (cursor.fetchone()["aavak"] or 0.0)
+    cursor.execute("SELECT SUM(amount) as javak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND date < ? AND (type IN ('javak', 'upad', 'partner_upad', 'kharcho'))", (f"{target_month}-01",))
+    op_javak = (cursor.fetchone()["javak"] or 0.0)
+    op_cash = round(op_aavak - op_javak, 2)
+    
+    # Current month activity
+    cursor.execute("SELECT * FROM kv_inventory WHERE inward_date LIKE ?", (f"{target_month}%",))
+    cur_pur = [dict(r) for r in cursor.fetchall()]
+    cur_pur_pcs = sum(r.get("total_pcs") or 0 for r in cur_pur)
+    cur_pur_carats = sum(r.get("polish_carat") or 0.0 for r in cur_pur)
+    cur_pur_cost = sum(r.get("total_cost") or 0.0 for r in cur_pur)
+    
+    cursor.execute("SELECT * FROM sales_records WHERE date LIKE ?", (f"{target_month}%",))
+    cur_sales = [dict(r) for r in cursor.fetchall()]
+    cur_sold_pcs = sum(s.get("pcs") or 0 for s in cur_sales)
+    cur_sold_carats = sum(s.get("carats") or 0.0 for s in cur_sales)
+    cur_sales_amt = sum(s.get("total_amount") or 0.0 for s in cur_sales)
+    cur_sales_rec = sum(s.get("paid_amount") or 0.0 for s in cur_sales)
+    cur_sales_bal = sum(s.get("balance_amount") or 0.0 for s in cur_sales)
+    
+    cursor.execute("SELECT SUM(amount) as aavak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND date LIKE ? AND (type = 'aavak' OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak'))", (f"{target_month}%",))
+    cur_aavak = (cursor.fetchone()["aavak"] or 0.0)
+    cursor.execute("SELECT SUM(amount) as javak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND date LIKE ? AND (type IN ('javak', 'upad', 'partner_upad', 'kharcho'))", (f"{target_month}%",))
+    cur_javak = (cursor.fetchone()["javak"] or 0.0)
+    
+    closing_cash = round(op_cash + (cur_aavak - cur_javak), 2)
+    
+    # Closing Stock (All stock remaining at end of target_month)
+    cursor.execute("SELECT * FROM kv_inventory WHERE remaining_pcs > 0")
+    cl_stock = [dict(r) for r in cursor.fetchall()]
+    cl_pcs = sum(r["remaining_pcs"] for r in cl_stock)
+    cl_carats = sum(r["remaining_carat"] for r in cl_stock)
+    cl_cost_50 = 0.0
+    cl_value_70 = 0.0
+    for r in cl_stock:
+        p_ct = float(r.get("polish_carat") or 0.0)
+        rem_ct = float(r.get("remaining_carat") or 0.0)
+        t_cost = float(r.get("total_cost") or 0.0)
+        t_val_70 = t_cost + ((r.get("total_pcs") or 0) * 20.0)
+        if p_ct > 0:
+            ratio = min(1.0, rem_ct / p_ct)
+            cl_cost_50 += t_cost * ratio
+            cl_value_70 += t_val_70 * ratio
+    cl_cost_50 = round(cl_cost_50, 2)
+    cl_value_70 = round(cl_value_70, 2)
+    
+    conn.close()
+    
+    return {
+        "target_month": target_month,
+        "opening_stock": {
+            "pcs": op_pcs,
+            "carats": round(op_carats, 2),
+            "cost_50": round(op_cost_50, 2),
+            "value_70": op_value_70
+        },
+        "opening_cash": op_cash,
+        "current_activity": {
+            "purchase_pcs": cur_pur_pcs,
+            "purchase_carats": round(cur_pur_carats, 2),
+            "purchase_cost_50": round(cur_pur_cost, 2),
+            "sold_pcs": cur_sold_pcs,
+            "sold_carats": round(cur_sold_carats, 2),
+            "sales_amount": round(cur_sales_amt, 2),
+            "sales_received": round(cur_sales_rec, 2),
+            "sales_pending": round(cur_sales_bal, 2),
+            "aavak": round(cur_aavak, 2),
+            "javak": round(cur_javak, 2)
+        },
+        "closing_cash": closing_cash,
+        "closing_stock": {
+            "pcs": cl_pcs,
+            "carats": round(cl_carats, 2),
+            "cost_50": round(cl_cost_50, 2),
+            "value_70": cl_value_70
+        }
+    }
+
+# ==========================================
+# UNIVERSAL BACKUP & EXCEL EXPORT APIS
+# ==========================================
+
+@router.get("/api/backup/download")
+def download_database_backup():
+    db_path = "g:/digital business/diamond_erp/diamond_hisab.db"
+    backup_dir = "g:/digital business/diamond_erp/backups"
+    import os
+    os.makedirs(backup_dir, exist_ok=True)
+    today_str = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    backup_file = os.path.join(backup_dir, f"diamond_hisab_{today_str}.db")
+    shutil.copy2(db_path, backup_file)
+    return FileResponse(
+        backup_file,
+        filename=f"Krishnashray_Jewels_DB_{datetime.now().strftime('%Y-%m-%d')}.db",
+        media_type="application/octet-stream"
+    )
+
+@router.get("/api/backup/excel")
+def download_excel_backup():
+    db_path = "g:/digital business/diamond_erp/diamond_hisab.db"
+    export_path = "g:/digital business/diamond_erp/diamond_hisab_export.xlsx"
+    import sqlite3
+    conn = sqlite3.connect(db_path)
+    
+    table_map = {
+        "1_Rough_Lots": "SELECT id, lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount, est_pcs, est_polish_carat, actual_polish_carat, actual_pcs, status, is_edited, edited_by, edited_at FROM rough_lots ORDER BY id DESC",
+        "2_Factory_Accounts": "SELECT id, date, type, partner_name, party_name, category, amount, notes, is_edited, edited_by, edited_at FROM rojmel ORDER BY id DESC",
+        "3_Manufacturing_Karigar": "SELECT id, date, karigar_name, process_type, lot_no, pcs, rate_per_pc, amount, paid_amount, balance, payment_mode, notes, is_edited, edited_by, edited_at FROM karigar_entries ORDER BY id DESC",
+        "4_KV_Trading_Purchases": "SELECT id, lot_no, inward_date, total_pcs, polish_carat, labour_cost_per_pc, total_cost, sold_pcs, sold_carats, remaining_pcs, remaining_carat, status, is_edited, edited_by, edited_at FROM kv_inventory ORDER BY id DESC",
+        "5_KV_Sales_Register": "SELECT id, date, lot_no, customer_party, customer_mobile, customer_city, broker_name, original_carats, billed_carats, tip_kapat_carats, pcs, rate_per_carat, total_amount, dalali_pct, dalali_amount, net_in_hand_amount, actual_rate_per_carat, balance_amount, payment_status, is_edited, edited_by, edited_at FROM sales_records ORDER BY id DESC",
+        "6_Master_Assets": "SELECT id, date, asset_name, category, amount, location, notes FROM fixed_assets ORDER BY id ASC",
+        "7_Audit_Trail": "SELECT id, user_name, action, entity_type, entity_id, description, created_at FROM audit_logs ORDER BY id DESC"
+    }
+    
+    with pd.ExcelWriter(export_path, engine='openpyxl') as writer:
+        for sheet_name, query in table_map.items():
+            df = pd.read_sql_query(query, conn)
+            df.to_excel(writer, sheet_name=sheet_name, index=False)
+    conn.close()
+    
+    return FileResponse(
+        export_path,
+        filename=f"Krishnashray_Jewels_ERP_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+# ==========================================
+# UPDATE / EDIT ENDPOINTS WITH AUDIT TRAIL
+# ==========================================
+
+@router.post("/api/app1/lots/{lot_id}/update")
+def update_app1_lot(lot_id: int, req: App1RoughUpdate):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rough_lots WHERE id = ?", (lot_id,))
+    old = cursor.fetchone()
+    if not old:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Lot not found")
+        
+    total_rough = round(req.rough_carat * req.rate, 2)
+    pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(req.rough_carat * req.chhadti))
+    est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(req.rough_carat * 0.30, 2)
+    
+    terms_days = req.terms_days or 30
+    try:
+        dt = datetime.strptime(req.date, "%Y-%m-%d")
+        due_date = (dt + timedelta(days=terms_days)).strftime("%Y-%m-%d")
+    except Exception:
+        due_date = req.date
+        
+    edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
+    
+    final_party = req.party_name or req.supplier_party or old["party_name"]
+    final_broker = req.broker_name or req.broker or old["broker_name"] or ""
+
+    cursor.execute('''
+    UPDATE rough_lots
+    SET lot_no = ?, date = ?, party_name = ?, broker_name = ?,
+        rough_carat = ?, rate = ?, chhadti = ?, total_rough_amount = ?,
+        est_pcs = ?, est_polish_carat = ?, est_total_labour = ?,
+        est_polish_cost_per_ct = ?, terms_days = ?, due_date = ?,
+        notes = ?, is_edited = 1, edited_by = ?, edited_at = ?,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = ?
+    ''', (
+        req.lot_no, req.date, final_party, final_broker,
+        req.rough_carat, req.rate, req.chhadti, total_rough,
+        pcs, est_polish_carat, round(pcs * 40.0, 2),
+        round((total_rough + (pcs * 40.0)) / (est_polish_carat or 1), 2),
+        terms_days, due_date, req.notes, req.edited_by or "Shailesh Bhai", edit_time,
+        lot_id
+    ))
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.edited_by or "Shailesh Bhai", "UPDATE", "rough_lot", str(lot_id),
+              f"Updated Rough Lot {req.lot_no} ({req.rough_carat} ct @ ₹{req.rate}, {pcs} pcs). Reason: {req.edit_reason or 'Correction'}")
+              
+    return {"status": "success", "lot_id": lot_id}
+
+@router.post("/api/app2/account/entry/{entry_id}/update")
+def update_app2_account_entry(entry_id: int, req: App2AccountUpdate):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rojmel WHERE id = ?", (entry_id,))
+    old = cursor.fetchone()
+    if not old:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Entry not found")
+        
+    edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
+    cursor.execute('''
+    UPDATE rojmel
+    SET date = ?, type = ?, party_name = ?, partner_name = ?, category = ?,
+        amount = ?, notes = ?, is_edited = 1, edited_by = ?, edited_at = ?
+    WHERE id = ?
+    ''', (
+        req.date, req.type, req.party_name or (f"{req.partner_name} Upad" if req.partner_name else req.type),
+        req.partner_name or "", req.category or req.type, req.amount, req.notes,
+        req.edited_by or "Shailesh Bhai", edit_time, entry_id
+    ))
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.edited_by or "Shailesh Bhai", "UPDATE", "rojmel", str(entry_id),
+              f"Updated Cashbook Entry #{entry_id}: {req.type.upper()} ₹{req.amount} ({req.party_name})")
+    return {"status": "success", "id": entry_id}
+
+@router.post("/api/app3/entries/{entry_id}/update")
+def update_app3_karigar_entry(entry_id: int, req: App3KarigarUpdate):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM karigar_entries WHERE id = ?", (entry_id,))
+    old = cursor.fetchone()
+    if not old:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Karigar entry not found")
+        
+    edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
+    balance = round(req.amount - (req.paid_amount or 0.0), 2)
+    
+    cursor.execute('''
+    UPDATE karigar_entries
+    SET date = ?, karigar_name = ?, process_type = ?, lot_no = ?,
+        pcs = ?, rate_per_pc = ?, amount = ?, paid_amount = ?, balance = ?,
+        payment_mode = ?, notes = ?, is_edited = 1, edited_by = ?, edited_at = ?
+    WHERE id = ?
+    ''', (
+        req.date, req.karigar_name, req.process_type, req.lot_no or "",
+        req.pcs or 0, req.rate_per_pc or 0.0, req.amount, req.paid_amount or 0.0,
+        balance, req.payment_mode or "cash", req.notes or "",
+        req.edited_by or "Pappa (Senior)", edit_time, entry_id
+    ))
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.edited_by or "Pappa", "UPDATE", "karigar_entry", str(entry_id),
+              f"Updated Karigar Entry #{entry_id}: {req.karigar_name} - {req.process_type} (₹{req.amount}, Paid: ₹{req.paid_amount})")
+    return {"status": "success", "id": entry_id, "balance": balance}
+
+@router.post("/api/app4/sales/{sale_id}/update")
+def update_app4_sale(sale_id: int, req: App4SaleUpdate):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM sales_records WHERE id = ?", (sale_id,))
+    old = cursor.fetchone()
+    if not old:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Sale not found")
+        
+    orig_ct = float(req.original_carats)
+    tip_ct = float(req.tip_kapat_carats if req.tip_kapat_carats is not None else 0.02)
+    billed_ct = float(req.billed_carats if req.billed_carats is not None else max(0.0, round(orig_ct - tip_ct, 2)))
+    pcs = int(req.pcs or 0)
+    rate_per_carat = round(float(req.rate_per_carat))
+    total_amount = round(billed_ct * rate_per_carat)
+    rate_per_pc = round(total_amount / pcs) if pcs > 0 else 0
+    
+    dalali_pct = float(req.dalali_pct if req.dalali_pct is not None else 1.0)
+    dalali_amount = round((total_amount * dalali_pct) / 100.0)
+    net_in_hand = round(total_amount - dalali_amount)
+    actual_rate_per_ct = round(net_in_hand / orig_ct) if orig_ct > 0 else 0
+    
+    edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
+    
+    cursor.execute('''
+    UPDATE sales_records
+    SET date = ?, lot_no = ?, original_carats = ?, billed_carats = ?,
+        tip_kapat_carats = ?, pcs = ?, rate_per_carat = ?, rate_per_pc = ?,
+        total_amount = ?, grand_total = ?, dalali_pct = ?, dalali_amount = ?,
+        net_in_hand_amount = ?, actual_rate_per_carat = ?, customer_party = ?,
+        customer_mobile = ?, customer_city = ?, packet_marking = ?,
+        broker_name = ?, sale_type = ?, notes = ?, is_edited = 1,
+        edited_by = ?, edited_at = ?
+    WHERE id = ?
+    ''', (
+        req.date, req.lot_no, orig_ct, billed_ct, tip_ct, pcs, rate_per_carat, rate_per_pc,
+        total_amount, total_amount, dalali_pct, dalali_amount, net_in_hand, actual_rate_per_ct,
+        req.customer_party, req.customer_mobile or "", req.customer_city or "", req.packet_marking or "",
+        req.broker_name or "", req.sale_type or "cash_memo", req.notes or "",
+        req.edited_by or "Kamlesh Dobariya", edit_time, sale_id
+    ))
+    conn.commit()
+    conn.close()
+    
+    log_audit(req.edited_by or "Kamlesh Dobariya", "UPDATE", "sales_record", str(sale_id),
+              f"Updated Sale #{sale_id}: {req.customer_party} (₹{total_amount}, {billed_ct} ct @ ₹{rate_per_carat})")
+    return {"status": "success", "id": sale_id}
+
+
+# ==========================================
+# PARTIAL PAYMENT & TWO-WAY AUTO-SYNC APIS
+# ==========================================
+
+@router.post("/api/app4/purchases/{inv_id}/pay")
+def pay_app4_purchase(inv_id: int, req: PurchasePayReq):
+    if req.amount <= 0:
+        raise HTTPException(status_code=400, detail="Payment amount must be greater than 0")
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM kv_inventory WHERE id = ?", (inv_id,))
+    inv = cursor.fetchone()
+    if not inv:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Purchase parcel not found")
+
+    d = dict(inv)
+    tot_cost = float(d.get("total_cost") or 0.0)
+    old_paid = float(d.get("paid_amount") or 0.0)
+    new_paid = round(old_paid + req.amount, 2)
+    new_bal = round(max(0.0, tot_cost - new_paid), 2)
+    pay_st = "paid" if new_bal <= 1 else "partial"
+    party = d.get("party_name") or ("Factory (Shailesh)" if d.get("lot_id") else "Market Supplier")
+    lot_no = d.get("lot_no") or f"LOT-{inv_id}"
+    month_year = req.date[:7]
+
+    cursor.execute("""
+        UPDATE kv_inventory
+        SET paid_amount = ?, balance_amount = ?, payment_status = ?
+        WHERE id = ?
+    """, (new_paid, new_bal, pay_st, inv_id))
+
+    # 1. Auto-write to App 4 Javak (Kamlesh)
+    note_txt = f"Purchase Partial Payment: Lot {lot_no} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
+    cursor.execute("""
+        INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+        VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, ?, 'kamlesh', 'purchase_payment', ?, ?)
+    """, (req.date, month_year, party, req.amount, req.location or 'surat_safe', note_txt, inv_id, req.user_name))
+    javak_id = cursor.lastrowid
+
+    # 2. Auto-write to App 2 Factory Aavak (Shailesh) if sync_to_factory is enabled
+    factory_aavak_id = None
+    is_factory = bool(d.get("lot_id") or "shailesh" in party.lower() or "factory" in party.lower())
+    if req.sync_to_factory and is_factory:
+        fac_note = f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: Lot {lot_no} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
+        cursor.execute("""
+            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
+            VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, ?, 'factory', 'purchase_payment', ?, ?)
+        """, (req.date, month_year, req.amount, fac_note, inv_id, req.user_name))
+        factory_aavak_id = cursor.lastrowid
+
+    conn.commit()
+    conn.close()
+
+    log_audit(req.user_name or "Kamlesh Dobariya", "PAYMENT", "app4_purchase", str(inv_id),
+              f"Partial Payment ₹{req.amount} for Lot {lot_no} ({party}). Total Paid: ₹{new_paid}, Bal: ₹{new_bal}. Factory Aavak Sync: {bool(factory_aavak_id)}")
+
+    return {
+        "status": "success",
+        "paid_amount": new_paid,
+        "balance_amount": new_bal,
+        "payment_status": pay_st,
+        "javak_id": javak_id,
+        "factory_aavak_id": factory_aavak_id
+    }
+
+@router.post("/api/app2/lots/{lot_id}/pay")
+def pay_rough_lot(lot_id: int, req: RoughPayReq):
+    if req.amount <= 0:
+        raise HTTPException(status_code=400, detail="Payment amount must be greater than 0")
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rough_lots WHERE id = ?", (lot_id,))
+    lot = cursor.fetchone()
+    if not lot:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Rough lot not found")
+
+    d = dict(lot)
+    tot_rough = float(d.get("total_rough_amount") or 0.0)
+    old_paid = float(d.get("paid_amount") or 0.0)
+    new_paid = round(old_paid + req.amount, 2)
+    new_bal = round(max(0.0, tot_rough - new_paid), 2)
+    pay_st = "paid" if new_bal <= 1 else "partial"
+    party = d.get("party_name") or "Rough Party"
+    lot_no = d.get("lot_no") or f"LOT-{lot_id}"
+    month_year = req.date[:7]
+
+    cursor.execute("""
+        UPDATE rough_lots
+        SET paid_amount = ?, balance_amount = ?, payment_status = ?, is_real_app2 = 1, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+    """, (new_paid, new_bal, pay_st, lot_id))
+
+    # Auto-write to App 2 Factory Cashbook as Javak (Rough Payment)
+    note_txt = f"રફ ખરીદી પેમેન્ટ: Lot {lot_no} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
+    cursor.execute("""
+        INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+        VALUES (?, ?, 'javak', ?, 'rough_payment', ?, ?, ?, 'factory', 'rough_payment', ?, ?)
+    """, (req.date, month_year, party, req.amount, req.location or 'navsari_safe', note_txt, lot_id, req.user_name))
+    rid = cursor.lastrowid
+
+    conn.commit()
+    conn.close()
+
+    log_audit(req.user_name or "Shailesh Bhai", "PAYMENT", "rough_lot", str(lot_id),
+              f"Rough Lot {lot_no} Payment ₹{req.amount} to {party}. Paid: ₹{new_paid}, Bal: ₹{new_bal}")
+
+    return {
+        "status": "success",
+        "paid_amount": new_paid,
+        "balance_amount": new_bal,
+        "payment_status": pay_st,
+        "rojmel_id": rid
+    }
+
+@router.post("/api/app4/sales/{sale_id}/receive")
+def receive_sale_payment(sale_id: int, req: SaleReceiveReq):
+    if req.amount <= 0:
+        raise HTTPException(status_code=400, detail="Receipt amount must be greater than 0")
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM sales_records WHERE id = ?", (sale_id,))
+    sale = cursor.fetchone()
+    if not sale:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Sale record not found")
+
+    d = dict(sale)
+    tot_amt = float(d.get("total_amount") or d.get("grand_total") or 0.0)
+    old_paid = float(d.get("paid_amount") or 0.0)
+    new_paid = round(old_paid + req.amount, 2)
+    new_bal = round(max(0.0, tot_amt - new_paid), 2)
+    pay_st = "paid" if new_bal <= 1 else "partial"
+    party = d.get("customer_party") or "Customer"
+    marking = d.get("packet_marking") or d.get("lot_no") or f"SALE-{sale_id}"
+    month_year = req.date[:7]
+
+    cursor.execute("""
+        UPDATE sales_records
+        SET paid_amount = ?, balance_amount = ?, payment_status = ?
+        WHERE id = ?
+    """, (new_paid, new_bal, pay_st, sale_id))
+
+    # Auto-write to App 4 Aavak (Kamlesh)
+    note_txt = f"વેચાણ પેમેન્ટ જમા: {marking} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
+    cursor.execute("""
+        INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+        VALUES (?, ?, 'aavak', ?, 'party_payment', ?, ?, ?, 'kamlesh', 'sale_receipt', ?, ?)
+    """, (req.date, month_year, party, req.amount, req.location or 'surat_safe', note_txt, sale_id, req.user_name))
+    rid = cursor.lastrowid
+
+    conn.commit()
+    conn.close()
+
+    log_audit(req.user_name or "Kamlesh Dobariya", "RECEIPT", "sales_record", str(sale_id),
+              f"Partial Receipt ₹{req.amount} from {party} ({marking}). Paid: ₹{new_paid}, Bal: ₹{new_bal}")
+
+    return {
+        "status": "success",
+        "paid_amount": new_paid,
+        "balance_amount": new_bal,
+        "payment_status": pay_st,
+        "aavak_id": rid
+    }
+
+
+@router.get("/api/portfolio/unit_cost")
+def get_portfolio_unit_cost(month: Optional[str] = None):
+    """
+    Calculates True Monthly Cost Per Diamond Piece:
+    (App 3 Karigar Labour & Manager Salary + App 2 All Factory Bills/Expenses) / Total Ready Pieces Produced
+    """
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    if month and month != "all":
+        cursor.execute("SELECT SUM(actual_pcs) as act_pcs, SUM(est_pcs) as est_pcs, COUNT(*) as lots FROM rough_lots WHERE strftime('%Y-%m', date) = ?", (month,))
+        lot_row = cursor.fetchone()
+        cursor.execute("SELECT SUM(amount) as tot_work, SUM(paid_amount) as tot_paid FROM karigar_entries WHERE strftime('%Y-%m', date) = ?", (month,))
+        kar_row = cursor.fetchone()
+        cursor.execute("""
+            SELECT SUM(amount) as bills
+            FROM rojmel
+            WHERE COALESCE(app_scope, 'factory') = 'factory'
+              AND strftime('%Y-%m', date) = ?
+              AND (category IN ('galaxy_bill', 'laser_soing_bill', 'light_bill', 'saran_manjavanu', 'new_saran', 'new_dai', 'nobel_saman', 'mal_boil_saman', 'other_expense', 'office_kharch', 'manufacturing_kharch', 'kharcho', 'manager_pagar', 'staff_pagar')
+                   OR type IN ('kharcho', 'manager_pagar'))
+        """, (month,))
+        bill_row = cursor.fetchone()
+    else:
+        cursor.execute("SELECT SUM(actual_pcs) as act_pcs, SUM(est_pcs) as est_pcs, COUNT(*) as lots FROM rough_lots")
+        lot_row = cursor.fetchone()
+        cursor.execute("SELECT SUM(amount) as tot_work, SUM(paid_amount) as tot_paid FROM karigar_entries")
+        kar_row = cursor.fetchone()
+        cursor.execute("""
+            SELECT SUM(amount) as bills
+            FROM rojmel
+            WHERE COALESCE(app_scope, 'factory') = 'factory'
+              AND (category IN ('galaxy_bill', 'laser_soing_bill', 'light_bill', 'saran_manjavanu', 'new_saran', 'new_dai', 'nobel_saman', 'mal_boil_saman', 'other_expense', 'office_kharch', 'manufacturing_kharch', 'kharcho', 'manager_pagar', 'staff_pagar')
+                   OR type IN ('kharcho', 'manager_pagar'))
+        """)
+        bill_row = cursor.fetchone()
+        
+    conn.close()
+    
+    act_pcs = int(lot_row["act_pcs"] or 0)
+    est_pcs = int(lot_row["est_pcs"] or 0)
+    pieces_for_calc = act_pcs
+    is_using_actual = True
+    
+    kar_work = round(float(kar_row["tot_work"] or 0.0), 2)
+    kar_paid = round(float(kar_row["tot_paid"] or 0.0), 2)
+    factory_bills = round(float(bill_row["bills"] or 0.0), 2)
+    
+    total_mfg_expense_incurred = round(kar_work + factory_bills, 2)
+    total_mfg_cash_paid = round(kar_paid + factory_bills, 2)
+    
+    cost_per_diamond = round(total_mfg_expense_incurred / pieces_for_calc, 2) if pieces_for_calc > 0 else 0.0
+    paid_per_diamond = round(total_mfg_cash_paid / pieces_for_calc, 2) if pieces_for_calc > 0 else 0.0
+    
+    if pieces_for_calc == 0:
+        insight = "આ મહિનામાં હજી કોઈ તૈયાર નંગ (Pieces) નોંધાયા નથી. App 2 માં રિયલ રિઝલ્ટ નાખતા જ હીરા દીઠ મજૂરી દેખાશે."
+    elif cost_per_diamond <= 40:
+        insight = f"🎉 શાબાશ દોસ્ત! આ મહિને ૧ હીરો તૈયાર કરવાનો કુલ ખર્ચ ₹{cost_per_diamond} / નંગ આવ્યો છે, જે તમારા ₹40 ના અંદાજ કરતાં ₹{round(40 - cost_per_diamond, 2)} બચતમાં છે!"
+    elif cost_per_diamond <= 50:
+        insight = f"✅ બરાબર ચાલે છે: ૧ હીરાની અસલ પડતર ₹{cost_per_diamond} / નંગ આવી છે (અંદાજ ₹40-50 ની અંદર છે)."
+    else:
+        insight = f"⚠️ ધ્યાન આપો દોસ્ત! આ મહિને બિલ્સ અને મજૂરી મળીને ૧ હીરો ₹{cost_per_diamond} / નંગ પડ્યો છે (₹50 કરતાં ₹{round(cost_per_diamond - 50, 2)} વધારે). ઓફિસ/ફેક્ટરી ખર્ચ તપાસો."
+        
+    return {
+        "month": month or "all",
+        "actual_pieces": act_pcs,
+        "estimated_pieces": est_pcs,
+        "pieces_used": pieces_for_calc,
+        "is_using_actual": is_using_actual,
+        "karigar_labour_work": kar_work,
+        "karigar_labour_paid": kar_paid,
+        "factory_bills": factory_bills,
+        "total_mfg_cost": total_mfg_expense_incurred,
+        "total_mfg_cash_paid": total_mfg_cash_paid,
+        "cost_per_diamond": cost_per_diamond,
+        "paid_per_diamond": paid_per_diamond,
+        "insight": insight
+    }
+
+
+@router.post("/api/portfolio/safe_cash")
+def record_safe_cash(req: SafeCashReq):
+    if req.amount <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be > 0")
+    conn = get_db()
+    cursor = conn.cursor()
+    month_year = req.date[:7]
+
+    if req.action == "transfer":
+        from_s = req.from_safe or "surat_safe"
+        to_s = req.to_safe or "navsari_safe"
+        if from_s == to_s:
+            conn.close()
+            raise HTTPException(status_code=400, detail="From and To safes must be different")
+        # Out from from_s
+        cursor.execute("""
+            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
+            VALUES (?, ?, 'javak', ?, 'safe_transfer_out', ?, ?, ?, 'kamlesh', ?)
+        """, (req.date, month_year, f"Transfer to {to_s}", req.amount, from_s, req.notes or f"Safe Transfer: {from_s} -> {to_s}", req.user_name))
+        # In to to_s
+        cursor.execute("""
+            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
+            VALUES (?, ?, 'aavak', ?, 'safe_transfer_in', ?, ?, ?, 'kamlesh', ?)
+        """, (req.date, month_year, f"Received from {from_s}", req.amount, to_s, req.notes or f"Safe Transfer: {from_s} -> {to_s}", req.user_name))
+    elif req.action == "deposit":
+        to_s = req.to_safe or "navsari_safe"
+        cursor.execute("""
+            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
+            VALUES (?, ?, 'aavak', ?, 'safe_deposit', ?, ?, ?, 'kamlesh', ?)
+        """, (req.date, month_year, f"Cash Deposit ({to_s})", req.amount, to_s, req.notes or f"Safe Cash Added to {to_s}", req.user_name))
+    else:
+        from_s = req.from_safe or "navsari_safe"
+        cursor.execute("""
+            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
+            VALUES (?, ?, 'javak', ?, 'safe_withdraw', ?, ?, ?, 'kamlesh', ?)
+        """, (req.date, month_year, f"Cash Withdraw ({from_s})", req.amount, from_s, req.notes or f"Safe Cash Withdrawn from {from_s}", req.user_name))
+
+    conn.commit()
+    conn.close()
+    log_audit(req.user_name or "Kamlesh Dobariya", "CREATE", "safe_cash", req.action,
+              f"Safe Cash {req.action}: ₹{req.amount} ({req.from_safe} -> {req.to_safe})")
+    return {"status": "success", "action": req.action, "amount": req.amount}
+
+@router.get("/api/app2/rough_payments")
+def get_app2_rough_payments():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rough_lots ORDER BY COALESCE(balance_amount, total_rough_amount) DESC, id DESC")
+    lots = [dict(r) for r in cursor.fetchall()]
+    cursor.execute("""
+        SELECT * FROM rojmel
+        WHERE category = 'rough_payment' OR ref_type = 'rough_payment'
+        ORDER BY id DESC
+    """)
+    payments = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return {"lots": lots, "payments": payments}
+
+@router.get("/api/app4/ughrani_due")
+def get_app4_ughrani_due():
+    conn = get_db()
+    cursor = conn.cursor()
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    today_dt = datetime.strptime(today_str, "%Y-%m-%d")
+    cursor.execute("""
+        SELECT * FROM sales_records
+        WHERE COALESCE(balance_amount, total_amount) > 1
+        ORDER BY COALESCE(due_date, date) ASC, id ASC
+    """)
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+
+    due_list = []
+    for d in rows:
+        due_d = d.get("due_date") or d.get("date") or today_str
+        try:
+            days_left = (datetime.strptime(due_d, "%Y-%m-%d") - today_dt).days
+        except Exception:
+            days_left = 0
+        tot = round(float(d.get("total_amount") or d.get("grand_total") or 0.0))
+        paid = round(float(d.get("paid_amount") or 0.0))
+        bal = round(float(d.get("balance_amount") if d.get("balance_amount") is not None else max(0.0, tot - paid)))
+        due_list.append({
+            "id": d["id"],
+            "date": d.get("date") or "",
+            "due_date": due_d,
+            "days_left": days_left,
+            "is_overdue": days_left < 0,
+            "lot_no": d.get("packet_marking") or d.get("lot_no") or "-",
+            "party": d.get("customer_party") or "-",
+            "mobile": d.get("customer_mobile") or "",
+            "city": d.get("customer_city") or "",
+            "total": tot,
+            "paid": paid,
+            "balance": bal
+        })
+    return {"due_list": due_list, "total_pending": sum(x["balance"] for x in due_list)}

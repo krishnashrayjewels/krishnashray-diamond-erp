@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="gu" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KRISHNASHRAY JEWELS - Master Business Portfolio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background-color: #0b0f19; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.4); }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen pb-12">
+
+  <!-- TOP APP SWITCHER NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-3 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center space-x-2">
+        <span class="text-xl">💎</span>
+        <div>
+          <span class="font-bold text-white text-xs sm:text-sm tracking-wide">KRISHNASHRAY JEWELS</span>
+          <span class="block text-[10px] text-amber-400 font-semibold">Master Business Portfolio • ઓવરઓલ બિઝનેસ હિસાબ</span>
+        </div>
+      </div>
+
+      <!-- Quick App Switcher Tabs -->
+      <nav class="flex items-center space-x-1.5 overflow-x-auto text-[11px] font-semibold py-1">
+        <a href="/app1" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏢 App 1: અંદાજિત રફ</span>
+        </a>
+        <a href="/app2" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏭 App 2: રિયલ રિઝલ્ટ & વેચાણ</span>
+        </a>
+        <a href="/app3" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>🏭 App 3: મેન્યુફેક્ચરિંગ યુનિટ ખર્ચ</span>
+        </a>
+        <a href="/app4" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1 whitespace-nowrap">
+          <span>💎 App 4: કમલેશ ટ્રેડિંગ</span>
+        </a>
+        <a href="/portfolio" class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-white shadow flex items-center gap-1 whitespace-nowrap">
+          <span>📊 પોર્ટફોલિયો</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
+    <!-- MASTER PORTFOLIO HEADER BANNER -->
+    <div class="glass-card rounded-2xl p-4 sm:p-6 border border-amber-500/30 bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold uppercase tracking-wider">Executive Overview</span>
+          <span class="text-xs text-slate-400">All 4 Departments Linked</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-black text-white mt-1 flex items-center gap-2">
+          <i data-lucide="pie-chart" class="w-6 h-6 text-amber-400"></i>
+          <span>Diamond Manufacturing & Trading Master Portfolio</span>
+        </h1>
+        <p class="text-xs text-slate-400 mt-1">રફ ખરીદી, ફેક્ટરી પ્રોડક્શન, કારીગર મજૂરી, ભાગીદારોનો ઉપાડ અને કમલેશભાઈનું ટ્રેડિંગ - એક ક્લિકમાં કુલ નફો અને રોકાણ</p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="loadPortfolioData()" class="flex items-center space-x-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Refresh</span>
+        </button>
+        <button onclick="openAddAssetModal()" class="flex items-center space-x-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-amber-950 transition">
+          <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+          <span>+ નવી મિલકત/મશીનરી</span>
+        </button>
+        <button onclick="openSafeCashModal()" class="flex items-center space-x-1.5 px-3.5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold shadow-lg transition">
+          <span>🏦 સેફ કેશ એન્ટ્રી (નવસારી/સુરત)</span>
+        </button>
+        <a href="/api/export/excel" class="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-950 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Excel Export</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- MASTER CAPITAL ALLOCATION & TOTAL BHANDOL (કુલ ભંડોળ રોકાણ) -->
+    <!-- ======================================================== -->
+    <section class="space-y-3">
+      <!-- Total Bhandol Card -->
+      <div class="glass-card rounded-2xl p-5 border border-amber-500/40 bg-gradient-to-br from-amber-950/30 via-slate-900 to-slate-950 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+              <i data-lucide="landmark" class="w-6 h-6"></i>
+            </span>
+            <div>
+              <span class="text-xs uppercase font-bold text-amber-400 tracking-wider">Master Capital Balance Sheet</span>
+              <h2 class="text-xl sm:text-2xl font-black text-white">કુલ ભંડોળ / કેપિટલ રોકાણ (Total Bhandol)</h2>
+            </div>
+          </div>
+          <p class="text-xs text-slate-400 mt-2">માત્ર App 2, App 3, App 4 નો અસલ (Real) હિસાબ — App 1 નો અંદાજિત/વર્ચ્યુઅલ ડેટા ભંડોળમાં ગણાતો નથી (કોઈપણ કાર્ડ પર ક્લિક કરો)</p>
+        </div>
+
+        <div class="text-right sm:border-l sm:border-slate-800 sm:pl-6">
+          <span class="text-xs text-slate-400">કુલ એકત્રિત ભંડોળ મૂલ્ય</span>
+          <p id="totalBhandolDisplay" class="text-2xl sm:text-4xl font-black text-amber-400 mt-0.5">₹0</p>
+          <span class="text-[11px] text-emerald-400 font-semibold">અસ્કયામતો + રફ + સ્ટોક + ઉઘરાણી + સેફ</span>
+        </div>
+      </div>
+
+      <!-- Smart Financial Health & Suggestions Card -->
+      <div id="financialHealthCard" class="glass-card rounded-2xl p-4 sm:p-5 border transition shadow-xl space-y-3 bg-slate-900">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span id="finBadge" class="px-2.5 py-1 rounded-lg text-xs font-bold border">
+              તપાસી રહ્યું છે...
+            </span>
+            <span id="finNetPosition" class="text-xs font-bold text-slate-300">
+              નેટ પોઝિશન: ₹0
+            </span>
+          </div>
+          <span class="text-[11px] text-slate-400">Smart Financial Advisor AI</span>
+        </div>
+
+        <p id="finMessage" class="text-xs sm:text-sm text-slate-200 font-medium leading-relaxed">
+          ગણતરી થઈ રહી છે...
+        </p>
+
+        <div class="rounded-xl bg-slate-950/70 p-3 border border-slate-800/80 space-y-1.5">
+          <span class="text-[11px] font-bold text-amber-400 flex items-center gap-1.5">
+            <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
+            <span>બિઝનેસ સલાહ અને જરૂરી પગલાં (Actionable Steps):</span>
+          </span>
+          <ul id="finSuggestions" class="space-y-1 text-xs text-slate-300 list-disc list-inside">
+            <li>ડેટા લોડ થઈ રહ્યો છે...</li>
+          </ul>
+        </div>
+      </div>
+
+
+      <!-- TRUE MONTHLY COST PER DIAMOND PIECE (હીરા દીઠ અસલ મજૂરી પડતર) -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-500/40 bg-gradient-to-r from-cyan-950/30 via-slate-900 to-slate-900 shadow-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <div>
+            <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
+              <span class="text-lg">💎</span>
+              <span>હીરા દીઠ અસલ મજૂરી પડતર (Monthly True Cost Per Diamond Piece)</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">ફોર્મ્યુલા: (કુલ કારીગર મજૂરી + મેનેજર પગાર + તમામ ફેક્ટરી બિલ્સ/ખર્ચા) ÷ મહિનામાં બનેલા કુલ તૈયાર નંગ</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-[11px] text-slate-400 font-semibold">મહિનો:</label>
+            <select id="unitCostMonthSelect" onchange="loadUnitCost()" class="bg-slate-950 border border-cyan-700/60 text-cyan-300 rounded-lg px-2.5 py-1 text-xs font-bold">
+              <option value="all">બધા મહિના (All)</option>
+              <option value="2026-11" selected>2026-11 (નવેમ્બર)</option>
+              <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
+              <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+            <span class="text-slate-400 text-[11px]">કુલ તૈયાર નંગ (Pieces)</span>
+            <p id="ucPieces" class="text-lg font-black text-white mt-0.5">0 pcs</p>
+            <span id="ucPiecesSub" class="text-[10px] text-slate-400">અસલ/અંદાજિત નંગ</span>
+          </div>
+          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+            <span class="text-slate-400 text-[11px]">કારીગર + મેનેજર મજૂરી (App 3)</span>
+            <p id="ucKarigar" class="text-lg font-black text-amber-400 mt-0.5">₹0</p>
+            <span id="ucKarigarPaid" class="text-[10px] text-slate-400">ચૂકવેલ: ₹0</span>
+          </div>
+          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+            <span class="text-slate-400 text-[11px]">તમામ ફેક્ટરી બિલ્સ & ખર્ચ (App 2)</span>
+            <p id="ucBills" class="text-lg font-black text-rose-400 mt-0.5">₹0</p>
+            <span class="text-[10px] text-slate-400">ગેલેક્સી, લેસર, લાઈટ, સારણ, નોબેલ...</span>
+          </div>
+          <div class="bg-cyan-950/40 p-3 rounded-xl border border-cyan-500/50">
+            <span class="text-cyan-300 text-[11px] font-bold">👉 ૧ હીરાની અસલ પડતર</span>
+            <p id="ucPerDiamond" class="text-2xl font-black text-cyan-300 mt-0.5">₹0 / નંગ</p>
+            <span id="ucTotalCost" class="text-[10px] text-emerald-300">કુલ ખર્ચ: ₹0</span>
+          </div>
+        </div>
+
+        <p id="ucInsight" class="text-xs font-semibold text-cyan-200 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+          ગણતરી થઈ રહી છે...
+        </p>
+      </div>
+
+      <!-- 7 Capital Deployment Bucket Cards (Clickable for 1-Click Drill-Down!) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <!-- Bucket 1: Fixed Assets -->
+        <div onclick="openBucketModal('fixed_assets')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-amber-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 group-hover:text-amber-400 transition flex items-center gap-1.5">
+                <span>🏢 ૧. મિલકત & મશીનરી</span>
+              </span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-amber-300">વિગત 🔍</span>
+            </div>
+            <p id="bucketAssetsTotal" class="text-xl font-black text-amber-400 mt-2">₹0</p>
+            <p id="bucketAssetsSub" class="text-[11px] text-slate-400 mt-1">ઓફિસ, સરીન, 4P, લેસર, ગેલેક્સી</p>
+          </div>
+          <span class="text-[10px] text-amber-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">ક્લિક કરીને યાદી જુઓ →</span>
+        </div>
+
+        <!-- Bucket 2: Rough on Hand -->
+        <div onclick="openBucketModal('rough_on_hand')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-cyan-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 group-hover:text-cyan-400 transition flex items-center gap-1.5">
+                <span>💎 ૨. હાજર રફ માલ</span>
+              </span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-cyan-300">વિગત 🔍</span>
+            </div>
+            <p id="bucketRoughTotal" class="text-xl font-black text-cyan-400 mt-2">₹0</p>
+            <p id="bucketRoughSub" class="text-[11px] text-slate-400 mt-1">0 Lots | 0.00 ct</p>
+          </div>
+          <span class="text-[10px] text-cyan-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">ક્લિક કરીને રફ લોટ જુઓ →</span>
+        </div>
+
+        <!-- Bucket 3: WIP Running Labour -->
+        <div onclick="openBucketModal('wip_running_labour')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-purple-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 group-hover:text-purple-400 transition flex items-center gap-1.5">
+                <span>⚙️ ૩. અધૂરી કાપણ મજૂરી</span>
+              </span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-purple-300">વિગત 🔍</span>
+            </div>
+            <p id="bucketWipTotal" class="text-xl font-black text-purple-400 mt-2">₹0</p>
+            <p class="text-[11px] text-slate-400 mt-1">લોટ બની રહ્યા છે (પોલિશ બાકી)</p>
+          </div>
+          <span class="text-[10px] text-purple-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">ચૂકવેલ મજૂરી વિગત →</span>
+        </div>
+
+        <!-- Bucket 4: Polish Stock @ 70 -->
+        <div onclick="openBucketModal('polish_stock_at_70')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-emerald-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 group-hover:text-emerald-400 transition flex items-center gap-1.5">
+                <span>✨ ૪. હાજર પોલિશ સ્ટોક</span>
+              </span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-emerald-300">વિગત 🔍</span>
+            </div>
+            <p id="bucketStockTotal" class="text-xl font-black text-emerald-400 mt-2">₹0</p>
+            <p id="bucketStockSub" class="text-[11px] text-slate-400 mt-1">0 pcs | 0.00 ct (@ ₹70 પડતર)</p>
+          </div>
+          <span class="text-[10px] text-emerald-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">તૈયાર માલ પાર્સલો જુઓ →</span>
+        </div>
+
+        <!-- Bucket 5: Market Receivables -->
+        <div onclick="openBucketModal('market_receivables')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-rose-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 group-hover:text-rose-400 transition flex items-center gap-1.5">
+                <span>📜 ૫. બજાર ઉઘરાણી બાકી</span>
+              </span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-rose-300">વિગત 🔍</span>
+            </div>
+            <p id="bucketReceivablesTotal" class="text-xl font-black text-rose-400 mt-2">₹0</p>
+            <p id="bucketReceivablesSub" class="text-[11px] text-slate-400 mt-1">0 પાર્ટીઓ પાસેથી લેવાના બાકી</p>
+          </div>
+          <span class="text-[10px] text-rose-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">પાર્ટી વાઇઝ ઉઘરાણી જુઓ →</span>
+        </div>
+
+        <!-- Bucket 6: Partners Upad -->
+        <div onclick="openBucketModal('partners_upad')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-indigo-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 group-hover:text-indigo-400 transition flex items-center gap-1.5">
+                <span>👥 ૬. ભાગીદારોનો કુલ ઉપાડ</span>
+              </span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-indigo-300">વિગત 🔍</span>
+            </div>
+            <p id="bucketUpadTotal" class="text-xl font-black text-indigo-400 mt-2">₹0</p>
+            <p class="text-[11px] text-slate-400 mt-1">કમલેશ + પપ્પા + શૈલેષ</p>
+          </div>
+          <span class="text-[10px] text-indigo-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">ભાગીદાર વાઇઝ ઉપાડ જુઓ →</span>
+        </div>
+
+        <!-- Bucket 7: Cash & Safes -->
+        <div onclick="openBucketModal('cash_and_safes')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-blue-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between sm:col-span-2">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 group-hover:text-blue-400 transition flex items-center gap-1.5">
+                <span>🏦 ૭. રોકડ સિલક & સેફ (Surat & Navsari)</span>
+              </span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-blue-300">વિગત 🔍</span>
+            </div>
+            <p id="bucketCashTotal" class="text-xl font-black text-blue-400 mt-2">₹0</p>
+            <div class="flex items-center gap-4 text-[11px] text-slate-400 mt-1">
+              <span id="bucketSuratSafe">સુરત સેફ (50%): ₹0</span>
+              <span>•</span>
+              <span id="bucketNavsariSafe">નવસારી સેફ (50%): ₹0</span>
+            </div>
+          </div>
+          <span class="text-[10px] text-blue-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">સેફ સિલક વિગત જુઓ →</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOP KPI EXECUTIVE METRICS -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+      <div class="glass-card p-4 rounded-xl border border-slate-800">
+        <div class="flex items-center justify-between text-slate-400">
+          <span>કુલ રફ રોકાણ (App 1)</span>
+          <i data-lucide="gem" class="w-4 h-4 text-cyan-400"></i>
+        </div>
+        <p id="topRoughAmount" class="text-xl font-black text-white mt-1">₹0</p>
+        <p id="topRoughSub" class="text-[11px] text-cyan-400 mt-0.5">0 Lots | 0.00 ct</p>
+      </div>
+
+      <div class="glass-card p-4 rounded-xl border border-slate-800">
+        <div class="flex items-center justify-between text-slate-400">
+          <span>ફેક્ટરી ટ્રાન્સફર @ ₹50 (App 2)</span>
+          <i data-lucide="factory" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <p id="topTransferCost" class="text-xl font-black text-emerald-400 mt-1">₹0</p>
+        <p id="topTransferSub" class="text-[11px] text-slate-400 mt-0.5">0 Pcs | 0.00 ct</p>
+      </div>
+
+      <div class="glass-card p-4 rounded-xl border border-slate-800">
+        <div class="flex items-center justify-between text-slate-400">
+          <span>કારીગર મજૂરી બાકી (App 3)</span>
+          <i data-lucide="users" class="w-4 h-4 text-rose-400"></i>
+        </div>
+        <p id="topKarigarPending" class="text-xl font-black text-rose-400 mt-1">₹0</p>
+        <p id="topKarigarSub" class="text-[11px] text-slate-400 mt-0.5">કામ: ₹0 | ચૂકવ્યા: ₹0</p>
+      </div>
+
+      <div class="glass-card p-4 rounded-xl border border-slate-800">
+        <div class="flex items-center justify-between text-slate-400">
+          <span>બજાર ઉઘરાણી બાકી (App 4)</span>
+          <i data-lucide="wallet" class="w-4 h-4 text-amber-400"></i>
+        </div>
+        <p id="topMarketUgharani" class="text-xl font-black text-amber-400 mt-1">₹0</p>
+        <p id="topSalesSub" class="text-[11px] text-slate-400 mt-0.5">વેચાણ: ₹0 | જમા: ₹0</p>
+      </div>
+    </div>
+
+    <!-- 4 DEDICATED APPS BREAKDOWN CARDS (MATCHING NOTEBOOK BLUEPRINT) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+      <!-- APP 1: ANDAJIT ROUGH CARD -->
+      <div class="glass-card rounded-2xl p-5 border border-cyan-500/30 flex flex-col justify-between">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="p-2 rounded-lg bg-cyan-500/20 text-cyan-400">
+                <i data-lucide="boxes" class="w-5 h-5"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-white text-sm">1. અંદાજિત રફ ડિપાર્ટમેન્ટ (Shailesh)</h3>
+                <span class="text-[11px] text-cyan-400">App 1 • ફક્ત અંદાજિત ગણતરી</span>
+              </div>
+            </div>
+            <a href="/app1" class="px-2.5 py-1 bg-cyan-600/30 hover:bg-cyan-600 border border-cyan-500/40 text-cyan-300 hover:text-white rounded-lg text-xs font-semibold transition">
+              ઓપન કરો →
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">કુલ રફ લોટ</span>
+              <p id="app1Lots" class="text-base font-bold text-white mt-0.5">0</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">કુલ રફ વજન</span>
+              <p id="app1Carats" class="text-base font-bold text-cyan-400 mt-0.5">0.00 ct</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">કુલ રફ રકમ</span>
+              <p id="app1Amount" class="text-base font-bold text-rose-400 mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">સરેરાશ ભાવ/કેરેટ</span>
+              <p id="app1AvgRate" class="text-base font-bold text-amber-300 mt-0.5">₹0/ct</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400 mt-4 border-t border-slate-800/80 pt-2 flex items-center justify-between">
+          <span>નવી રફની ખરીદી વખતે ₹૪૦/₹૫૦ પડતર ગણવા વપરાય છે.</span>
+          <span class="text-cyan-400 font-semibold">Active</span>
+        </p>
+      </div>
+
+      <!-- APP 2: REAL ROUGH RESULT & FACTORY ACCOUNT -->
+      <div class="glass-card rounded-2xl p-5 border border-emerald-500/30 flex flex-col justify-between">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="p-2 rounded-lg bg-emerald-500/20 text-emerald-400">
+                <i data-lucide="factory" class="w-5 h-5"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-white text-sm">2. રિયલ રફ રિઝલ્ટ & ફેક્ટરી એકાઉન્ટ</h3>
+                <span class="text-[11px] text-emerald-400">App 2 • Shailesh & Father</span>
+              </div>
+            </div>
+            <a href="/app2" class="px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-300 hover:text-white rounded-lg text-xs font-semibold transition">
+              ઓપન કરો →
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">અસલ તૈયાર પોલિશ</span>
+              <p id="app2PolishPcs" class="text-base font-bold text-emerald-400 mt-0.5">0 pcs</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">તૈયાર કેરેટ</span>
+              <p id="app2PolishCarats" class="text-base font-bold text-white mt-0.5">0.00 ct</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">કમલેશભાઈને ટ્રાન્સફર (@ ₹50)</span>
+              <p id="app2SoldToKamlesh" class="text-base font-bold text-cyan-400 mt-0.5">0 Lots (₹0)</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">ફેક્ટરી અંદાજિત કમાણી</span>
+              <p id="app2FactoryLabour" class="text-base font-bold text-amber-300 mt-0.5">₹0</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400 mt-4 border-t border-slate-800/80 pt-2 flex items-center justify-between">
+          <span>અસલ વજન નાખીને "Sell" દબાવતા સીધો માલ કમલેશભાઈ પાસે જાય છે.</span>
+          <span class="text-emerald-400 font-semibold">Active</span>
+        </p>
+      </div>
+
+      <!-- APP 3: KARIGAR & FACTORY EXPENSES -->
+      <div class="glass-card rounded-2xl p-5 border border-purple-500/30 flex flex-col justify-between">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="p-2 rounded-lg bg-purple-500/20 text-purple-400">
+                <i data-lucide="factory" class="w-5 h-5"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-white text-sm">3. મેન્યુફેક્ચરિંગ યુનિટ ખર્ચ (Manufacturing Unit Expense)</h3>
+                <span class="text-[11px] text-purple-400">App 3 • Pappa (૧૨ પ્રોસેસ, કારીગર & યુનિટ ખર્ચ)</span>
+              </div>
+            </div>
+            <a href="/app3" class="px-2.5 py-1 bg-purple-600/30 hover:bg-purple-600 border border-purple-500/40 text-purple-300 hover:text-white rounded-lg text-xs font-semibold transition">
+              ઓપન કરો →
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">કારીગરોનું કુલ કામ</span>
+              <p id="app3WorkDone" class="text-base font-bold text-white mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">કારીગરોને ચૂકવેલ</span>
+              <p id="app3TotalPaid" class="text-base font-bold text-emerald-400 mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">કારીગર મજૂરી બાકી</span>
+              <p id="app3PendingDue" class="text-base font-bold text-rose-400 mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">મેનેજર પગાર & લાઈટ બિલ</span>
+              <p id="app3UnitExpenses" class="text-base font-bold text-amber-300 mt-0.5">₹0</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400 mt-4 border-t border-slate-800/80 pt-2 flex items-center justify-between">
+          <span>4P, આઠપેલ, તળિયા, મથાળા, ડાઈ, સારણ ખર્ચ, GALAXY વગેરે ૧૨ પ્રોસેસ લિંક છે.</span>
+          <span class="text-purple-400 font-semibold">Active</span>
+        </p>
+      </div>
+
+      <!-- APP 4: KAMLESH TRADING & SALES -->
+      <div class="glass-card rounded-2xl p-5 border border-blue-500/30 flex flex-col justify-between">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="p-2 rounded-lg bg-blue-500/20 text-blue-400">
+                <i data-lucide="briefcase" class="w-5 h-5"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-white text-sm">4. કમલેશ ટ્રેડિંગ & સેલ્સ પોર્ટફોલિયો</h3>
+                <span class="text-[11px] text-blue-400">App 4 • Kamleshbhai (વેચાણ & ઉઘરાણી)</span>
+              </div>
+            </div>
+            <a href="/app4" class="px-2.5 py-1 bg-blue-600/30 hover:bg-blue-600 border border-blue-500/40 text-blue-300 hover:text-white rounded-lg text-xs font-semibold transition">
+              ઓપન કરો →
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">હાજર સ્ટોક (Pcs)</span>
+              <p id="app4StockPcs" class="text-base font-bold text-white mt-0.5">0 pcs</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">હાજર સ્ટોક (Carat)</span>
+              <p id="app4StockCarats" class="text-base font-bold text-cyan-400 mt-0.5">0.00 ct</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">સ્ટોક પડતર (@ ₹50)</span>
+              <p id="app4StockCost" class="text-base font-bold text-amber-300 mt-0.5">₹0</p>
+            </div>
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <span class="text-slate-400 text-[11px]">લઘુત્તમ વેચાણ મૂલ્ય (@ ₹70)</span>
+              <p id="app4StockAt70" class="text-base font-bold text-emerald-400 mt-0.5">₹0</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400 mt-4 border-t border-slate-800/80 pt-2 flex items-center justify-between">
+          <span>₹૫૦ ની પડતર સામે કમલેશભાઈ ઓછામાં ઓછા ₹૭૦ લેખે બજારમાં વેચે છે.</span>
+          <span class="text-blue-400 font-semibold">Active</span>
+        </p>
+      </div>
+
+    </div>
+
+    <!-- PARTNERS UPAD BREAKDOWN (3 PARTNERS SPECIFIED BY KAMLESHBHAI) -->
+    <div class="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="users-2" class="w-5 h-5 text-amber-400"></i>
+          <h2 class="font-bold text-white text-sm sm:text-base">ભાગીદારોનો અંગત ઉપાડ (3 Partners Upad Breakdown)</h2>
+        </div>
+        <span class="text-xs text-slate-400">ફેક્ટરી ખાતાવહીમાંથી લાઈવ</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
+        <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">કમલેશભાઈ ઉપાડ</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">Partner 1</span>
+          </div>
+          <p id="upadKamlesh" class="text-xl font-bold text-white mt-1">₹0</p>
+        </div>
+
+        <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">પપ્પાશ્રી ઉપાડ</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Partner 2</span>
+          </div>
+          <p id="upadPappa" class="text-xl font-bold text-amber-400 mt-1">₹0</p>
+        </div>
+
+        <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">શૈલેષભાઈ ઉપાડ</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">Partner 3</span>
+          </div>
+          <p id="upadShailesh" class="text-xl font-bold text-cyan-400 mt-1">₹0</p>
+        </div>
+
+        <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">મેનેજર પગાર (દિનેશ)</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">Manager</span>
+          </div>
+          <p id="pagarDinesh" class="text-xl font-bold text-purple-300 mt-1">₹0</p>
+        </div>
+
+        <div class="bg-slate-900/80 p-4 rounded-xl border border-amber-500/40 bg-gradient-to-br from-amber-950/20 to-slate-900">
+          <div class="flex items-center justify-between">
+            <span class="text-amber-300 font-semibold">કુલ ઉપાડ (3 Partners)</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">Total</span>
+          </div>
+          <p id="upadTotal" class="text-xl font-black text-amber-400 mt-1">₹0</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUICK DIRECT LINKS FOOTER -->
+    <div class="glass-card rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+        <span class="text-slate-300 font-semibold">KRISHNASHRAY JEWELS • Navsari, Gujarat (Mo. 9712991507)</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/app1" class="text-cyan-400 hover:underline">App 1 (અંદાજિત)</a>
+        <span class="text-slate-600">•</span>
+        <a href="/app2" class="text-emerald-400 hover:underline">App 2 (રિયલ રિઝલ્ટ)</a>
+        <span class="text-slate-600">•</span>
+        <a href="/app3" class="text-purple-400 hover:underline">App 3 (યુનિટ ખર્ચ)</a>
+        <span class="text-slate-600">•</span>
+        <a href="/app4" class="text-blue-400 hover:underline">App 4 (ટ્રેડિંગ & સેલ્સ)</a>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: 1-CLICK DRILL-DOWN BUCKET DETAIL MODAL            -->
+  <!-- ======================================================== -->
+  <div id="modalBucketDetail" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-slate-700 w-full max-w-3xl rounded-2xl p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 id="bucketModalTitle" class="font-bold text-white text-base flex items-center gap-2">
+            <span>વિગતવાર ખાતાવહી</span>
+          </h3>
+          <p id="bucketModalNotes" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="bucketModalTotal" class="text-base font-black text-amber-400">₹0</span>
+          <button onclick="closeModal('modalBucketDetail')" class="text-slate-400 hover:text-white text-lg">✕</button>
+        </div>
+      </div>
+
+      <div id="bucketModalBody" class="space-y-3 text-xs">
+        <!-- Dynamic content injected here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: ADD NEW FIXED ASSET (મિલકત & મશીનરી ઉમેરો)       -->
+  <!-- ======================================================== -->
+  <div id="modalAddAsset" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-amber-400"></i>
+          <span>નવી મિલકત / મશીનરી ઉમેરો (Add Fixed Asset)</span>
+        </h3>
+        <button onclick="closeModal('modalAddAsset')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <form onsubmit="submitAddAsset(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">તારીખ</label>
+          <input type="date" id="assetDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">મિલકત / મશીનનું નામ</label>
+          <input type="text" id="assetName" required placeholder="દા.ત. નવી ઓફિસ, સરીન મશીન, 4P મશીન, લેસર" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">કેટેગરી</label>
+            <select id="assetCategory" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="Property">Property (ઓફિસ / જમીન)</option>
+              <option value="Machinery">Machinery (મશીનરી)</option>
+              <option value="Vehicle">Vehicle (વાહન)</option>
+              <option value="Equipment">Equipment (સાધનો)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">કિંમત / રકમ (₹)</label>
+            <input type="number" step="1000" id="assetAmount" required placeholder="₹ રકમ" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-amber-400 font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">સ્થળ / લોકેશન</label>
+          <input type="text" id="assetLocation" value="Navsari Office" placeholder="Navsari Office / Surat Office / Factory" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="assetNotes" placeholder="વધારાની વિગત" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="w-full py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 text-white font-bold rounded-xl shadow transition">
+            મિલકત ઉમેરો (Save Asset)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- MODAL: NAVSARI / SURAT SAFE CASH DEPOSIT / TRANSFER -->
+  <div id="modalSafeCash" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="glass-card bg-slate-900 border border-cyan-500/50 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm">🏦 નવસારી & સુરત સેફ કેશ મેનેજમેન્ટ</h3>
+        <button onclick="closeModal('modalSafeCash')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="submitSafeCash(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="safeDate" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-cyan-300 mb-1 font-bold">પ્રક્રિયા (Action)</label>
+            <select id="safeAction" onchange="onSafeActionChange()" class="w-full bg-slate-950 border border-cyan-700/60 rounded-lg p-2 text-cyan-300 font-bold">
+              <option value="deposit">સેફમાં રોકડ જમા કરો (Deposit)</option>
+              <option value="transfer">સેફ ટ્રાન્સફર (સુરત ⇄ નવસારી)</option>
+              <option value="withdraw">સેફમાંથી રોકડ ઉપાડો (Withdraw)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div id="safeFromWrap" class="hidden">
+            <label class="block text-slate-400 mb-1">કયા સેફમાંથી? (From)</label>
+            <select id="safeFrom" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="surat_safe">🏢 સુરત સેફ (Surat Safe)</option>
+              <option value="navsari_safe">🏠 નવસારી સેફ (Navsari Safe)</option>
+            </select>
+          </div>
+          <div id="safeToWrap" class="col-span-2">
+            <label id="safeToLabel" class="block text-slate-400 mb-1">કયો સેફ? (Safe Location)</label>
+            <select id="safeTo" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="navsari_safe">🏠 નવસારી સેફ (Navsari Safe)</option>
+              <option value="surat_safe">🏢 સુરત સેફ (Surat Safe)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-emerald-400 mb-1 font-bold">રકમ (Amount ₹)</label>
+          <input type="number" step="1" id="safeAmount" required placeholder="દા.ત. 200000" class="w-full bg-slate-950 border border-emerald-600/60 rounded-lg p-2 text-emerald-300 font-bold text-sm">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="safeNotes" placeholder="ઓપનિંગ રોકડ / સુરતથી નવસારી મોકલ્યા..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+        <div class="pt-2">
+          <button type="submit" class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl shadow">સેફ એન્ટ્રી સેવ કરો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    let cachedBreakdown = null;
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function openAddAssetModal() {
+      document.getElementById('assetDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('modalAddAsset').classList.remove('hidden');
+    }
+
+    async function loadPortfolioData() {
+      try {
+        // 1. Executive Summary
+        const res = await fetch('/api/portfolio/summary');
+        const data = await res.json();
+        
+        const rough = data.rough_purchase || {};
+        const factory = data.factory_production || {};
+        const soldKV = data.sold_to_kamlesh || {};
+        const karigar = data.karigar_and_unit || {};
+        const upad = data.partners_upad || {};
+        const trading = data.kamlesh_trading || {};
+
+        document.getElementById('topRoughAmount').innerText = '₹' + Number(rough.total_amount || 0).toLocaleString('en-IN');
+        document.getElementById('topRoughSub').innerText = `${rough.total_lots || 0} Lots | ${rough.total_carats || 0} ct`;
+
+        document.getElementById('topTransferCost').innerText = '₹' + Number(soldKV.total_cost_at_50 || 0).toLocaleString('en-IN');
+        document.getElementById('topTransferSub').innerText = `${soldKV.pcs || 0} Pcs | ${soldKV.carats || 0} ct`;
+
+        document.getElementById('topKarigarPending').innerText = '₹' + Number(karigar.pending_due || 0).toLocaleString('en-IN');
+        document.getElementById('topKarigarSub').innerText = `કામ: ₹${Number(karigar.total_work_done || 0).toLocaleString('en-IN')} | ચૂકવ્યા: ₹${Number(karigar.total_paid || 0).toLocaleString('en-IN')}`;
+
+        document.getElementById('topMarketUgharani').innerText = '₹' + Number(trading.pending_ugharani || 0).toLocaleString('en-IN');
+        document.getElementById('topSalesSub').innerText = `વેચાણ: ₹${Number(trading.total_sales || 0).toLocaleString('en-IN')} | જમા: ₹${Number(trading.received_cash || 0).toLocaleString('en-IN')}`;
+
+        // App 1
+        document.getElementById('app1Lots').innerText = rough.total_lots || 0;
+        document.getElementById('app1Carats').innerText = (rough.total_carats || 0) + ' ct';
+        document.getElementById('app1Amount').innerText = '₹' + Number(rough.total_amount || 0).toLocaleString('en-IN');
+        const avgRate = rough.total_carats > 0 ? Math.round(rough.total_amount / rough.total_carats) : 0;
+        document.getElementById('app1AvgRate').innerText = '₹' + avgRate.toLocaleString('en-IN') + '/ct';
+
+        // App 2
+        document.getElementById('app2PolishPcs').innerText = (factory.ready_pcs || 0) + ' pcs';
+        document.getElementById('app2PolishCarats').innerText = (factory.ready_carats || 0) + ' ct';
+        document.getElementById('app2SoldToKamlesh').innerText = `${soldKV.lots || 0} Lots (₹${Number(soldKV.total_cost_at_50 || 0).toLocaleString('en-IN')})`;
+        document.getElementById('app2FactoryLabour').innerText = '₹' + Number(factory.factory_labour_earned || 0).toLocaleString('en-IN');
+
+        // App 3
+        document.getElementById('app3WorkDone').innerText = '₹' + Number(karigar.total_work_done || 0).toLocaleString('en-IN');
+        document.getElementById('app3TotalPaid').innerText = '₹' + Number(karigar.total_paid || 0).toLocaleString('en-IN');
+        document.getElementById('app3PendingDue').innerText = '₹' + Number(karigar.pending_due || 0).toLocaleString('en-IN');
+        document.getElementById('app3UnitExpenses').innerText = '₹' + Number(upad.office_kharch || 0).toLocaleString('en-IN');
+
+        // App 4
+        document.getElementById('app4StockPcs').innerText = (trading.stock_pcs || 0) + ' pcs';
+        document.getElementById('app4StockCarats').innerText = (trading.stock_carats || 0) + ' ct';
+        document.getElementById('app4StockCost').innerText = '₹' + Number(trading.stock_cost_value || 0).toLocaleString('en-IN');
+        document.getElementById('app4StockAt70').innerText = '₹' + Number(trading.min_market_value_at_70 || 0).toLocaleString('en-IN');
+
+        // Partners Upad
+        document.getElementById('upadKamlesh').innerText = '₹' + Number(upad.kamlesh || 0).toLocaleString('en-IN');
+        document.getElementById('upadPappa').innerText = '₹' + Number(upad.pappa || 0).toLocaleString('en-IN');
+        document.getElementById('upadShailesh').innerText = '₹' + Number(upad.shailesh || 0).toLocaleString('en-IN');
+        document.getElementById('pagarDinesh').innerText = '₹' + Number(upad.dinesh_manager_pagar || 0).toLocaleString('en-IN');
+        document.getElementById('upadTotal').innerText = '₹' + Number(upad.total || 0).toLocaleString('en-IN');
+
+        // 2. Master Capital Allocation Breakdown (7 Buckets & Financial Health)
+        await loadCapitalBreakdown();
+
+      } catch (err) {
+        console.error("Portfolio load failed:", err);
+      }
+    }
+
+    async function loadCapitalBreakdown() {
+      try {
+        const res = await fetch('/api/portfolio/capital_breakdown');
+        if (!res.ok) return;
+        const data = await res.json();
+        cachedBreakdown = data;
+
+        // Total Bhandol Display
+        document.getElementById('totalBhandolDisplay').innerText = '₹' + Number(data.total_bhandol || 0).toLocaleString('en-IN');
+
+        // Financial Health & Suggestions
+        const fh = data.financial_health || {};
+        const isPos = fh.status === 'positive';
+        const card = document.getElementById('financialHealthCard');
+        const badge = document.getElementById('finBadge');
+        const netPos = document.getElementById('finNetPosition');
+        const msg = document.getElementById('finMessage');
+        const suggList = document.getElementById('finSuggestions');
+
+        if (isPos) {
+          card.className = "glass-card rounded-2xl p-4 sm:p-5 border transition shadow-xl space-y-3 bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900 border-emerald-500/40";
+          badge.className = "px-2.5 py-1 rounded-lg text-xs font-bold border bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+        } else {
+          card.className = "glass-card rounded-2xl p-4 sm:p-5 border transition shadow-xl space-y-3 bg-gradient-to-r from-rose-950/40 via-slate-900 to-slate-900 border-rose-500/40";
+          badge.className = "px-2.5 py-1 rounded-lg text-xs font-bold border bg-rose-500/20 text-rose-300 border-rose-500/40";
+        }
+
+        badge.innerText = fh.badge || (isPos ? '✅ Right Track' : '⚠️ Alert');
+        netPos.innerText = `કંપની નેટ પોઝિશન: ${fh.net_position >= 0 ? '+' : ''}₹${Number(fh.net_position || 0).toLocaleString('en-IN')}`;
+        msg.innerText = fh.message || '';
+        suggList.innerHTML = (fh.suggestions || []).map(s => `<li>${s}</li>`).join('');
+
+        // 7 Bucket Cards
+        const b = data.buckets || {};
+        
+        // 1. Assets
+        const fa = b.fixed_assets || {};
+        document.getElementById('bucketAssetsTotal').innerText = '₹' + Number(fa.total || 0).toLocaleString('en-IN');
+        document.getElementById('bucketAssetsSub').innerText = `${(fa.items || []).length} અસ્કયામતો (ઓફિસ & મશીનરી)`;
+
+        // 2. Rough on Hand
+        const roh = b.rough_on_hand || {};
+        document.getElementById('bucketRoughTotal').innerText = '₹' + Number(roh.total || 0).toLocaleString('en-IN');
+        document.getElementById('bucketRoughSub').innerText = `${roh.lots_count || 0} Lots | ${roh.carats || 0} ct`;
+
+        // 3. WIP Labour
+        const wip = b.wip_running_labour || {};
+        document.getElementById('bucketWipTotal').innerText = '₹' + Number(wip.total || 0).toLocaleString('en-IN');
+
+        // 4. Polish Stock @ 70
+        const st = b.polish_stock_at_70 || {};
+        document.getElementById('bucketStockTotal').innerText = '₹' + Number(st.total || 0).toLocaleString('en-IN');
+        document.getElementById('bucketStockSub').innerText = `${st.pcs || 0} pcs | ${st.carats || 0} ct (@ ₹70)`;
+
+        // 5. Market Receivables
+        const mr = b.market_receivables || {};
+        document.getElementById('bucketReceivablesTotal').innerText = '₹' + Number(mr.total || 0).toLocaleString('en-IN');
+        document.getElementById('bucketReceivablesSub').innerText = `${mr.unpaid_count || 0} પાર્ટીઓ પાસેથી લેવાના બાકી`;
+
+        // 6. Partners Upad
+        const pu = b.partners_upad || {};
+        document.getElementById('bucketUpadTotal').innerText = '₹' + Number(pu.total || 0).toLocaleString('en-IN');
+
+        // 7. Cash & Safes
+        const cs = b.cash_and_safes || {};
+        document.getElementById('bucketCashTotal').innerText = '₹' + Number(cs.total || 0).toLocaleString('en-IN');
+        document.getElementById('bucketSuratSafe').innerText = `સુરત સેફ (50%): ₹${Number(cs.surat_safe || 0).toLocaleString('en-IN')}`;
+        document.getElementById('bucketNavsariSafe').innerText = `નવસારી સેફ (50%): ₹${Number(cs.navsari_safe || 0).toLocaleString('en-IN')}`;
+
+      } catch (err) {
+        console.error("Capital breakdown error:", err);
+      }
+    }
+
+    function openBucketModal(bucketKey) {
+      if (!cachedBreakdown || !cachedBreakdown.buckets) return;
+      const b = cachedBreakdown.buckets[bucketKey];
+      if (!b) return;
+
+      const titleEl = document.getElementById('bucketModalTitle');
+      const notesEl = document.getElementById('bucketModalNotes');
+      const totalEl = document.getElementById('bucketModalTotal');
+      const bodyEl = document.getElementById('bucketModalBody');
+
+      titleEl.innerText = b.title || 'વિગત';
+      totalEl.innerText = 'કુલ: ₹' + Number(b.total || 0).toLocaleString('en-IN');
+      notesEl.innerText = b.notes || 'સંપૂર્ણ આઇટમોની યાદી:';
+
+      if (bucketKey === 'fixed_assets') {
+        const items = b.items || [];
+        bodyEl.innerHTML = `
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-slate-400">કુલ નોંધાયેલ મશીનરી & મિલકત (${items.length})</span>
+            <button onclick="closeModal('modalBucketDetail'); openAddAssetModal();" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded text-xs font-bold">+ નવી ઉમેરો</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="text-slate-400 border-b border-slate-800">
+                <tr class="py-1">
+                  <th class="py-2">નામ (Asset Name)</th>
+                  <th>કેટેગરી</th>
+                  <th>સ્થળ (Location)</th>
+                  <th>તારીખ</th>
+                  <th class="text-amber-400">કિંમત (Amount ₹)</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800">
+                ${items.map(a => `
+                  <tr>
+                    <td class="py-2 font-bold text-white">${a.asset_name}</td>
+                    <td class="text-slate-300">${a.category || '-'}</td>
+                    <td class="text-slate-400">${a.location || 'Factory'}</td>
+                    <td class="text-slate-400">${a.date || '-'}</td>
+                    <td class="font-bold text-amber-400">₹${Number(a.amount || 0).toLocaleString('en-IN')}</td>
+                    <td>
+                      <button onclick="deleteAsset(${a.id})" class="text-rose-400 hover:text-rose-300 font-bold text-[11px]">Delete</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (bucketKey === 'market_receivables') {
+        const items = b.items || [];
+        bodyEl.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="text-slate-400 border-b border-slate-800">
+                <tr class="py-1">
+                  <th class="py-2">ગ્રાહક / પાર્ટી</th>
+                  <th>તારીખ</th>
+                  <th>મુદત</th>
+                  <th>કેરેટ</th>
+                  <th>કુલ બિલ</th>
+                  <th class="text-rose-400">લેવાના બાકી</th>
+                  <th>WhatsApp</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800">
+                ${items.map(s => {
+                  const bal = s.balance_amount || 0;
+                  return `
+                    <tr>
+                      <td class="py-2 font-bold text-white">${s.customer_party || '-'}</td>
+                      <td class="text-slate-400">${s.date || '-'}</td>
+                      <td class="text-slate-400">${s.terms_days || 30} days (${s.due_date || '-'})</td>
+                      <td class="text-cyan-400 font-semibold">${s.carats || 0} ct</td>
+                      <td class="text-slate-300">₹${Number(s.total_amount || 0).toLocaleString('en-IN')}</td>
+                      <td class="font-black text-rose-400">₹${Number(bal).toLocaleString('en-IN')}</td>
+                      <td>
+                        <button onclick="sendReminder('${s.customer_party}', ${bal}, '${s.due_date || s.date}')" class="px-2 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-[10px] font-bold">
+                          💬 તકાદો
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (bucketKey === 'rough_on_hand') {
+        const items = b.items || [];
+        bodyEl.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2">Lot No</th>
+                  <th>તારીખ</th>
+                  <th>વેચનાર પાર્ટી</th>
+                  <th>રફ વજન</th>
+                  <th>ભાવ/કેરેટ</th>
+                  <th class="text-cyan-400">કુલ રફ રકમ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800">
+                ${items.map(r => `
+                  <tr>
+                    <td class="py-2 font-bold text-white">${r.lot_no}</td>
+                    <td class="text-slate-400">${r.date || '-'}</td>
+                    <td class="text-slate-300">${r.party_name || '-'}</td>
+                    <td class="text-cyan-400 font-semibold">${r.rough_carat || 0} ct</td>
+                    <td class="text-slate-300">₹${Number(r.rough_rate || 0).toLocaleString('en-IN')}</td>
+                    <td class="font-bold text-cyan-400">₹${Number(r.total_rough_amount || 0).toLocaleString('en-IN')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (bucketKey === 'polish_stock_at_70') {
+        const items = b.items || [];
+        bodyEl.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2">Lot No</th>
+                  <th>હાજર નંગ</th>
+                  <th>હાજર કેરેટ</th>
+                  <th>પડતર @ ₹50</th>
+                  <th class="text-emerald-400">મૂલ્ય @ ₹70 Rule</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800">
+                ${items.map(inv => {
+                  const remPcs = inv.remaining_pcs || 0;
+                  const remCt = inv.remaining_carat || 0;
+                  const c50 = remPcs * ((inv.rough_cost_share || 0) + (inv.labour_cost_per_pc || 50));
+                  const v70 = c50 + (remPcs * 20);
+                  return `
+                    <tr>
+                      <td class="py-2 font-bold text-white">${inv.lot_no}</td>
+                      <td class="text-slate-200 font-bold">${remPcs} pcs</td>
+                      <td class="text-cyan-400 font-semibold">${remCt} ct</td>
+                      <td class="text-slate-300">₹${Math.round(c50).toLocaleString('en-IN')}</td>
+                      <td class="font-black text-emerald-400">₹${Math.round(v70).toLocaleString('en-IN')}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (bucketKey === 'partners_upad') {
+        const pu = b;
+        bodyEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <span class="text-slate-400">કમલેશભાઈ ઉપાડ</span>
+              <p class="text-lg font-black text-blue-400 mt-1">₹${Number(pu.kamlesh || 0).toLocaleString('en-IN')}</p>
+            </div>
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <span class="text-slate-400">પપ્પાશ્રી ઉપાડ</span>
+              <p class="text-lg font-black text-amber-400 mt-1">₹${Number(pu.pappa || 0).toLocaleString('en-IN')}</p>
+            </div>
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <span class="text-slate-400">શૈલેષભાઈ ઉપાડ</span>
+              <p class="text-lg font-black text-cyan-400 mt-1">₹${Number(pu.shailesh || 0).toLocaleString('en-IN')}</p>
+            </div>
+          </div>
+        `;
+      } else if (bucketKey === 'cash_and_safes') {
+        const cs = b;
+        bodyEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center">
+                <span class="text-slate-400">સુરત સેફ (Surat Safe)</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">50%</span>
+              </div>
+              <p class="text-xl font-black text-cyan-400 mt-2">₹${Number(cs.surat_safe || 0).toLocaleString('en-IN')}</p>
+              <span class="text-[10px] text-slate-500">હીરા બજાર રોકડ સિલક</span>
+            </div>
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center">
+                <span class="text-slate-400">નવસારી સેફ (Navsari Safe)</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">50%</span>
+              </div>
+              <p class="text-xl font-black text-emerald-400 mt-2">₹${Number(cs.navsari_safe || 0).toLocaleString('en-IN')}</p>
+              <span class="text-[10px] text-slate-500">મેન્યુફેક્ચરિંગ કારખાનું સિલક</span>
+            </div>
+          </div>
+        `;
+      } else {
+        bodyEl.innerHTML = `<p class="text-slate-400">${b.notes || 'વિગત હાજર નથી.'}</p>`;
+      }
+
+      document.getElementById('modalBucketDetail').classList.remove('hidden');
+    }
+
+    async function submitAddAsset(e) {
+      e.preventDefault();
+      const payload = {
+        date: document.getElementById('assetDate').value,
+        asset_name: document.getElementById('assetName').value,
+        category: document.getElementById('assetCategory').value,
+        amount: parseFloat(document.getElementById('assetAmount').value) || 0,
+        location: document.getElementById('assetLocation').value,
+        notes: document.getElementById('assetNotes').value,
+        user_name: 'Kamlesh Dobariya'
+      };
+
+      try {
+        const res = await fetch('/api/portfolio/assets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          closeModal('modalAddAsset');
+          await loadPortfolioData();
+          alert('નવી મિલકત / મશીનરી સફળતાપૂર્વક ઉમેરાઈ ગઈ!');
+        } else {
+          alert('મિલકત ઉમેરવામાં ભૂલ આવી.');
+        }
+        await loadUnitCost();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function loadUnitCost() {
+      try {
+        const month = document.getElementById('unitCostMonthSelect').value || '2026-11';
+        const res = await fetch(`/api/portfolio/unit_cost?month=${month}`);
+        const u = await res.json();
+        document.getElementById('ucPieces').textContent = `${(u.pieces_used || 0).toLocaleString('en-IN')} pcs`;
+        document.getElementById('ucPiecesSub').textContent = u.is_using_actual ? 'અસલ તૈયાર નંગ (App 2)' : 'અંદાજિત નંગ (App 1)';
+        document.getElementById('ucKarigar').textContent = `₹${Math.round(u.karigar_labour_work || 0).toLocaleString('en-IN')}`;
+        document.getElementById('ucKarigarPaid').textContent = `ચૂકવેલ: ₹${Math.round(u.karigar_labour_paid || 0).toLocaleString('en-IN')}`;
+        document.getElementById('ucBills').textContent = `₹${Math.round(u.factory_bills || 0).toLocaleString('en-IN')}`;
+        document.getElementById('ucPerDiamond').textContent = `₹${(u.cost_per_diamond || 0).toLocaleString('en-IN')} / નંગ`;
+        document.getElementById('ucTotalCost').textContent = `કુલ મજૂરી+ખર્ચ: ₹${Math.round(u.total_mfg_cost || 0).toLocaleString('en-IN')}`;
+        document.getElementById('ucInsight').textContent = u.insight || '';
+      } catch (err) {
+        console.error("Failed to load unit cost:", err);
+      }
+    }
+
+    async function deleteAsset(id) {
+      if (!confirm('શું તમે આ મિલકત/મશીનરી ડિલીટ કરવા માંગો છો?')) return;
+      try {
+        const res = await fetch(`/api/portfolio/assets/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          closeModal('modalBucketDetail');
+          await loadPortfolioData();
+          alert('મિલકત સફળતાપૂર્વક ડિલીટ થઈ ગઈ.');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function sendReminder(party, amount, dueDate) {
+      const msg = `જય શ્રી કૃષ્ણ ${party} જી 🙏 કૃષ્ણઆશ્રય જ્વેલ્સમાંથી કમલેશભાઈ ડોબરિયા (Mo. 9712991507). આપના હીરાના બિલની બાકી રકમ ₹${amount.toLocaleString('en-IN')} ની મુદત (${dueDate}) થઈ ગઈ છે. કૃપા કરીને રકમ જમા કરવા વિનંતી. આભાર.`;
+      const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadPortfolioData();
+    });
+
+    function openSafeCashModal() {
+      document.getElementById('safeDate').value = new Date().toISOString().split('T')[0];
+      onSafeActionChange();
+      document.getElementById('modalSafeCash').classList.remove('hidden');
+    }
+
+    function onSafeActionChange() {
+      const act = document.getElementById('safeAction').value;
+      const fromWrap = document.getElementById('safeFromWrap');
+      const toWrap = document.getElementById('safeToWrap');
+      const toLbl = document.getElementById('safeToLabel');
+      if (act === 'transfer') {
+        fromWrap.classList.remove('hidden');
+        toWrap.className = '';
+        toLbl.textContent = 'કયા સેફમાં? (To Safe)';
+      } else {
+        fromWrap.classList.add('hidden');
+        toWrap.className = 'col-span-2';
+        toLbl.textContent = act === 'deposit' ? 'કયા સેફમાં જમા કરવી?' : 'કયા સેફમાંથી ઉપાડવી?';
+      }
+    }
+
+    async function submitSafeCash(e) {
+      e.preventDefault();
+      const act = document.getElementById('safeAction').value;
+      const toVal = document.getElementById('safeTo').value;
+      const fromVal = act === 'transfer' ? document.getElementById('safeFrom').value : toVal;
+      const payload = {
+        date: document.getElementById('safeDate').value,
+        action: act,
+        from_safe: fromVal,
+        to_safe: toVal,
+        amount: parseFloat(document.getElementById('safeAmount').value) || 0,
+        notes: document.getElementById('safeNotes').value.trim(),
+        user_name: 'Kamlesh Dobariya'
+      };
+      try {
+        const res = await fetch('/api/portfolio/safe_cash', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || 'Error saving safe cash');
+        closeModal('modalSafeCash');
+        alert('✅ નવસારી / સુરત સેફ કેશ અપડેટ થઈ ગઈ!');
+        await loadPortfolioData();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+  </script>
+</body>
+</html>
