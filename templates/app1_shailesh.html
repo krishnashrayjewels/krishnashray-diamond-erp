@@ -4,8 +4,82 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>App 1: અંદાજિત રફ ડિપાર્ટમેન્ટ (Shailesh)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.tailwindcss.com">
+    function onModalYieldPctChange() {
+      const ct = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const y = parseFloat(document.getElementById('lotYieldPct').value) || 0;
+      if (ct > 0 && y > 0) {
+        document.getElementById('lotEstPolish').value = (ct * y / 100).toFixed(2);
+      }
+      calcModalLive();
+    }
+
+    function onModalEstPolishChange() {
+      const ct = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const pol = parseFloat(document.getElementById('lotEstPolish').value) || 0;
+      if (ct > 0 && pol > 0) {
+        document.getElementById('lotYieldPct').value = ((pol / ct) * 100).toFixed(1);
+      }
+      calcModalLive();
+    }
+
+    function onEditModalYieldPctChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const y = parseFloat(document.getElementById('editLotYieldPct').value) || 0;
+      if (ct > 0 && y > 0) {
+        document.getElementById('editLotEstPolish').value = (ct * y / 100).toFixed(2);
+      }
+      calcEditModalLive();
+    }
+
+    function onEditModalEstPolishChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const pol = parseFloat(document.getElementById('editLotEstPolish').value) || 0;
+      if (ct > 0 && pol > 0) {
+        document.getElementById('editLotYieldPct').value = ((pol / ct) * 100).toFixed(1);
+      }
+      calcEditModalLive();
+    }
+    
+  </script>
+  <script src="https://unpkg.com/lucide@latest">
+    function onModalYieldPctChange() {
+      const ct = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const y = parseFloat(document.getElementById('lotYieldPct').value) || 0;
+      if (ct > 0 && y > 0) {
+        document.getElementById('lotEstPolish').value = (ct * y / 100).toFixed(2);
+      }
+      calcModalLive();
+    }
+
+    function onModalEstPolishChange() {
+      const ct = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const pol = parseFloat(document.getElementById('lotEstPolish').value) || 0;
+      if (ct > 0 && pol > 0) {
+        document.getElementById('lotYieldPct').value = ((pol / ct) * 100).toFixed(1);
+      }
+      calcModalLive();
+    }
+
+    function onEditModalYieldPctChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const y = parseFloat(document.getElementById('editLotYieldPct').value) || 0;
+      if (ct > 0 && y > 0) {
+        document.getElementById('editLotEstPolish').value = (ct * y / 100).toFixed(2);
+      }
+      calcEditModalLive();
+    }
+
+    function onEditModalEstPolishChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const pol = parseFloat(document.getElementById('editLotEstPolish').value) || 0;
+      if (ct > 0 && pol > 0) {
+        document.getElementById('editLotYieldPct').value = ((pol / ct) * 100).toFixed(1);
+      }
+      calcEditModalLive();
+    }
+    
+  </script>
   <style>
     body { background-color: #0b0f19; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.4); }
@@ -225,8 +299,8 @@
   </main>
 
   <!-- MODAL: ADD ANDAJIT ROUGH LOT -->
-  <div id="newLotModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="glass-card rounded-2xl w-full max-w-lg border border-cyan-600/50 p-5 space-y-4 shadow-2xl bg-slate-900">
+  <div id="newLotModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="glass-card rounded-2xl w-full max-w-lg border border-cyan-600/50 p-5 space-y-4 shadow-2xl bg-slate-900 max-h-[90vh] overflow-y-auto my-auto">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div class="flex items-center space-x-2">
           <div class="w-8 h-8 rounded-xl bg-cyan-950 border border-cyan-600 text-cyan-400 flex items-center justify-center font-bold text-xs">
@@ -284,15 +358,21 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
           <div>
-            <label class="text-[11px] font-semibold text-amber-400">Est. Polish Weight (તૈયાર વજન ct)</label>
-            <input type="number" step="0.01" id="lotEstPolish" oninput="calcModalLive()" required placeholder="30.00" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl p-2 text-xs text-amber-300 font-bold">
+            <label class="text-[11px] font-semibold text-cyan-400">Yield % (વજનની ટકાવારી %)</label>
+            <input type="number" step="0.1" id="lotYieldPct" oninput="onModalYieldPctChange()" value="30.0" placeholder="30.0" class="w-full bg-slate-950 border border-cyan-500/60 rounded-xl p-2 text-xs text-cyan-300 font-bold">
+            <span class="text-[9px] text-slate-400">દા.ત. 35% વજન આવશે</span>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-amber-400">Est. Polish Carats (તૈયાર વજન ct)</label>
+            <input type="number" step="0.01" id="lotEstPolish" oninput="onModalEstPolishChange()" required placeholder="30.00" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl p-2 text-xs text-amber-300 font-bold">
             <span class="text-[9px] text-slate-400">અંદાજિત તૈયાર પોલિશ કેરેટ</span>
           </div>
           <div>
             <label class="text-[11px] font-semibold text-slate-300">Terms (મુદત દિવસ)</label>
             <input type="number" id="lotTerms" value="30" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+            <span class="text-[9px] text-slate-400">પેમેન્ટ મુદત</span>
           </div>
         </div>
 
@@ -331,8 +411,8 @@
 
 
   <!-- MODAL 2: EDIT ANDAJIT ROUGH LOT -->
-  <div id="editLotModalApp1" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="glass-card rounded-2xl w-full max-w-lg border border-amber-500/50 p-5 space-y-4 shadow-2xl bg-slate-900 max-h-[92vh] overflow-y-auto">
+  <div id="editLotModalApp1" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="glass-card rounded-2xl w-full max-w-lg border border-amber-500/50 p-5 space-y-4 shadow-2xl bg-slate-900 max-h-[92vh] overflow-y-auto max-h-[90vh] overflow-y-auto my-auto">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div class="flex items-center space-x-2">
           <div class="w-8 h-8 rounded-xl bg-amber-950 border border-amber-600 text-amber-400 flex items-center justify-center font-bold text-xs">
@@ -635,7 +715,10 @@
       document.getElementById('editLotRate').value = lot.rate;
       document.getElementById('editLotChhadti').value = lot.chhadti || 50;
       document.getElementById('editLotPieces').value = lot.pieces || lot.est_pcs || Math.round(lot.rough_carat * 50);
-      document.getElementById('editLotEstPolish').value = lot.est_polish_carat || (lot.rough_carat * 0.30).toFixed(2);
+      const pCt = lot.est_polish_carat || (lot.rough_carat * 0.30).toFixed(2);
+      document.getElementById('editLotEstPolish').value = pCt;
+      const rCt = parseFloat(lot.rough_carat) || 0;
+      document.getElementById('editLotYieldPct').value = (rCt > 0 ? ((pCt / rCt) * 100).toFixed(1) : (lot.est_yield_pct || 30.0));
       document.getElementById('editLotTerms').value = lot.terms_days || 30;
       document.getElementById('editReasonApp1').value = '';
 
@@ -648,7 +731,8 @@
       const chhadti = parseFloat(document.getElementById('editLotChhadti').value) || 50;
       if (ct > 0) {
         document.getElementById('editLotPieces').value = Math.round(ct * chhadti);
-        document.getElementById('editLotEstPolish').value = (ct * 0.30).toFixed(2);
+        const curY = parseFloat(document.getElementById('editLotYieldPct')?.value) || 30.0;
+        document.getElementById('editLotEstPolish').value = (ct * curY / 100).toFixed(2);
       }
       calcEditModalLive();
     }
@@ -940,6 +1024,43 @@
       }
     }
 
+  
+    function onModalYieldPctChange() {
+      const ct = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const y = parseFloat(document.getElementById('lotYieldPct').value) || 0;
+      if (ct > 0 && y > 0) {
+        document.getElementById('lotEstPolish').value = (ct * y / 100).toFixed(2);
+      }
+      calcModalLive();
+    }
+
+    function onModalEstPolishChange() {
+      const ct = parseFloat(document.getElementById('lotCarat').value) || 0;
+      const pol = parseFloat(document.getElementById('lotEstPolish').value) || 0;
+      if (ct > 0 && pol > 0) {
+        document.getElementById('lotYieldPct').value = ((pol / ct) * 100).toFixed(1);
+      }
+      calcModalLive();
+    }
+
+    function onEditModalYieldPctChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const y = parseFloat(document.getElementById('editLotYieldPct').value) || 0;
+      if (ct > 0 && y > 0) {
+        document.getElementById('editLotEstPolish').value = (ct * y / 100).toFixed(2);
+      }
+      calcEditModalLive();
+    }
+
+    function onEditModalEstPolishChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat').value) || 0;
+      const pol = parseFloat(document.getElementById('editLotEstPolish').value) || 0;
+      if (ct > 0 && pol > 0) {
+        document.getElementById('editLotYieldPct').value = ((pol / ct) * 100).toFixed(1);
+      }
+      calcEditModalLive();
+    }
+    
   </script>
 </body>
 </html>

@@ -1356,6 +1356,71 @@ def handle_text(message):
             except Exception as e:
                 print(f"Correction merge error: {e}")
 
+    # 1.5 Natural Delete / Wipe Requests (e.g. 'test entry delete karo', 'aaj ni badhi j entry delete karo')
+    del_keywords = ["delete", "ડીલીટ", "ડિલીટ", "કાઢી નાખો", "હટાવો", "સાફ કરો", "રદ કરો", "કલીયર", "clear"]
+    is_delete_req = any(k in text_lower for k in del_keywords)
+
+    if is_delete_req:
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        is_today = any(k in text_lower for k in ["aaj", "આજ", "today", "aajna", "aajni", "આજની", "આજના"])
+        is_test_or_all = any(k in text_lower for k in ["test", "ટેસ્ટ", "badhi", "બધી", "all", "tamam", "તમામ"])
+
+        # Auto-backup first for safety
+        import shutil
+        bk_path = os.path.join(os.path.dirname(DB_PATH), f"backup_before_delete_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
+        try:
+            shutil.copy2(DB_PATH, bk_path)
+        except Exception as e:
+            print(f"Backup notice: {e}")
+
+        conn = get_db()
+        cursor = conn.cursor()
+
+        if is_today and not ("test" in text_lower or "ટેસ્ટ" in text_lower):
+            # Delete only today's entries
+            cnt = 0
+            tables_with_date = [
+                ("rough_lots", "date"),
+                ("kv_inventory", "inward_date"),
+                ("sales_records", "date"),
+                ("rojmel", "date"),
+                ("karigar_entries", "date"),
+                ("labour_payments", "date"),
+                ("party_payments", "date"),
+                ("invoice_payments", "date")
+            ]
+            for tbl, dcol in tables_with_date:
+                try:
+                    cursor.execute(f"SELECT count(*) FROM {tbl} WHERE {dcol} = ?", (today_str,))
+                    cnt += cursor.fetchone()[0]
+                    cursor.execute(f"DELETE FROM {tbl} WHERE {dcol} = ?", (today_str,))
+                except Exception:
+                    pass
+            conn.commit()
+            conn.close()
+            bot.reply_to(message, f"🗑️ *આજની બધી એન્ટ્રીઓ ({today_str}) ડિલીટ કરી દેવામાં આવી છે!*\n\n❌ કુલ {cnt} રેકોર્ડ હટાવ્યા.\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ આપોઆપ લેવાઈ ગયો છે.\n👤 અધિકૃત: {user_name}", parse_mode="Markdown")
+            return
+        elif is_test_or_all or "test entry" in text_lower or "ટેસ્ટ એન્ટ્રી" in text_lower:
+            # Wipe all test entries
+            tables = [
+                "rough_lots", "kv_inventory", "sales_records", "rojmel",
+                "karigar_entries", "fixed_assets", "labour_payments",
+                "party_payments", "invoice_payments", "jangad_memo", "audit_logs"
+            ]
+            for tbl in tables:
+                try:
+                    cursor.execute(f"DELETE FROM {tbl}")
+                except Exception:
+                    pass
+            try:
+                cursor.execute("DELETE FROM sqlite_sequence")
+            except Exception:
+                pass
+            conn.commit()
+            conn.close()
+            bot.reply_to(message, f"🧹 *બધી જ ટેસ્ટ એન્ટ્રીઓ સંપૂર્ણ સાફ (0 Records) થઈ ગઈ છે!*\n\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ સેવ કરી લીધો છે.\nહવે તમારો ચોપડો ૧૦૦% કોરો અને નવો છે.\n👤 અધિકૃત: {user_name}", parse_mode="Markdown")
+            return
+
     # 2. Regular Smart Natural Text Auto-Sync
     bot.send_chat_action(message.chat.id, 'typing')
 

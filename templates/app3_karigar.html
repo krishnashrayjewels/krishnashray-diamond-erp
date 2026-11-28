@@ -200,9 +200,10 @@
           </h2>
           <p class="text-[10px] text-slate-400">4P, આઠપેલ, તળિયા, સારણ ખર્ચ, મેનેજર પગાર, GALAXY, પ્લાનિંગ, લેસર કટિંગની ૧-૧ લાઇન એન્ટ્રી</p>
         </div>
-        <div class="flex items-center gap-2">
-          <select id="processFilter" onchange="filterEntries()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
-            <option value="all">બધા જ કારીગર (All Karigars)</option>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="dailyKarigarSearch" oninput="filterEntries()" placeholder="🔍 કારીગરનું નામ શોધો (Search Karigar)..." class="bg-slate-900 border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none w-48 sm:w-56 font-semibold">
+          <select id="processFilter" onchange="filterEntries()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 font-semibold">
+            <option value="all">બધા જ ખાતા / કેટેગરી (All Processes)</option>
             <option value="તળિયા">તળિયા (Taliya)</option>
             <option value="આઠપેલ">આઠપેલ (Aathpel)</option>
             <option value="મથાળા">મથાળા (Mathala)</option>
@@ -800,8 +801,13 @@
     }
 
     function filterEntries() {
-      const proc = document.getElementById('processFilter').value;
-      const filtered = (proc === 'all') ? app3Entries : app3Entries.filter(e => e.process_type === proc);
+      const q = (document.getElementById('dailyKarigarSearch')?.value || '').trim().toLowerCase();
+      const proc = document.getElementById('processFilter')?.value || 'all';
+      const filtered = app3Entries.filter(e => {
+        const matchName = !q || (e.karigar_name && e.karigar_name.toLowerCase().includes(q)) || (e.notes && e.notes.toLowerCase().includes(q)) || (e.lot_no && e.lot_no.toLowerCase().includes(q));
+        const matchProc = (proc === 'all') || (e.process_type === proc);
+        return matchName && matchProc;
+      });
       renderEntriesTable(filtered);
     }
   </script>
