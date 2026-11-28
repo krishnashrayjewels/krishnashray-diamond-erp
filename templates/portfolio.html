@@ -66,14 +66,11 @@
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span>Refresh</span>
         </button>
-        <button onclick="openAddAssetModal()" class="flex items-center space-x-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-amber-950 transition">
-          <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-          <span>+ નવી મિલકત/મશીનરી</span>
-        </button>
-        <button onclick="openSafeCashModal()" class="flex items-center space-x-1.5 px-3.5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold shadow-lg transition">
-          <span>🏦 સેફ કેશ એન્ટ્રી (નવસારી/સુરત)</span>
-        </button>
-        <a href="/api/export/excel" class="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-950 transition">
+        <a href="/api/backup/download" class="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-950 transition" title="સંપૂર્ણ ડેટાબેઝ માસ્ટર બેકઅપ">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>બેકઅપ (.db)</span>
+        </a>
+        <a href="/api/backup/excel" class="flex items-center space-x-1.5 px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-teal-950 transition" title="બધા ખાતાઓ એક્સેલ શીટમાં">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
           <span>Excel Export</span>
         </a>

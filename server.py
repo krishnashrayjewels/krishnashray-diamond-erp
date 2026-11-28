@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
 from fastapi import FastAPI, HTTPException, Request, Depends, Query
-from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -1449,13 +1449,9 @@ def export_excel():
 
 # --- SERVE FRONTEND ---
 
-@app.get("/", response_class=HTMLResponse)
+@app.get("/")
 def serve_index():
-    index_file = os.path.join(os.path.dirname(__file__), "templates", "index.html")
-    if os.path.exists(index_file):
-        with open(index_file, "r", encoding="utf-8") as f:
-            return f.read()
-    return "<h1>Diamond ERP Web App is initializing... Please refresh.</h1>"
+    return RedirectResponse(url="/portfolio", status_code=302)
 
 @app.get("/app1", response_class=HTMLResponse)
 def serve_app1():

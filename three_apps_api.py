@@ -1692,7 +1692,7 @@ def download_database_backup():
         shutil.copy2(db_path, backup_file)
         return FileResponse(
             backup_file,
-            filename=f"Krishnashray_Jewels_DB_{datetime.now().strftime('%Y-%m-%d')}.db",
+            filename="Krishnashray_Jewels_Master_ERP.db",
             media_type="application/octet-stream"
         )
     except Exception as e:
@@ -1728,7 +1728,7 @@ def download_excel_backup():
         
         return FileResponse(
             export_path,
-            filename=f"Krishnashray_Jewels_ERP_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
+            filename="Krishnashray_Jewels_Master_ERP.xlsx",
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
     except Exception as e:
