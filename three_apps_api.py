@@ -71,6 +71,7 @@ class App4SaleUpdate(BaseModel):
     customer_city: Optional[str] = ""
     packet_marking: Optional[str] = ""
     broker_name: Optional[str] = ""
+    broker_mobile: Optional[str] = ""
     dalali_pct: Optional[float] = 1.0
     sale_type: Optional[str] = "cash_memo"
     notes: Optional[str] = ""
@@ -187,7 +188,29 @@ class App4SaleCreate(BaseModel):
     customer_city: Optional[str] = ""
     packet_marking: Optional[str] = ""
     broker_name: Optional[str] = ""
+    broker_mobile: Optional[str] = ""
     sale_type: Optional[str] = "cash_memo"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class App4MemoIssueReq(BaseModel):
+    date: str
+    party_name: str
+    party_mobile: Optional[str] = ""
+    broker_name: Optional[str] = ""
+    broker_mobile: Optional[str] = ""
+    lot_no: str
+    inventory_id: Optional[int] = None
+    pcs: int
+    carats: float
+    est_rate: float
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+class App4MemoReturnReq(BaseModel):
+    returned_pcs: int
+    returned_carats: float
+    return_date: str
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
 
@@ -1108,6 +1131,7 @@ def get_app4_sales():
         d["terms"] = d.get("terms_days") or 0
         d["total"] = total_amt
         d["broker"] = d.get("broker_name") or "-"
+        d["broker_mobile"] = d.get("broker_mobile") or ""
         d["party"] = d.get("customer_party") or ""
         d["customer_mobile"] = d.get("customer_mobile") or ""
         d["customer_city"] = d.get("customer_city") or ""
@@ -1151,14 +1175,14 @@ def create_app4_sale(req: App4SaleCreate):
     cursor.execute("""
         INSERT INTO sales_records (
             sale_type, invoice_no, lot_no, inventory_id, date, month_year,
-            customer_party, customer_city, broker_name, carats, pcs, rate_per_pc, rate_per_carat,
+            customer_party, customer_city, broker_name, broker_mobile, carats, pcs, rate_per_pc, rate_per_carat,
             total_amount, grand_total, terms_days, due_date,
             paid_amount, balance_amount, payment_status, notes, created_by,
             original_carats, billed_carats, tip_kapat_carats, dalali_pct, dalali_amount,
             net_in_hand_amount, actual_rate_per_carat, customer_mobile, packet_marking
         ) VALUES (
             ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
             0.0, ?, 'unpaid', ?, ?,
             ?, ?, ?, ?, ?,
@@ -1167,7 +1191,7 @@ def create_app4_sale(req: App4SaleCreate):
     """, (
         req.sale_type or "cash_memo", f"SALE-{datetime.now().strftime('%m%d%H%M%S')}",
         req.lot_no or "PARCEL", req.inventory_id, req.date, month_year,
-        req.customer_party, req.customer_city or "Surat", req.broker_name or "", orig_ct, pcs, rate_per_pc, rate_per_carat,
+        req.customer_party, req.customer_city or "Surat", req.broker_name or "", req.broker_mobile or "", orig_ct, pcs, rate_per_pc, rate_per_carat,
         total_amount, total_amount, req.terms_days or 30, due_date,
         total_amount, req.notes or f"Sale to {req.customer_party}", req.user_name,
         orig_ct, billed_ct, tip_ct, dalali_pct, dalali_amount,
@@ -1881,14 +1905,14 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
         total_amount = ?, grand_total = ?, dalali_pct = ?, dalali_amount = ?,
         net_in_hand_amount = ?, actual_rate_per_carat = ?, customer_party = ?,
         customer_mobile = ?, customer_city = ?, packet_marking = ?,
-        broker_name = ?, sale_type = ?, notes = ?, is_edited = 1,
+        broker_name = ?, broker_mobile = ?, sale_type = ?, notes = ?, is_edited = 1,
         edited_by = ?, edited_at = ?
     WHERE id = ?
     ''', (
         req.date, req.lot_no, orig_ct, billed_ct, tip_ct, pcs, rate_per_carat, rate_per_pc,
         total_amount, total_amount, dalali_pct, dalali_amount, net_in_hand, actual_rate_per_ct,
         req.customer_party, req.customer_mobile or "", req.customer_city or "", req.packet_marking or "",
-        req.broker_name or "", req.sale_type or "cash_memo", req.notes or "",
+        req.broker_name or "", req.broker_mobile or "", req.sale_type or "cash_memo", req.notes or "",
         req.edited_by or "Kamlesh Dobariya", edit_time, sale_id
     ))
     conn.commit()
@@ -2238,8 +2262,125 @@ def get_app4_ughrani_due():
             "party": d.get("customer_party") or "-",
             "mobile": d.get("customer_mobile") or "",
             "city": d.get("customer_city") or "",
+            "broker_name": d.get("broker_name") or "",
+            "broker_mobile": d.get("broker_mobile") or "",
+            "carats": float(d.get("billed_carats") or d.get("carats") or 0.0),
+            "rate_per_carat": float(d.get("rate_per_carat") or 0.0),
+            "pcs": int(d.get("pcs") or 0),
             "total": tot,
             "paid": paid,
             "balance": bal
         })
     return {"due_list": due_list, "total_pending": sum(x["balance"] for x in due_list)}
+
+
+# ==========================================
+# APP 4 JANGAD / MEMO ENDPOINTS
+# ==========================================
+
+@router.get("/api/app4/memos")
+def get_app4_memos():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM jangad_memo ORDER BY id DESC")
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    
+    today_dt = datetime.now()
+    today_str = today_dt.strftime("%Y-%m-%d")
+    
+    memos = []
+    for m in rows:
+        m_date_str = m.get("date") or today_str
+        try:
+            m_dt = datetime.strptime(m_date_str, "%Y-%m-%d")
+            days_out = (today_dt - m_dt).days
+        except Exception:
+            days_out = 0
+            
+        m["days_out"] = days_out
+        m["is_alert"] = (days_out >= 2 and m.get("status") == "out_on_memo")
+        memos.append(m)
+        
+    return {"memos": memos}
+
+@router.post("/api/app4/memos/issue")
+def issue_app4_memo(req: App4MemoIssueReq):
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    cursor.execute("SELECT COUNT(*) as count FROM jangad_memo")
+    count = cursor.fetchone()["count"]
+    memo_no = f"MEMO-{count + 1:04d}"
+    
+    total_val = round(req.carats * req.est_rate, 2)
+    
+    if req.inventory_id:
+        cursor.execute("SELECT remaining_pcs, remaining_carat FROM kv_inventory WHERE id = ?", (req.inventory_id,))
+        inv = cursor.fetchone()
+        if inv:
+            if (inv["remaining_pcs"] or 0) < req.pcs and req.pcs > 0:
+                conn.close()
+                raise HTTPException(status_code=400, detail=f"Stock has only {inv['remaining_pcs']} pcs, cannot issue {req.pcs} pcs on memo!")
+            new_pcs = max(0, (inv["remaining_pcs"] or 0) - req.pcs)
+            new_cts = max(0.0, round((inv["remaining_carat"] or 0.0) - req.carats, 2))
+            cursor.execute("UPDATE kv_inventory SET remaining_pcs = ?, remaining_carat = ? WHERE id = ?", (new_pcs, new_cts, req.inventory_id))
+            
+    cursor.execute("""
+        INSERT INTO jangad_memo (
+            memo_no, date, party_name, party_mobile, broker_name, broker_mobile,
+            lot_no, inventory_id, pcs, carats, est_rate, total_val, status, notes, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'out_on_memo', ?, ?)
+    """, (
+        memo_no, req.date, req.party_name, req.party_mobile or "", req.broker_name or "", req.broker_mobile or "",
+        req.lot_no, req.inventory_id, req.pcs, req.carats, req.est_rate, total_val, req.notes or "", req.user_name or "Kamlesh Dobariya"
+    ))
+    memo_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    
+    log_audit(
+        req.user_name or "Kamlesh Dobariya", "CREATE", "jangad_memo", str(memo_id),
+        f"Issued Memo {memo_no} to {req.party_name} ({req.pcs} pcs, {req.carats} ct @ est ₹{req.est_rate})"
+    )
+    return {"status": "success", "memo_id": memo_id, "memo_no": memo_no}
+
+@router.post("/api/app4/memos/{memo_id}/return")
+def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM jangad_memo WHERE id = ?", (memo_id,))
+    memo = cursor.fetchone()
+    if not memo:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Memo not found")
+        
+    m = dict(memo)
+    cursor.execute("""
+        UPDATE jangad_memo SET
+            returned_pcs = ?, returned_carats = ?, return_date = ?, status = 'returned',
+            notes = COALESCE(notes, '') || '\n' || ?
+        WHERE id = ?
+    """, (req.returned_pcs, req.returned_carats, req.return_date, req.notes or "Goods Returned to Stock", memo_id))
+    
+    if m.get("inventory_id"):
+        cursor.execute("UPDATE kv_inventory SET remaining_pcs = remaining_pcs + ?, remaining_carat = remaining_carat + ? WHERE id = ?",
+                       (req.returned_pcs, req.returned_carats, m["inventory_id"]))
+                       
+    conn.commit()
+    conn.close()
+    
+    log_audit(
+        req.user_name or "Kamlesh Dobariya", "UPDATE", "jangad_memo", str(memo_id),
+        f"Memo {m['memo_no']} returned by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct)"
+    )
+    return {"status": "success"}
+
+@router.post("/api/app4/memos/{memo_id}/mark_sold")
+def mark_app4_memo_sold(memo_id: int):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE jangad_memo SET status = 'sold' WHERE id = ?", (memo_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success"}

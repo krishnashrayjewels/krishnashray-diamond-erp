@@ -235,19 +235,82 @@ def send_reminder_messages(message):
     for r in rows:
         bal = r["balance_amount"] if r["balance_amount"] is not None else (r["grand_total"] or r["total_amount"])
         days = (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(r["due_date"], "%Y-%m-%d")).days
-        ref = r["invoice_no"] or f"Bill Due {r['due_date']}"
         party = r["customer_party"]
+        party_lower = party.lower()
+        is_amit = "amit" in party_lower and ("jain" in party_lower or "bhai" in party_lower or "kanpur" in party_lower)
+        broker = r["broker_name"] or ""
+        lot = r.get("packet_marking") or r.get("lot_no") or "PARCEL"
+        cts = r.get("billed_carats") or r.get("carats") or 0.0
+        rate = r.get("rate_per_carat") or 0.0
+
+        if is_amit:
+            clean_msg = (
+                f"Amitbhai, ye mal jo aapko becha he usaki ye vigat he: "
+                f"(Lot: {lot}, {cts} ct @ Rs.{rate:,.0f} = Total: Rs.{bal:,.0f}). "
+                f"Aapka payment due ho chuka he ({days} din pehle due date thi: {r['due_date']}). "
+                f"Baki rakam Rs.{bal:,.0f} he, kripya payment kara dijiye. - Kamlesh Dobariya, Krishnashray Jewels (Mo. 9712991507)"
+            )
+            target = f"અમિતભાઈ જૈન (Direct)"
+        elif broker:
+            clean_msg = (
+                f"{broker}જી, {party} નું Rs.{bal:,.0f} નું પેમેન્ટ આવ્યું કે બાકી છે? ઉઘરાણી કરી તમે? "
+                f"ના કરી હોય તો જલ્દી ઉઘરાણી કરાવી આપો. (Lot: {lot}, {cts} ct, Due Date: {r['due_date']}). "
+                f"- કમલેશ ડોબરિયા, કૃષ્ણાશ્રય જ્વેલ્સ (Mo. 9712991507)"
+            )
+            target = f"દલાલ: {broker} (પાર્ટી: {party})"
+        else:
+            clean_msg = (
+                f"જય શ્રી કૃષ્ણ {party} જી 🙏 કૃષ્ણઆશ્રય જ્વેલ્સમાંથી કમલેશભાઈ ડોબરિયા (Mo. 9712991507). "
+                f"આપના હીરાના બિલની બાકી રકમ ₹{bal:,.0f} ની મુદત ({r['due_date']}) થઈ ગઈ છે. "
+                f"કૃપા કરીને રકમ જમા કરવા વિનંતી. આભાર."
+            )
+            target = party
         
-        # Polite and professional reminder without bank details, PAN, or GSTIN
-        clean_msg = (
-            f"Jai Shree Krishna {party} ji 🙏\n\n"
-            f"This is Kamlesh Dobariya (9712991507).\n\n"
-            f"A gentle reminder regarding the pending payment of Rs. {bal:,.2f} against {ref} which was due on {r['due_date']} ({days} days overdue).\n\n"
-            f"Kindly let us know when it can be cleared. Thank you!"
-        )
-        
-        reply_box = f"👤 *To: {party}*\n```\n{clean_msg}\n```"
+        reply_box = f"👤 *To: {target}*\n```\n{clean_msg}\n```"
         bot.send_message(message.chat.id, reply_box, parse_mode="Markdown")
+
+# --- COMMAND: /memo (JANGAD / GOODS OUT ON MEMO) ---
+@bot.message_handler(commands=['memo', 'jangad'])
+def send_memo_list(message):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM jangad_memo WHERE status = 'out_on_memo' ORDER BY date ASC")
+    rows = cursor.fetchall()
+    conn.close()
+
+    if not rows:
+        bot.reply_to(message, "🎉 હાલમાં બજારમાં કોઈ હીરા મેમો પર બહાર નથી! બધો માલ સ્ટોકમાં છે.", parse_mode="Markdown")
+        return
+
+    today_dt = datetime.now()
+    lines = ["💎 *બજારમાં મેમો / જાંગડ પર આપેલા હીરાનું લિસ્ટ:*\n"]
+    alert_memos = []
+
+    for r in rows:
+        m = dict(r)
+        try:
+            m_dt = datetime.strptime(m["date"], "%Y-%m-%d")
+            days_out = (today_dt - m_dt).days
+        except Exception:
+            days_out = 0
+
+        broker_txt = f" (દલાલ: {m['broker_name']})" if m.get("broker_name") else ""
+        alert_flag = " ⏰ *[૨+ દિવસથી બાકી]*" if days_out >= 2 else ""
+
+        line = (
+            f"• *{m['memo_no']}* ({m['date']}) - {days_out} દિવસ થયા{alert_flag}\n"
+            f"  👤 પાર્ટી: *{m['party_name']}*{broker_txt}\n"
+            f"  🔹 Lot: `{m['lot_no']}` | {m['pcs']} pcs | *{m['carats']} ct* @ ₹{m['est_rate']:,.0f}\n"
+            f"  💰 અંદાજિત કિંમત: *₹{m['total_val']:,.0f}*\n"
+        )
+        lines.append(line)
+        if days_out >= 2:
+            alert_memos.append(f"{m['party_name']} ({days_out} દિવસથી, {m['carats']} ct)")
+
+    if alert_memos:
+        lines.append(f"\n⚠️ *ફોલો-અપ એલર્ટ:* નીચેના {len(alert_memos)} પાર્સલ ૨+ દિવસથી બહાર છે, પાર્ટી કે દલાલ પાસે તપાસ કરો કે વેચાઈ ગયા કે પરત લેવાના છે!")
+
+    bot.reply_to(message, "\n".join(lines), parse_mode="Markdown")
 
 # --- COMMAND: /polish_ugharani / /ugharani (POLISH SALES COLLECTIONS) ---
 @bot.message_handler(commands=['polish_ugharani', 'ugharani', 'collect', 'due'])

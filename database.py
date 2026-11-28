@@ -365,6 +365,9 @@ def init_db():
     add_col_if_missing("kv_inventory", "paid_amount", "REAL DEFAULT 0.0")
     add_col_if_missing("kv_inventory", "balance_amount", "REAL DEFAULT 0.0")
     add_col_if_missing("kv_inventory", "payment_status", "TEXT DEFAULT 'unpaid'")
+    add_col_if_missing("sales_records", "broker_mobile", "TEXT")
+    add_col_if_missing("jangad_memo", "broker_mobile", "TEXT")
+    add_col_if_missing("jangad_memo", "party_mobile", "TEXT")
     
     # Edit tracking columns
     for tbl in ["rough_lots", "rojmel", "karigar_entries", "sales_records", "kv_inventory"]:
