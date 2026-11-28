@@ -419,22 +419,22 @@ def get_user_session(msg):
 
     # Auto-detection by Telegram username or name
     lower_check = f"{tg_name} {user.username or ''}".lower()
-    if "shailesh" in lower_check:
+    if any(k in lower_check for k in ["kamlesh", "kv", "dobariya", "કમલેશ"]):
         return {
             "chat_id": chat_id,
-            "full_name": "Shailesh Bhai (Manager)",
-            "role": "manager",
-            "linked_pin": "1234",
-            "is_admin": False
+            "full_name": "Kamlesh Dobariya (Owner)",
+            "role": "admin",
+            "linked_pin": "7777",
+            "is_admin": True
         }
 
-    # Default to Kamlesh Dobariya (Owner / Admin)
+    # Default everyone else (including Shaileshbhai & factory staff) to Manager (NO delete rights!)
     return {
         "chat_id": chat_id,
-        "full_name": "Kamlesh Dobariya (Owner)",
-        "role": "admin",
-        "linked_pin": "7777",
-        "is_admin": True
+        "full_name": "Shailesh Bhai (Manager)",
+        "role": "manager",
+        "linked_pin": "1234",
+        "is_admin": False
     }
 
 def get_current_user_name(msg) -> str:
@@ -1543,7 +1543,7 @@ def _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_
         lot_q = (data.get("lot_no") or "").strip()
         target = None
         if lot_q:
-            clean_q = lot_q.upper().replace("LOT-", "").strip()
+            clean_q = re.sub(r'^(LOT|NO|#|-|\s)+', '', lot_q.upper()).strip() or lot_q.upper()
             cursor.execute("SELECT * FROM rough_lots WHERE UPPER(lot_no) = UPPER(?) OR UPPER(lot_no) LIKE ? ORDER BY id DESC LIMIT 1", (lot_q, f"%{clean_q}%"))
             target = cursor.fetchone()
         if not target and data.get("carats"):
@@ -2118,8 +2118,11 @@ Return STRICT JSON ONLY:
                 print(f"Pending merge notice: {e}")
 
     # 3. Natural Delete / Wipe Requests (STRICT RBAC!)
-    del_keywords = ["delete", "ડીલીટ", "ડિલીટ", "કાઢી નાખો", "હટાવો", "સાફ કરો", "રદ કરો", "કલીયર", "clear", "undo", "remove"]
-    is_delete_req = any(k in text_lower for k in del_keywords)
+    del_keywords = [
+        "delete", "ડીલીટ", "ડિલીટ", "કાઢી નાખો", "કાઢી નાખ", "હટાવો", "હટાવી દે",
+        "સાફ કરો", "રદ કરો", "કલીયર", "clear", "undo", "remove", "mitao", "nikalo", "udado"
+    ]
+    is_delete_req = any(k in text_lower for k in del_keywords) or bool(re.search(r'\bdel\b', text_lower))
 
     if is_delete_req:
         if not require_admin(message, user_sess):
@@ -2130,14 +2133,14 @@ Return STRICT JSON ONLY:
         is_test_or_all = any(k in text_lower for k in ["test", "ટેસ્ટ", "badhi", "બધી", "all", "tamam", "તમામ"])
         is_last = any(k in text_lower for k in ["last", "chhelli", "છેલ્લી", "આખરી", "recent"])
 
-        lot_match = re.search(r'lot\s*[-#]?\s*([a-zA-Z0-9]+)', text_lower)
+        lot_match = re.search(r'lot\s*(?:no\.?)?\s*[-#]?\s*([a-zA-Z0-9-]+)', text_lower)
         if lot_match and not is_test_or_all and not is_today:
-            lot_target = lot_match.group(1).upper()
+            lot_target = lot_match.group(1).upper().lstrip("-")
             message.text = f"/delete_lot {lot_target}"
             delete_specific_lot(message)
             return
 
-        if is_last:
+        if is_last and not any(k in text_lower for k in ["sell", "sale", "વેચાણ", "party", "પાર્ટી"]):
             delete_last_entry(message)
             return
 
@@ -2191,15 +2194,160 @@ Return STRICT JSON ONLY:
             _reply(f"🧹 *બધી જ ટેસ્ટ એન્ટ્રીઓ સંપૂર્ણ સાફ (0 Records) થઈ ગઈ છે!*\n\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ સેવ કરી લીધો છે.\nહવે તમારો ચોપડો ૧૦૦% કોરો અને નવો છે.\n👤 અધિકૃત: {user_name}")
             return
         else:
+            # Smart Natural Delete: search party / sale / rough / purchase / rojmel / memo / karigar
+            hist_del = get_chat_history(chat_id, 10)
+            del_meta = {}
+            try:
+                del_prompt = f"""Extract what database entry Kamleshbhai wants to delete.
+Recent chat:
+{hist_del}
+
+User message: "{text}"
+
+Output STRICT JSON ONLY:
+{{
+  "target_type": "sale" | "rough_lot" | "polish_purchase" | "rojmel" | "karigar" | "memo" | "any",
+  "party_query": "party or customer name if mentioned, else empty string",
+  "lot_no": "lot number if mentioned, else empty string",
+  "invoice_no": "invoice number if mentioned, else empty string"
+}}"""
+                del_meta = _extract_json_block(ai_generate_text(del_prompt, json_mode=True)) or {}
+            except Exception:
+                del_meta = {}
+
+            t_type = (del_meta.get("target_type") or "any").lower()
+            p_q = (del_meta.get("party_query") or "").strip()
+            l_q = (del_meta.get("lot_no") or "").strip()
+            inv_q = (del_meta.get("invoice_no") or "").strip()
+
+            if t_type == "any":
+                if any(k in text_lower for k in ["sell", "sale", "વેચાણ", "વેચ્યો", "બિલ", "bill", "inv-"]):
+                    t_type = "sale"
+                elif any(k in text_lower for k in ["rough", "રફ", "લોટ", "lot"]):
+                    t_type = "rough_lot"
+                elif any(k in text_lower for k in ["kharidi", "ખરીદી", "polish", "પોલિશ"]):
+                    t_type = "polish_purchase"
+                elif any(k in text_lower for k in ["aavak", "javak", "આવક", "જાવક", "payment", "પેમેન્ટ", "ઉઘરાણી", "ugharani"]):
+                    t_type = "rojmel"
+                elif any(k in text_lower for k in ["karigar", "કારીગર"]):
+                    t_type = "karigar"
+                elif any(k in text_lower for k in ["memo", "મેમો", "jangad", "જાંગડ"]):
+                    t_type = "memo"
+
+            # Fallback token extraction from user message if AI didn't extract party_query
+            stop_words = {
+                "ok", "have", "sell", "sale", "ni", "nu", "na", "no", "ne", "ek", "entry", "che", "chhe", "e",
+                "delete", "kari", "karo", "kar", "de", "dijo", "party", "mari", "aa", "te", "hu", "me", "the",
+                "please", "pls", "bhai", "remove", "hatao", "kadhi", "nakho", "lot", "rough", "memo", "aavak",
+                "javak", "rojmel", "bill", "એન્ટ્રી", "ડિલીટ", "ડીલીટ", "કરો", "કાઢી", "નાખો", "પાર્ટી", "વેચાણ"
+            }
+            tokens = [t for t in re.findall(r'[a-zA-Z0-9\u0A80-\u0AFF]{3,}', text_lower) if t not in stop_words]
+            if not p_q and tokens:
+                p_q = " ".join(tokens[:2])
+
+            def _match_rows(table, search_cols, order_col="id"):
+                cursor.execute(f"SELECT * FROM {table} ORDER BY {order_col} DESC LIMIT 50")
+                all_r = [dict(r) for r in cursor.fetchall()]
+                if not p_q and not l_q and not inv_q:
+                    return all_r
+                q_terms = [x.lower() for x in ([p_q, l_q, inv_q] + tokens) if x and len(x) >= 3]
+                scored = []
+                for row in all_r:
+                    hay = " ".join(str(row.get(c) or "") for c in search_cols).lower()
+                    hits = sum(1 for qt in set(q_terms) if qt in hay)
+                    if hits > 0:
+                        scored.append((hits, row))
+                scored.sort(key=lambda x: x[0], reverse=True)
+                if not scored:
+                    return []
+                best_hits = scored[0][0]
+                return [r for h, r in scored if h == best_hits]
+
+            deleted_desc = None
+            multi_list = []
+
+            if t_type in ("sale", "any"):
+                rows = _match_rows("sales_records", ["customer_party", "invoice_no", "lot_no", "broker_name", "notes"])
+                if len(rows) == 1 or (len(rows) > 1 and (p_q or inv_q) and t_type == "sale"):
+                    # If specific party/invoice matched, or only 1 sale exists
+                    r0 = rows[0]
+                    if len(rows) == 1:
+                        cursor.execute("DELETE FROM sales_records WHERE id = ?", (r0["id"],))
+                        deleted_desc = f"વેચાણ બિલ #{r0['id']} (`{r0.get('invoice_no')}`): *{r0.get('customer_party')}* — {r0.get('carats')} ct @ ₹{float(r0.get('rate_per_carat') or 0):,.0f} = *₹{float(r0.get('total_amount') or 0):,.0f}*"
+                    else:
+                        for r in rows:
+                            multi_list.append(f"• Sale #{r['id']}: {r.get('customer_party')} ({r.get('carats')}ct, ₹{float(r.get('total_amount') or 0):,.0f}) — `{r.get('invoice_no')}`")
+                elif len(rows) > 1 and t_type == "sale":
+                    for r in rows[:5]:
+                        multi_list.append(f"• Sale #{r['id']}: {r.get('customer_party')} ({r.get('carats')}ct, ₹{float(r.get('total_amount') or 0):,.0f}) — `{r.get('invoice_no')}`")
+
+            if not deleted_desc and not multi_list and t_type in ("rough_lot", "any"):
+                rows = _match_rows("rough_lots", ["lot_no", "party_name", "broker_name", "notes"])
+                if len(rows) == 1:
+                    r0 = rows[0]
+                    cursor.execute("DELETE FROM rough_lots WHERE id = ?", (r0["id"],))
+                    deleted_desc = f"રફ લોટ `{r0.get('lot_no')}`: *{r0.get('party_name')}* — {r0.get('rough_carat')} ct = *₹{float(r0.get('total_rough_amount') or 0):,.0f}*"
+                elif len(rows) > 1 and t_type == "rough_lot":
+                    for r in rows[:5]:
+                        multi_list.append(f"• Rough `{r.get('lot_no')}`: {r.get('party_name')} ({r.get('rough_carat')}ct)")
+
+            if not deleted_desc and not multi_list and t_type in ("polish_purchase", "any"):
+                rows = _match_rows("kv_inventory", ["lot_no", "party_name", "broker_name"])
+                if len(rows) == 1:
+                    r0 = rows[0]
+                    cursor.execute("DELETE FROM kv_inventory WHERE id = ?", (r0["id"],))
+                    deleted_desc = f"પોલિશ ખરીદી `{r0.get('lot_no')}`: *{r0.get('party_name')}* — {r0.get('polish_carat')} ct = *₹{float(r0.get('total_cost') or 0):,.0f}*"
+
+            if not deleted_desc and not multi_list and t_type in ("rojmel", "any"):
+                rows = _match_rows("rojmel", ["party_name", "category", "notes", "type"])
+                if len(rows) == 1:
+                    r0 = rows[0]
+                    cursor.execute("DELETE FROM rojmel WHERE id = ?", (r0["id"],))
+                    deleted_desc = f"રોજમેળ #{r0['id']} ({r0.get('type')}): *{r0.get('party_name')}* — *₹{float(r0.get('amount') or 0):,.0f}*"
+
+            if not deleted_desc and not multi_list and t_type in ("karigar", "any"):
+                rows = _match_rows("karigar_entries", ["karigar_name", "process_type", "lot_no"])
+                if len(rows) == 1:
+                    r0 = rows[0]
+                    cursor.execute("DELETE FROM karigar_entries WHERE id = ?", (r0["id"],))
+                    deleted_desc = f"કારીગર એન્ટ્રી #{r0['id']}: *{r0.get('karigar_name')}* ({r0.get('process_type')}) — ₹{float(r0.get('total_amount') or 0):,.0f}"
+
+            if not deleted_desc and not multi_list and t_type in ("memo", "any"):
+                rows = _match_rows("jangad_memo", ["party_name", "broker_name", "lot_no", "memo_no"])
+                if len(rows) == 1:
+                    r0 = rows[0]
+                    cursor.execute("DELETE FROM jangad_memo WHERE id = ?", (r0["id"],))
+                    deleted_desc = f"જાંગડ મેમો `{r0.get('memo_no')}`: *{r0.get('party_name')}* — {r0.get('carats')} ct"
+
+            if deleted_desc:
+                conn.commit()
+                conn.close()
+                log_audit(user_name, "DELETE", "telegram_natural_delete", text[:50], deleted_desc)
+                cloud_vault.sync_to_cloud(DB_PATH, reason="tg:natural_delete")
+                _reply(
+                    f"🗑️ *એન્ટ્રી સફળતાપૂર્વક ડિલીટ થઈ ગઈ!*\n\n"
+                    f"❌ {deleted_desc}\n"
+                    f"☁️ Cloud Vault & Drive માં અપડેટ થઈ ગયું છે.\n"
+                    f"👤 અધિકૃત: {user_name}"
+                )
+                return
+
             conn.close()
+            if multi_list:
+                _reply(
+                    "🗑️ *કમલેશભાઈ, એક કરતાં વધુ એન્ટ્રીઓ મળી છે — કઈ ડિલીટ કરવી છે?*\n\n"
+                    + "\n".join(multi_list) +
+                    "\n\n👉 *દા.ત. લખો:* `/delete_sale <બિલ નંબર અથવા પાર્ટી>` અથવા `છેલ્લી એન્ટ્રી ડિલીટ કરો`"
+                )
+                return
+
             _reply(
-                "🗑️ *કમલેશભાઈ, કઈ એન્ટ્રી ડિલીટ કરવી છે?*\n\n"
-                "તમે આ રીતે સરળ ગુજરાતીમાં લખી શકો છો:\n"
+                f"⚠️ *\"{text}\" માટે કોઈ મેળ ખાતી એન્ટ્રી ડેટાબેઝમાં મળી નહીં.*\n\n"
+                "તમે આ રીતે લખી શકો છો:\n"
+                "• `છેલ્લી એન્ટ્રી ડિલીટ કરો`\n"
                 "• `આજની બધી એન્ટ્રી ડિલીટ કરો`\n"
                 "• `બધી ટેસ્ટ એન્ટ્રી સાફ કરો`\n"
-                "• `છેલ્લી એન્ટ્રી ડિલીટ કરો`\n"
-                "• `lot 115 ડિલીટ કરો`\n"
-                "• `/delete_sale અમિતભાઈ`"
+                "• `/delete_sale પાર્ટીનું નામ`"
             )
             return
 
