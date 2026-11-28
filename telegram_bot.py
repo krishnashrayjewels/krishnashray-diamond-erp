@@ -428,11 +428,11 @@ def get_user_session(msg):
             "is_admin": True
         }
 
-    # Default everyone else (including Shaileshbhai & factory staff) to Manager (NO delete rights!)
+    # Default everyone else (including Shaileshbhai & factory partner) to Partner (NO delete rights!)
     return {
         "chat_id": chat_id,
-        "full_name": "Shailesh Bhai (Manager)",
-        "role": "manager",
+        "full_name": "Shailesh Bhai (Partner)",
+        "role": "partner",
         "linked_pin": "1234",
         "is_admin": False
     }
@@ -470,8 +470,8 @@ def handle_user_auth(message):
     cursor = conn.cursor()
 
     if pin == "1234":
-        full_name = "Shailesh Bhai (Manager)"
-        role = "manager"
+        full_name = "Shailesh Bhai (Partner)"
+        role = "partner"
         cursor.execute("""
             INSERT INTO telegram_users (chat_id, user_id, username, full_name, role, linked_pin, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
@@ -480,12 +480,12 @@ def handle_user_auth(message):
         conn.commit()
         conn.close()
         reply = (
-            "🏭 *સ્વાગત છે શૈલેષભાઈ (Factory Manager)!*\n\n"
-            "✅ તમારું Telegram એકાઉન્ટ *Manager* તરીકે સફળતાપૂર્વક લિંક થઈ ગયું છે.\n\n"
+            "🤝 *સ્વાગત છે શૈલેષભાઈ (Managing Partner)!*\n\n"
+            "✅ તમારું Telegram એકાઉન્ટ *Partner (ભાગીદાર)* તરીકે સફળતાપૂર્વક લિંક થઈ ગયું છે.\n\n"
             "🔹 *તમે શું કરી શકશો:*\n"
-            "• રફ લોટ ખરીદીની એન્ટ્રી (દા.ત. `lot 115 rough 100 ct 2500 bhav 50 chhadti`)\n"
-            "• કારીગર દૈનિક કામ & મજૂરી (દા.ત. `rameshbhai taliya 500 pcs 8 bhav`)\n"
-            "• ફેક્ટરી ખર્ચ & બિલ (દા.ત. `galaxy bill 12000 navsari safe`)\n"
+            "• રફ લોટ ખરીદી & App 2 રિયલ રિઝલ્ટ એન્ટ્રી (`lot 115 rough 100 ct...`)\n"
+            "• કારીગર દૈનિક કામ & મજૂરી (`rameshbhai taliya 500 pcs 8 bhav`)\n"
+            "• ફેક્ટરી ખર્ચ & બિલ (`galaxy bill 12000 navsari safe`)\n"
             "• રફની ચિઠ્ઠી / સ્લિપનો ફોટો મોકલીને સીધી એન્ટ્રી\n"
             "• સ્ટોક & હિસાબ જોવા માટે `/stock`, `/daily`, `/hisab`\n\n"
             "🔒 *સુરક્ષા નિયમ (Data Safety):*\n"
@@ -1539,6 +1539,75 @@ def _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_
             f"📅 મુદત: {terms_days} દિવસ (Due: {due_date})"
         )
 
+    elif action == "enter_rough_result":
+        lot_q = (data.get("lot_no") or "").strip()
+        target = None
+        if lot_q:
+            clean_q = re.sub(r'^(LOT|NO|#|-|\s)+', '', lot_q.upper()).strip() or lot_q.upper()
+            cursor.execute("SELECT * FROM rough_lots WHERE UPPER(lot_no) = UPPER(?) OR UPPER(lot_no) LIKE ? ORDER BY id DESC LIMIT 1", (lot_q, f"%{clean_q}%"))
+            target = cursor.fetchone()
+        if not target and data.get("party_name"):
+            cursor.execute("SELECT * FROM rough_lots WHERE party_name LIKE ? ORDER BY id DESC LIMIT 1", (f"%{data['party_name']}%",))
+            target = cursor.fetchone()
+        if not target:
+            cursor.execute("SELECT * FROM rough_lots ORDER BY id DESC LIMIT 1")
+            target = cursor.fetchone()
+        if not target:
+            return "⚠️ App 2 રિયલ રિઝલ્ટ નાખવા માટે કોઈ રફ લોટ મળ્યો નહીં."
+
+        old = dict(target)
+        rough_ct = float(old["rough_carat"] or 0.0)
+        tot_rough = float(old["total_rough_amount"] or 0.0)
+
+        act_yield = float(data.get("est_yield_pct") or data.get("actual_yield_pct") or 0.0)
+        act_pol_ct = float(data.get("actual_polish_carat") or data.get("carats") or 0.0)
+        if act_pol_ct <= 0 and act_yield > 0 and rough_ct > 0:
+            act_pol_ct = round(rough_ct * (act_yield / 100.0), 2)
+        elif act_pol_ct <= 0:
+            act_pol_ct = float(old.get("actual_polish_carat") or old.get("est_polish_carat") or 0.0)
+
+        act_chhadti = float(data.get("chhadti") or data.get("actual_chhadti") or 0.0)
+        act_pcs = int(data.get("pieces") or data.get("actual_pcs") or 0)
+        if act_pcs <= 0 and act_chhadti > 0 and rough_ct > 0:
+            act_pcs = int(round(rough_ct * act_chhadti))
+        elif act_pcs <= 0:
+            act_pcs = int(old.get("actual_pcs") or old.get("est_pcs") or 0)
+
+        if act_pol_ct <= 0 or act_pcs <= 0:
+            return "⚠️ App 2 રિયલ રિઝલ્ટ માટે તૈયાર વજન (% અથવા કેરેટ) અને નંગ/ચઢતી જણાવો."
+
+        ghat_pct = round(((rough_ct - act_pol_ct) / rough_ct) * 100.0, 2) if rough_ct > 0 else 0.0
+        yield_pct_real = round((act_pol_ct / rough_ct) * 100.0, 2) if rough_ct > 0 else act_yield
+        lab_rate = float(data.get("labour_rate") or 40.0)
+        act_labour = round(act_pcs * lab_rate, 2)
+        act_cost_per_ct = round((tot_rough + act_labour) / (act_pol_ct or 1.0), 2)
+        cost50_real = round((tot_rough + (act_pcs * 50.0)) / (act_pol_ct or 1.0), 2)
+
+        cursor.execute("""
+            UPDATE rough_lots
+            SET actual_polish_carat = ?, actual_pcs = ?, actual_ghat_pct = ?,
+                actual_labour_rate = ?, actual_total_labour = ?, actual_polish_cost_per_ct = ?,
+                status = 'ready', is_real_app2 = 1,
+                notes = COALESCE(notes, '') || '\n' || ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (
+            act_pol_ct, act_pcs, ghat_pct, lab_rate, act_labour, act_cost_per_ct,
+            f"Telegram App 2 Real Result: {act_pcs} pcs, {act_pol_ct} ct ({yield_pct_real}%)", old["id"]
+        ))
+        conn.commit()
+        log_audit(user_name, "UPDATE", "app2_real_result", str(old["id"]),
+                  f"Telegram App 2 Real Result: Lot {old['lot_no']} ({act_pcs} pcs, {act_pol_ct} ct, Ghat {ghat_pct}%)")
+        chh_disp = round(act_pcs / rough_ct, 1) if rough_ct > 0 else act_chhadti
+        return (
+            f"✅ *App 2 માં રિયલ રિઝલ્ટ (Actual Weight & Size) સેવ થઈ ગયું!*\n"
+            f"🔹 Lot: `{old['lot_no']}` ({old['party_name']})\n"
+            f"🔹 રફ વજન: {rough_ct:.2f} ct ➡️ *તૈયાર વજન: {act_pol_ct:.2f} ct ({yield_pct_real:.1f}%)*\n"
+            f"🔹 રિયલ સાઈઝ/ચઢતી: *{chh_disp:g}* ➡️ *કુલ નંગ: {act_pcs:,} pcs*\n"
+            f"🔹 ઘટ (Ghat): *{ghat_pct:.1f}%* | 40 મજૂરી: ₹{act_labour:,.0f}\n"
+            f"💰 *રિયલ પડતર (40): ₹{act_cost_per_ct:,.0f}/ct* | _(50 પડતર: ₹{cost50_real:,.0f}/ct)_\n"
+            f"📌 _(App 2 & Portfolio માં Real Result તરીકે અપડેટ થઈ ગયું!)_"
+        )
+
     elif action == "update_rough_lot":
         lot_q = (data.get("lot_no") or "").strip()
         target = None
@@ -2237,9 +2306,10 @@ Output STRICT JSON ONLY:
             # Fallback token extraction from user message if AI didn't extract party_query
             stop_words = {
                 "ok", "have", "sell", "sale", "ni", "nu", "na", "no", "ne", "ek", "entry", "che", "chhe", "e",
-                "delete", "kari", "karo", "kar", "de", "dijo", "party", "mari", "aa", "te", "hu", "me", "the",
-                "please", "pls", "bhai", "remove", "hatao", "kadhi", "nakho", "lot", "rough", "memo", "aavak",
-                "javak", "rojmel", "bill", "એન્ટ્રી", "ડિલીટ", "ડીલીટ", "કરો", "કાઢી", "નાખો", "પાર્ટી", "વેચાણ"
+                "delete", "kari", "karo", "kar", "de", "do", "dijo", "last", "chhelli", "recent", "party", "mari",
+                "aa", "te", "hu", "me", "the", "please", "pls", "bhai", "remove", "hatao", "kadhi", "nakho", "lot",
+                "rough", "memo", "aavak", "javak", "rojmel", "bill", "એન્ટ્રી", "ડિલીટ", "ડીલીટ", "કરો", "કાઢી",
+                "નાખો", "પાર્ટી", "વેચાણ", "છેલ્લી"
             }
             tokens = [t for t in re.findall(r'[a-zA-Z0-9\u0A80-\u0AFF]{3,}', text_lower) if t not in stop_words]
             if not p_q and tokens:
@@ -2248,6 +2318,8 @@ Output STRICT JSON ONLY:
             def _match_rows(table, search_cols, order_col="id"):
                 cursor.execute(f"SELECT * FROM {table} ORDER BY {order_col} DESC LIMIT 50")
                 all_r = [dict(r) for r in cursor.fetchall()]
+                if is_last and not p_q and not l_q and not inv_q:
+                    return all_r[:1]
                 if not p_q and not l_q and not inv_q:
                     return all_r
                 q_terms = [x.lower() for x in ([p_q, l_q, inv_q] + tokens) if x and len(x) >= 3]
@@ -2375,8 +2447,9 @@ CRITICAL ANTI-OVERSMART & DIAMOND TRADE RULES:
    - "estimate weight 34% aavse" or "34% taiyar" means `est_yield_pct: 34.0` (expected polish weight %)!
    - "55 chhadti" or "per carat na piece 55" means `chhadti: 55.0` (pieces per carat)!
    - NEVER put yield % (e.g. 34%) into `chhadti`!! If user gives rough carats & rate WITHOUT stating chhadti/pieces, leave `chhadti: null`!
-3. EDIT / CORRECTION RULE (NEVER FAKE AN EDIT IN CHAT!):
-   - If user says "sudharo", "correction", "bhul thi", "nahi aa 55 chhadti hati", or asks to fix an existing rough lot or sale, ALWAYS return `intent: "transaction"` with `action: "update_rough_lot"` (extract lot_no from prompt/history if omitted, plus any changed fields like chhadti, est_yield_pct, rate, carats) or `action: "update_sale"`!
+3. APP 2 REAL RESULT vs APP 1 ESTIMATE EDIT RULE (CRITICAL!):
+   - If user says the REAL/ACTUAL result of a rough lot arrived (e.g. "result aavi gayu", "actual weight 36% aavyu", "real weight", "size thai che", "taiyar mal aavyo", "pakku result"), ALWAYS use `action: "enter_rough_result"`! Put yield % in `est_yield_pct` (or `actual_polish_carat` if direct carats given) and chhadti in `chhadti` (or `pieces`).
+   - ONLY use `action: "update_rough_lot"` when fixing an *estimated* App 1 mistake (e.g. "sorry aa 55 chhadti che", "bhul thi 34 lakhyu", "sudharo")!
    - NEVER answer as `intent: "chat"` pretending a record was updated when no DB action is triggered!
 4. Diamond Discount Rule: "26850(-9)" or "26850(9)" or "26850 -9%" ALWAYS means rate=26850 and discount_pct=-9 (9% less discount). NEVER treat (-9) as 9 rupees!
 3. If the user is asking a QUESTION about their business/accounts/stock/ugharani/safes/karigar ("ketlo", "baki", "hisab batao", "aaje shu thayu", etc.), classify as intent="natural_query" and answer directly using the Live Database Snapshot in natural friendly Gujarati!
@@ -2384,7 +2457,8 @@ CRITICAL ANTI-OVERSMART & DIAMOND TRADE RULES:
 
 Possible transaction actions (when intent == "transaction"):
 - "new_rough_lot": rough diamond purchase (App 1 & 2). Fields: lot_no, party_name, broker_name, carats, rate, chhadti, est_yield_pct, pieces, terms_days.
-- "update_rough_lot": edit/correct an existing rough lot (chhadti, est_yield_pct, carats, rate, party_name, broker_name, terms_days). Fields: lot_no (if known, else null to target latest lot), carats, rate, chhadti, est_yield_pct, terms_days, party_name, broker_name.
+- "enter_rough_result": App 2 REAL/ACTUAL factory result when manufacturing finishes ("result aavi gayu", "actual weight 36% aavyu", "58 chhadti size thai che"). Fields: lot_no (if known, else null to target latest lot), party_name, est_yield_pct (actual yield %), actual_polish_carat (if direct ct given), chhadti (actual chhadti), pieces (actual pcs).
+- "update_rough_lot": edit/correct an existing App 1 rough lot estimate (chhadti, est_yield_pct, carats, rate, party_name, broker_name, terms_days). Fields: lot_no (if known, else null to target latest lot), carats, rate, chhadti, est_yield_pct, terms_days, party_name, broker_name.
 - "update_sale": edit/correct an existing polish diamond sale. Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct, terms_days.
 - "new_polish_purchase": buying ready polish diamonds (App 4). Fields: party_name, broker_name, carats, rate, discount_pct, pieces, terms_days (default 30).
 - "new_sale": selling polish diamonds to buyer/customer (App 4). Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct (default 1.0), terms_days (default 30), packet_marking.
