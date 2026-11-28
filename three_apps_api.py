@@ -1,12 +1,14 @@
+import os
 import json
+import shutil
+import sqlite3
 from datetime import datetime, timedelta
 from typing import Optional, List
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-import shutil
 import pandas as pd
 from pydantic import BaseModel
-from database import get_db, log_audit
+from database import get_db, log_audit, DB_FILE
 
 router = APIRouter()
 
@@ -1679,47 +1681,58 @@ def get_app4_monthly_rollover(month: Optional[str] = None):
 
 @router.get("/api/backup/download")
 def download_database_backup():
-    db_path = os.path.join(os.path.dirname(__file__), "diamond_hisab.db")
-    backup_dir = os.path.join(os.path.dirname(__file__), "backups")
-    import os
-    os.makedirs(backup_dir, exist_ok=True)
-    today_str = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    backup_file = os.path.join(backup_dir, f"diamond_hisab_{today_str}.db")
-    shutil.copy2(db_path, backup_file)
-    return FileResponse(
-        backup_file,
-        filename=f"Krishnashray_Jewels_DB_{datetime.now().strftime('%Y-%m-%d')}.db",
-        media_type="application/octet-stream"
-    )
+    try:
+        db_path = DB_FILE
+        if not os.path.exists(db_path):
+            raise HTTPException(status_code=404, detail="Database file not found")
+        backup_dir = os.path.join(os.path.dirname(db_path), "backups")
+        os.makedirs(backup_dir, exist_ok=True)
+        today_str = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        backup_file = os.path.join(backup_dir, f"diamond_hisab_{today_str}.db")
+        shutil.copy2(db_path, backup_file)
+        return FileResponse(
+            backup_file,
+            filename=f"Krishnashray_Jewels_DB_{datetime.now().strftime('%Y-%m-%d')}.db",
+            media_type="application/octet-stream"
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Database backup error: {str(e)}")
 
 @router.get("/api/backup/excel")
 def download_excel_backup():
-    db_path = os.path.join(os.path.dirname(__file__), "diamond_hisab.db")
-    export_path = os.path.join(os.path.dirname(__file__), "diamond_hisab_export.xlsx")
-    import sqlite3
-    conn = sqlite3.connect(db_path)
-    
-    table_map = {
-        "1_Rough_Lots": "SELECT id, lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount, est_pcs, est_polish_carat, actual_polish_carat, actual_pcs, status, is_edited, edited_by, edited_at FROM rough_lots ORDER BY id DESC",
-        "2_Factory_Accounts": "SELECT id, date, type, partner_name, party_name, category, amount, notes, is_edited, edited_by, edited_at FROM rojmel ORDER BY id DESC",
-        "3_Manufacturing_Karigar": "SELECT id, date, karigar_name, process_type, lot_no, pcs, rate_per_pc, amount, paid_amount, balance, payment_mode, notes, is_edited, edited_by, edited_at FROM karigar_entries ORDER BY id DESC",
-        "4_KV_Trading_Purchases": "SELECT id, lot_no, inward_date, total_pcs, polish_carat, labour_cost_per_pc, total_cost, sold_pcs, sold_carats, remaining_pcs, remaining_carat, status, is_edited, edited_by, edited_at FROM kv_inventory ORDER BY id DESC",
-        "5_KV_Sales_Register": "SELECT id, date, lot_no, customer_party, customer_mobile, customer_city, broker_name, original_carats, billed_carats, tip_kapat_carats, pcs, rate_per_carat, total_amount, dalali_pct, dalali_amount, net_in_hand_amount, actual_rate_per_carat, balance_amount, payment_status, is_edited, edited_by, edited_at FROM sales_records ORDER BY id DESC",
-        "6_Master_Assets": "SELECT id, date, asset_name, category, amount, location, notes FROM fixed_assets ORDER BY id ASC",
-        "7_Audit_Trail": "SELECT id, user_name, action, entity_type, entity_id, description, created_at FROM audit_logs ORDER BY id DESC"
-    }
-    
-    with pd.ExcelWriter(export_path, engine='openpyxl') as writer:
-        for sheet_name, query in table_map.items():
-            df = pd.read_sql_query(query, conn)
-            df.to_excel(writer, sheet_name=sheet_name, index=False)
-    conn.close()
-    
-    return FileResponse(
-        export_path,
-        filename=f"Krishnashray_Jewels_ERP_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    )
+    try:
+        db_path = DB_FILE
+        if not os.path.exists(db_path):
+            raise HTTPException(status_code=404, detail="Database file not found")
+        export_path = os.path.join(os.path.dirname(db_path), "diamond_hisab_export.xlsx")
+        conn = sqlite3.connect(db_path)
+        
+        table_map = {
+            "1_Rough_Lots": "SELECT id, lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount, est_pcs, est_polish_carat, actual_polish_carat, actual_pcs, status, is_edited, edited_by, edited_at FROM rough_lots ORDER BY id DESC",
+            "2_Factory_Accounts": "SELECT id, date, type, partner_name, party_name, category, amount, notes, is_edited, edited_by, edited_at FROM rojmel ORDER BY id DESC",
+            "3_Manufacturing_Karigar": "SELECT id, date, karigar_name, process_type, lot_no, pcs, rate_per_pc, amount, paid_amount, balance, payment_mode, notes, is_edited, edited_by, edited_at FROM karigar_entries ORDER BY id DESC",
+            "4_KV_Trading_Purchases": "SELECT id, lot_no, inward_date, total_pcs, polish_carat, labour_cost_per_pc, total_cost, sold_pcs, sold_carats, remaining_pcs, remaining_carat, status, is_edited, edited_by, edited_at FROM kv_inventory ORDER BY id DESC",
+            "5_KV_Sales_Register": "SELECT id, date, lot_no, customer_party, customer_mobile, customer_city, broker_name, original_carats, billed_carats, tip_kapat_carats, pcs, rate_per_carat, total_amount, dalali_pct, dalali_amount, net_in_hand_amount, actual_rate_per_carat, balance_amount, payment_status, is_edited, edited_by, edited_at FROM sales_records ORDER BY id DESC",
+            "6_Master_Assets": "SELECT id, date, asset_name, category, amount, location, notes FROM fixed_assets ORDER BY id ASC",
+            "7_Audit_Trail": "SELECT id, user_name, action, entity_type, entity_id, description, created_at FROM audit_logs ORDER BY id DESC"
+        }
+        
+        with pd.ExcelWriter(export_path, engine='openpyxl') as writer:
+            for sheet_name, query in table_map.items():
+                try:
+                    df = pd.read_sql_query(query, conn)
+                    df.to_excel(writer, sheet_name=sheet_name, index=False)
+                except Exception:
+                    pd.DataFrame().to_excel(writer, sheet_name=sheet_name, index=False)
+        conn.close()
+        
+        return FileResponse(
+            export_path,
+            filename=f"Krishnashray_Jewels_ERP_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Excel backup error: {str(e)}")
 
 # ==========================================
 # UPDATE / EDIT ENDPOINTS WITH AUDIT TRAIL
