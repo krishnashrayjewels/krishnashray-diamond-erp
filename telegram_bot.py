@@ -40,36 +40,196 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 # State storage for two-step verification of photos / handwritten slips
 PENDING_CONFIRMATIONS = {}  # chat_id -> dict
 
-def get_current_user_name(msg) -> str:
+# --- ROLE-BASED ACCESS CONTROL (RBAC) & MULTI-USER IDENTIFICATION ---
+def init_telegram_users_table():
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS telegram_users (
+                chat_id INTEGER PRIMARY KEY,
+                user_id INTEGER,
+                username TEXT,
+                full_name TEXT,
+                role TEXT NOT NULL DEFAULT 'admin',
+                linked_pin TEXT,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"init_telegram_users_table note: {e}")
+
+init_telegram_users_table()
+
+def get_user_session(msg):
+    chat_id = msg.chat.id
     user = msg.from_user
-    name = user.first_name or ""
+    tg_name = user.first_name or ""
     if user.last_name:
-        name += f" {user.last_name}"
-    return name.strip() or user.username or "Telegram User"
+        tg_name += f" {user.last_name}"
+    tg_name = tg_name.strip() or user.username or "Telegram User"
+
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT full_name, role, linked_pin FROM telegram_users WHERE chat_id = ?", (chat_id,))
+        row = cursor.fetchone()
+        conn.close()
+    except Exception:
+        row = None
+
+    if row:
+        return {
+            "chat_id": chat_id,
+            "full_name": row["full_name"],
+            "role": row["role"],
+            "linked_pin": row["linked_pin"],
+            "is_admin": (row["role"] == "admin")
+        }
+
+    # Auto-detection by Telegram username or name
+    lower_check = f"{tg_name} {user.username or ''}".lower()
+    if "shailesh" in lower_check:
+        return {
+            "chat_id": chat_id,
+            "full_name": "Shailesh Bhai (Manager)",
+            "role": "manager",
+            "linked_pin": "1234",
+            "is_admin": False
+        }
+
+    # Default to Kamlesh Dobariya (Owner / Admin)
+    return {
+        "chat_id": chat_id,
+        "full_name": "Kamlesh Dobariya (Owner)",
+        "role": "admin",
+        "linked_pin": "7777",
+        "is_admin": True
+    }
+
+def get_current_user_name(msg) -> str:
+    return get_user_session(msg)["full_name"]
+
+def require_admin(message, session=None) -> bool:
+    if not session:
+        session = get_user_session(message)
+    if not session["is_admin"]:
+        bot.reply_to(message, 
+            f"🚫 *પરવાનગી નથી (Permission Denied)!*\n\n"
+            f"ક્ષમા કરશો {session['full_name']}! ડેટાબેઝમાંથી કોઈપણ એન્ટ્રી ડિલીટ અથવા સાફ કરવાની પરવાનગી માત્ર ઓનર કમલેશભાઈ પાસે છે.\n\n"
+            f"જો કોઈ એન્ટ્રીમાં સુધારો કરવો હોય તો કૃપા કરીને કમલેશભાઈ (Mo. 9712991507) નો સંપર્ક કરો.",
+            parse_mode="Markdown"
+        )
+        return False
+    return True
+
+# --- COMMAND: /login, /role, /whoami, /shailesh, /kamlesh ---
+@bot.message_handler(commands=['login', 'role', 'whoami', 'user', 'shailesh', 'kamlesh'])
+def handle_user_auth(message):
+    chat_id = message.chat.id
+    raw_cmd = message.text.strip().split()[0].lower()
+    parts = message.text.strip().split()
+    pin = parts[1].strip() if len(parts) > 1 else ""
+
+    if raw_cmd in ["/shailesh", "shailesh"]:
+        pin = "1234"
+    elif raw_cmd in ["/kamlesh", "kamlesh"]:
+        pin = "7777"
+
+    conn = get_db()
+    cursor = conn.cursor()
+
+    if pin == "1234":
+        full_name = "Shailesh Bhai (Manager)"
+        role = "manager"
+        cursor.execute("""
+            INSERT INTO telegram_users (chat_id, user_id, username, full_name, role, linked_pin, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(chat_id) DO UPDATE SET full_name=excluded.full_name, role=excluded.role, linked_pin=excluded.linked_pin, updated_at=CURRENT_TIMESTAMP
+        """, (chat_id, message.from_user.id, message.from_user.username or "", full_name, role, pin))
+        conn.commit()
+        conn.close()
+        reply = (
+            "🏭 *સ્વાગત છે શૈલેષભાઈ (Factory Manager)!*\n\n"
+            "✅ તમારું Telegram એકાઉન્ટ *Manager* તરીકે સફળતાપૂર્વક લિંક થઈ ગયું છે.\n\n"
+            "🔹 *તમે શું કરી શકશો:*\n"
+            "• રફ લોટ ખરીદીની એન્ટ્રી (દા.ત. `lot 115 rough 100 ct 2500 bhav 50 chhadti`)\n"
+            "• કારીગર દૈનિક કામ & મજૂરી (દા.ત. `rameshbhai taliya 500 pcs 8 bhav`)\n"
+            "• ફેક્ટરી ખર્ચ & બિલ (દા.ત. `galaxy bill 12000 navsari safe`)\n"
+            "• રફની ચિઠ્ઠી / સ્લિપનો ફોટો મોકલીને સીધી એન્ટ્રી\n"
+            "• સ્ટોક & હિસાબ જોવા માટે `/stock`, `/daily`, `/hisab`\n\n"
+            "🔒 *સુરક્ષા નિયમ (Data Safety):*\n"
+            "ડેટાબેઝમાંથી કોઈપણ એન્ટ્રી ડિલીટ કરવાનો અધિકાર માત્ર ઓનર કમલેશભાઈ પાસે સુરક્ષિત રાખવામાં આવ્યો છે."
+        )
+        bot.reply_to(message, reply, parse_mode="Markdown")
+        return
+
+    elif pin == "7777":
+        full_name = "Kamlesh Dobariya (Owner)"
+        role = "admin"
+        cursor.execute("""
+            INSERT INTO telegram_users (chat_id, user_id, username, full_name, role, linked_pin, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(chat_id) DO UPDATE SET full_name=excluded.full_name, role=excluded.role, linked_pin=excluded.linked_pin, updated_at=CURRENT_TIMESTAMP
+        """, (chat_id, message.from_user.id, message.from_user.username or "", full_name, role, pin))
+        conn.commit()
+        conn.close()
+        reply = (
+            "👑 *સ્વાગત છે કમલેશભાઈ (Owner / Admin)!*\n\n"
+            "✅ તમારું Telegram એકાઉન્ટ *Admin / Owner* તરીકે સફળતાપૂર્વક લિંક થઈ ગયું છે.\n\n"
+            "🔹 *તમારી પાસે તમામ અધિકારો છે:*\n"
+            "• નવી રફ ખરીદી, પોલિશ વેચાણ, જાંગડ મેમો\n"
+            "• કારીગર મજૂરી, ઉઘરાણી & તમામ ખાતાવહી\n"
+            "• 🗑️ *જરૂર પડે ત્યારે કોઈપણ એન્ટ્રી સરળ ભાષામાં ડિલીટ કરવાની સંપૂર્ણ સત્તા!*"
+        )
+        bot.reply_to(message, reply, parse_mode="Markdown")
+        return
+
+    conn.close()
+
+    # If no pin provided or unrecognized pin, show current status
+    sess = get_user_session(message)
+    perm = "👑 Full Admin (એન્ટ્રી + ડિલીટ સત્તા)" if sess["is_admin"] else "🏭 Factory Manager (માત્ર એન્ટ્રી + રિપોર્ટ, ડિલીટ બ્લોક)"
+    status_msg = (
+        f"👤 *વર્તમાન Telegram એકાઉન્ટ:* {sess['full_name']}\n"
+        f"🔑 *રોલ (Role):* {sess['role'].upper()}\n"
+        f"🛡️ *પરવાનગી:* {perm}\n\n"
+        f"📱 *એકાઉન્ટ બદલવા અથવા લોગિન કરવા:*\n"
+        f"• શૈલેષભાઈ (મેનેજર): લખો `/login 1234`\n"
+        f"• કમલેશભાઈ (ઓનર): લખો `/login 7777`"
+    )
+    bot.reply_to(message, status_msg, parse_mode="Markdown")
 
 # --- COMMAND: /start ---
 @bot.message_handler(commands=['start', 'help'])
 def send_welcome(message):
-    user_name = get_current_user_name(message)
+    sess = get_user_session(message)
+    user_name = sess["full_name"]
+    role_badge = "👑 ઓનર (Admin)" if sess["is_admin"] else "🏭 ફેક્ટરી મેનેજર"
+    
     reply = f"""🙏 *Jai Shree Krishna {user_name}!*
 
 *KRISHNASHRAY JEWELS - DIAMOND ERP* 💎
-_(કમલેશભાઈ, પપ્પાશ્રી અને શૈલેષભાઈ માટે લાઈવ મોબાઈલ એકાઉન્ટન્ટ)_
+_({role_badge} તરીકે લાઈવ જોડાયેલા છો)_
+
+🔑 *આપનો રોલ & પરવાનગી:*
+• ઓળખ: *{user_name}*
+• ડિલીટ પરવાનગી: *{'✅ સંપૂર્ણ સત્તા' if sess['is_admin'] else '🔒 માત્ર ઓનર કમલેશભાઈ પાસે'}*
+_(એકાઉન્ટ બદલવા: `/login 7777` અથવા `/login 1234`)_
 
 📌 *સરળ કમાન્ડ્સ (હિસાબ ચેક કરવા):*
-• `/ugharani` - બાકી ઉઘરાણી લિસ્ટ (કોની પાસેથી કેટલા લેવાના બાકી છે)
-• `/kharidi` - રફ ખરીદી ખાતાવહી & બાકી ચૂકવણી
-• `/sell` - તાજેતરના વેચાણ & બિલની વિગત
-• `/aavak` - આ મહિનાની કુલ આવક & એન્ટ્રીઓ
-• `/javak` - આ મહિનાની કુલ જાવક (ઉપાડ, પગાર, ખર્ચ)
-• `/stock` અથવા `/remaining_stock` - હાજર સિલક સ્ટોક
-• `/daily` - દૈનિક સમરી (આજના પાકતા બિલ & રફ પેમેન્ટ)
+• `/daily` - દૈનિક સમરી (આજના પાકતા બિલ, રફ પેમેન્ટ & મેમો)
+• `/memo` - બજારમાં જાંગડ/મેમો પર આપેલા હીરાનું લિસ્ટ
+• `/stock` - હાજર સિલક સ્ટોક
+• `/ugharani` - બાકી ઉઘરાણી લિસ્ટ
 • `/hisab` - કુલ નાણાકીય સ્થિતિ (Safe Cash & સિલક)
-• `/link` - મોબાઈલ વેબ એપ લિંક (કોઈ પણ ફોન પર Dashboard ખોલવા)
+• `/whoami` - આપનું એકાઉન્ટ અને રોલ સ્ટેટસ
 
 📸 *ચિઠ્ઠી / સ્લિપ નો ફોટો:*
 • રફની ચિઠ્ઠી કે બિલનો ફોટો પાડીને અહીં મોકલો.
-• બોટ પહેલા વિગત વાંચીને તમારી સામે મૂકશે અને **હા / Confirm** માંગશે, જેથી ભૂલથી ખોટી એન્ટ્રી ક્યારેય ન પડે!
+• બોટ પહેલા વિગત વાંચીને તમારી સામે મૂકશે અને **હા / Confirm** માંગશે!
 
 💬 *ડાયરેક્ટ લખીને એન્ટ્રી (લખો એટલે સીધી એન્ટ્રી):*
 • `lot 115 rough 100 ct 2500 bhav 50 chhadti`
@@ -679,6 +839,8 @@ def send_app_link(message):
 # --- COMMAND: /delete_last (DELETE LATEST ENTRY) ---
 @bot.message_handler(commands=['delete_last', 'undo'])
 def delete_last_entry(message):
+    if not require_admin(message):
+        return
     user_name = get_current_user_name(message)
     conn = get_db()
     cursor = conn.cursor()
@@ -722,6 +884,8 @@ def delete_last_entry(message):
 # --- COMMAND: /delete_lot <lot_no> ---
 @bot.message_handler(commands=['delete_lot', 'remove_lot'])
 def delete_specific_lot(message):
+    if not require_admin(message):
+        return
     user_name = get_current_user_name(message)
     parts = message.text.strip().split()
     if len(parts) < 2:
@@ -753,6 +917,8 @@ def delete_specific_lot(message):
 # --- COMMAND: /delete_sale <term> ---
 @bot.message_handler(commands=['delete_sale'])
 def delete_specific_sale(message):
+    if not require_admin(message):
+        return
     user_name = get_current_user_name(message)
     parts = message.text.strip().split(maxsplit=1)
     if len(parts) < 2:
@@ -776,6 +942,8 @@ def delete_specific_sale(message):
 # --- COMMAND: /wipe_all_test_data <PIN> ---
 @bot.message_handler(commands=['wipe_all_test_data', 'clear_database'])
 def wipe_all_test_data_cmd(message):
+    if not require_admin(message):
+        return
     user_name = get_current_user_name(message)
     parts = message.text.strip().split()
     if len(parts) < 2 or parts[1].strip() != "7777":
@@ -1364,7 +1532,14 @@ def handle_text(message):
     if not text or text.startswith("/"):
         return
 
-    user_name = get_current_user_name(message)
+    # Quick PIN Login Detection: If user simply types '1234' or '7777'
+    if text in ["1234", "7777"]:
+        message.text = f"/login {text}"
+        handle_user_auth(message)
+        return
+
+    user_sess = get_user_session(message)
+    user_name = user_sess["full_name"]
     chat_id = message.chat.id
     text_lower = text.lower().strip()
 
@@ -1420,13 +1595,31 @@ def handle_text(message):
                 print(f"Correction merge error: {e}")
 
     # 1.5 Natural Delete / Wipe Requests (e.g. 'test entry delete karo', 'aaj ni badhi j entry delete karo')
-    del_keywords = ["delete", "ડીલીટ", "ડિલીટ", "કાઢી નાખો", "હટાવો", "સાફ કરો", "રદ કરો", "કલીયર", "clear"]
+    del_keywords = ["delete", "ડીલીટ", "ડિલીટ", "કાઢી નાખો", "હટાવો", "સાફ કરો", "રદ કરો", "કલીયર", "clear", "undo", "remove"]
     is_delete_req = any(k in text_lower for k in del_keywords)
 
     if is_delete_req:
+        # STRICT PERMISSION GUARD: Shaileshbhai / non-admin CANNOT delete!
+        if not require_admin(message, user_sess):
+            return
+
+        # Kamleshbhai (Admin) Deletion Logic
         today_str = datetime.now().strftime("%Y-%m-%d")
         is_today = any(k in text_lower for k in ["aaj", "આજ", "today", "aajna", "aajni", "આજની", "આજના"])
         is_test_or_all = any(k in text_lower for k in ["test", "ટેસ્ટ", "badhi", "બધી", "all", "tamam", "તમામ"])
+        is_last = any(k in text_lower for k in ["last", "chhelli", "છેલ્લી", "આખરી", "recent"])
+
+        # Check if deleting a specific lot: e.g. "lot 115 delete karo" or "lot 2 kadhi nakho"
+        lot_match = re.search(r'lot\s*[-#]?\s*([a-zA-Z0-9]+)', text_lower)
+        if lot_match and not is_test_or_all and not is_today:
+            lot_target = lot_match.group(1).upper()
+            message.text = f"/delete_lot {lot_target}"
+            delete_specific_lot(message)
+            return
+
+        if is_last:
+            delete_last_entry(message)
+            return
 
         # Auto-backup first for safety
         import shutil
@@ -1482,6 +1675,19 @@ def handle_text(message):
             conn.commit()
             conn.close()
             bot.reply_to(message, f"🧹 *બધી જ ટેસ્ટ એન્ટ્રીઓ સંપૂર્ણ સાફ (0 Records) થઈ ગઈ છે!*\n\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ સેવ કરી લીધો છે.\nહવે તમારો ચોપડો ૧૦૦% કોરો અને નવો છે.\n👤 અધિકૃત: {user_name}", parse_mode="Markdown")
+            return
+        else:
+            conn.close()
+            guide = (
+                "🗑️ *કમલેશભાઈ, કઈ એન્ટ્રી ડિલીટ કરવી છે?*\n\n"
+                "તમે આ રીતે સરળ ગુજરાતીમાં લખી શકો છો:\n"
+                "• `આજની બધી એન્ટ્રી ડિલીટ કરો` (માત્ર આજની એન્ટ્રીઓ સાફ થશે)\n"
+                "• `બધી ટેસ્ટ એન્ટ્રી સાફ કરો` (સંપૂર્ણ નવો ચોપડો)\n"
+                "• `છેલ્લી એન્ટ્રી ડિલીટ કરો` (છેલ્લે દાખલ થયેલી એક એન્ટ્રી)\n"
+                "• `lot 115 ડિલીટ કરો` (કોઈ ચોક્કસ લોટ હટાવવા)\n"
+                "• `/delete_sale અમિતભાઈ` (વેચાણ બિલ હટાવવા)"
+            )
+            bot.reply_to(message, guide, parse_mode="Markdown")
             return
 
     # 2. Regular Smart Natural Text Auto-Sync
