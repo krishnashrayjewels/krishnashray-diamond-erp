@@ -796,6 +796,7 @@
 
         // 2. Master Capital Allocation Breakdown (7 Buckets & Financial Health)
         await loadCapitalBreakdown();
+        await loadUnitCost();
 
       } catch (err) {
         console.error("Portfolio load failed:", err);
@@ -1148,6 +1149,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
       loadPortfolioData();
+      loadUnitCost();
     });
 
     function openSafeCashModal() {

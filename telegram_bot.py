@@ -1919,11 +1919,35 @@ Output JSON object with "action" and relevant fields only.
                 return
         else:
             # Conversational response in natural Gujarati instead of dumping generic help!
+            # Check if the user is providing a standalone rate & discount (e.g. "Bhav 26850(-9)" or "26850(-9)" or "26850")
+            b_rate, disc_pct, eff_rate = parse_diamond_rate_and_discount(text)
+            if b_rate and b_rate > 0:
+                disc_txt = f" અને {abs(disc_pct)}% કપાત/લેસ (ચોખ્ખો ભાવ: ₹{eff_rate:,.2f}/ct)" if disc_pct != 0 else f" (ભાવ: ₹{b_rate:,.2f}/ct)"
+                # Save as pending so the very next message with party/carats completes the sale!
+                save_pending_entry(chat_id, {
+                    "action": "new_sale",
+                    "rate": b_rate,
+                    "discount_pct": disc_pct,
+                    "raw_first_text": text
+                })
+                bot.reply_to(
+                    message,
+                    f"💎 *ભાવ નોંધાઈ ગયો:* ₹{b_rate:,.2f}{disc_txt}
+
+"
+                    f"👉 *હવે ફક્ત વજન અને પાર્ટીનું નામ મોકલો:*
+"
+                    f"_(દા.ત. `30 carat mal me Manojbhai hastak punavali party ne 10 divas due ma vechyo` લખશો એટલે આ ભાવે તરત એન્ટ્રી સેવ થઈ જશે!)_",
+                    parse_mode="Markdown"
+                )
+                return
+
             conv_prompt = f"""
             You are "Dost", the personal AI Diamond Accountant for Krishnashray Jewels (Kamlesh Dobariya & Shailesh Bhai) in Navsari/Surat.
             The user sent this conversational message or question: "{text}"
             
             Reply directly, helpfully, and respectfully in natural Gujarati (using diamond market terms).
+            - In the diamond market, expressions like "26850(-9)" or "26850(9)" mean ₹26,850 minus 9% discount (net rate ₹24,433.50/ct). NEVER say "9 rupees discount" or "9 rupiya ghatyo"!
             - If they ask about test entry or how to enter data, encourage them with a ready example they can send (e.g. '10 carat mal me vechyo Manojbhai ne 26500 ma' or 'lot 115 rough 100 ct 2500 bhav 50 chhadti').
             - Keep your response brief, friendly, and practical (2 to 4 lines). No generic help dumps.
             """
