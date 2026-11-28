@@ -1170,15 +1170,15 @@
         const d = await res.json();
         const fmt = (x) => '\u20B9' + Number(x || 0).toLocaleString('en-IN');
         const rows = [
-          ['Kamlesh (Trading)', d.kamlesh.trading_profit, d.kamlesh.upad, d.kamlesh.profit_after_upad],
-          ['Shailesh (Factory 50%)', d.factory.shailesh.share, d.factory.shailesh.upad, d.factory.shailesh.profit_after_upad],
-          ['Pappa (Factory 50%)', d.factory.pappa.share, d.factory.pappa.upad, d.factory.pappa.profit_after_upad],
+          ['Kamlesh (33.33%)', d.partners.kamlesh.profit_share, d.partners.kamlesh.upad, d.partners.kamlesh.profit_after_upad],
+          ['Shailesh (33.33%)', d.partners.shailesh.profit_share, d.partners.shailesh.upad, d.partners.shailesh.profit_after_upad],
+          ['Pappa (33.33%)', d.partners.pappa.profit_share, d.partners.pappa.upad, d.partners.pappa.profit_after_upad],
         ];
         document.getElementById('partnerProfitBody').innerHTML =
           '<table class="w-full text-left mt-1"><thead><tr class="text-slate-400 text-xs"><th class="py-1">Bhagidar</th><th>Profit</th><th>Upad (-)</th><th>Upad Ke Baad</th></tr></thead><tbody>' +
           rows.map(r => '<tr class="border-t border-slate-800"><td class="py-1.5 font-semibold text-white">' + r[0] + '</td><td class="text-emerald-400">' + fmt(r[1]) + '</td><td class="text-rose-400">' + fmt(r[2]) + '</td><td class="text-amber-300 font-bold">' + fmt(r[3]) + '</td></tr>').join('') +
           '</tbody></table>' +
-          '<div class="mt-2 text-xs text-slate-400">Total firm profit: <span class="text-white font-bold">' + fmt(d.total_profit_all_partners) + '</span> &nbsp;|&nbsp; Kamlesh = sales (less katke) - dalali - purchase; Factory = labour income - kharcha (50/50)</div>';
+          '<div class="mt-2 text-xs text-slate-400">Total profit (sab katke): <span class="text-white font-bold">' + fmt(d.total_profit) + '</span> &nbsp;|&nbsp; Uchhina stock cost: ' + fmt(d.uchhina_stock_at_cost) + ' &nbsp;|&nbsp; Teeno 33.33% equal, upad apne-apne hisse me se</div>';
       } catch (e) {
         document.getElementById('partnerProfitBody').textContent = 'Data load nahi hua, page refresh karo';
       }

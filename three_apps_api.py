@@ -2449,8 +2449,6 @@ def mark_app4_memo_sold(memo_id: int):
 # 7. PARTNER PROFIT (BHAGIDARI) - UPAD KATKE KISKE HISSE ME KITNA
 # ==========================================
 
-FACTORY_SPLIT = {"shailesh": 0.5, "pappa": 0.5}
-
 @router.get("/api/portfolio/partner_profit")
 def get_partner_profit(month: Optional[str] = None):
     conn = get_db()
@@ -2487,20 +2485,27 @@ def get_partner_profit(month: Optional[str] = None):
     shailesh_upad = upad_of("shailesh")
     pappa_upad = upad_of("pappa")
 
-    kamlesh_profit = round((s["revenue"] or 0) - (s["dalali_total"] or 0) - kv_total, 2)
-    factory_profit = round(factory_income - factory_kharcha, 2)
-    sh_share = round(factory_profit * FACTORY_SPLIT["shailesh"], 2)
-    pp_share = round(factory_profit * FACTORY_SPLIT["pappa"], 2)
+    cursor.execute(f"SELECT COALESCE(SUM(total_cost * CASE WHEN total_pcs > 0 THEN CAST(remaining_pcs AS REAL)/total_pcs ELSE 0 END),0) AS uchhina FROM kv_inventory WHERE 1=1{kfilter}", margs)
+    uchhina_stock = cursor.fetchone()["uchhina"] or 0
+
+    # TOTAL PROFIT = sales (less katke) - dalali - purchase cost - kharcha
+    # (uchhina ka cost bhi purchase cost me kata he, to profit sirf bikne wali cheez ka he)
+    total_profit = round((s["revenue"] or 0) - (s["dalali_total"] or 0) - kv_total - factory_kharcha, 2)
+    SHARE = round(total_profit / 3.0, 2)  # teeno equal partner 33.33%
 
     conn.close()
     return {
         "month": month or "all_time",
         "sales": s,
         "purchase_cost_total": kv_total,
-        "kamlesh": {"trading_profit": kamlesh_profit, "upad": kamlesh_upad, "profit_after_upad": round(kamlesh_profit - kamlesh_upad, 2)},
-        "factory": {"labour_transfer_income": factory_income, "kharcha": factory_kharcha, "profit": factory_profit,
-                    "shailesh": {"share": sh_share, "upad": shailesh_upad, "profit_after_upad": round(sh_share - shailesh_upad, 2)},
-                    "pappa": {"share": pp_share, "upad": pappa_upad, "profit_after_upad": round(pp_share - pappa_upad, 2)}},
-        "total_profit_all_partners": round(kamlesh_profit + factory_profit, 2),
-        "split_note": "Kamlesh = sales (less katke) - dalali - purchase cost. Factory (Shailesh+Pappa) = labour transfer income - factory kharcha, 50/50. Har partner ka upad uske hisse me se katta he."
+        "factory_kharcha": factory_kharcha,
+        "uchhina_stock_at_cost": round(uchhina_stock, 2),
+        "total_profit": total_profit,
+        "partners": {
+            "kamlesh": {"share_pct": 33.33, "profit_share": SHARE, "upad": kamlesh_upad, "profit_after_upad": round(SHARE - kamlesh_upad, 2)},
+            "shailesh": {"share_pct": 33.33, "profit_share": SHARE, "upad": shailesh_upad, "profit_after_upad": round(SHARE - shailesh_upad, 2)},
+            "pappa": {"share_pct": 33.33, "profit_share": SHARE, "upad": pappa_upad, "profit_after_upad": round(SHARE - pappa_upad, 2)}
+        },
+        "total_profit_all_partners": total_profit,
+        "split_note": "Teeno equal partner 33.33/33.33/33.33. Total profit = sales (LESS katke) - dalali - purchase cost - factory kharcha; uchhina ka cost bhi kata he (sirf bika hua mal profit banata he). Har partner ka UPAD uske apne section me se kat ke display hota he."
     }
