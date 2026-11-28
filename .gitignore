@@ -1,5 +1,10 @@
 __pycache__/
 *.pyc
 *.db
+*.db-wal
+*.db-shm
+*.xlsx
 .env
-cloudflared.exe
+temp_media/
+backups/
+live_tunnel_url.txt

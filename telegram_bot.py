@@ -20,6 +20,7 @@ for env_candidate in [
     if os.path.exists(env_candidate):
         load_dotenv(env_candidate, override=False)
 
+import cloud_vault
 from database import get_db, log_audit, init_db, DB_FILE
 DB_PATH = DB_FILE
 
@@ -1235,6 +1236,7 @@ def delete_specific_lot(message):
     conn.close()
 
     if del_cnt > 0:
+        cloud_vault.sync_to_cloud(DB_PATH, reason="tg:delete_lot")
         bot.reply_to(message, f"🗑️ *લોટ `{lot_q}` ડિલીટ થઈ ગયો!* (કુલ {del_cnt} રેકોર્ડ હટાવ્યા)\n👤 ડિલીટ કરનાર: {user_name}", parse_mode="Markdown")
     else:
         bot.reply_to(message, f"⚠️ લોટ `{lot_q}` ડેટાબેઝમાં મળ્યો નહીં.", parse_mode="Markdown")
@@ -1262,6 +1264,7 @@ def delete_specific_sale(message):
         cursor.execute("DELETE FROM sales_records WHERE id = ?", (r["id"],))
     conn.commit()
     conn.close()
+    cloud_vault.sync_to_cloud(DB_PATH, reason="tg:delete_sale")
     bot.reply_to(message, f"🗑️ *વેચાણ બિલ `{q}` ડિલીટ થઈ ગયું!* ({len(rows)} રેકોર્ડ હટાવ્યા)\n👤 ડિલીટ કરનાર: {user_name}", parse_mode="Markdown")
 
 # --- COMMAND: /wipe_all_test_data <PIN> ---
@@ -1300,6 +1303,7 @@ def wipe_all_test_data_cmd(message):
     conn.commit()
     conn.close()
 
+    cloud_vault.sync_to_cloud(DB_PATH, reason="tg:wipe_cmd")
     bot.reply_to(message, f"🧹 *ટેસ્ટ ડેટા સંપૂર્ણ સાફ (0 Rows) થઈ ગયો!*\n\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ આપોઆપ લેવાઈ ગયો છે.\nહવે સિસ્ટમ ૧૦૦% નવી કોરી થઈ ગઈ છે.\n👤 અધિકૃત: {user_name}", parse_mode="Markdown")
 
 # --- PHOTO HANDLER (SMART MULTI-PROVIDER VISION + ANTI-OVERSMART CONFIRMATION) ---
@@ -1478,7 +1482,13 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
     cursor = conn.cursor()
 
     try:
-        return _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_name, today_str, month_year, location, loc_label)
+        res_msg = _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_name, today_str, month_year, location, loc_label)
+        if res_msg and res_msg.startswith(("✅", "✏️")):
+            try:
+                cloud_vault.sync_to_cloud(DB_PATH, reason=f"tg:{action}")
+            except Exception as ce:
+                print(f"TG cloud sync note: {ce}")
+        return res_msg
     finally:
         try:
             conn.close()
@@ -2157,6 +2167,7 @@ Return STRICT JSON ONLY:
                     pass
             conn.commit()
             conn.close()
+            cloud_vault.sync_to_cloud(DB_PATH, reason="tg:delete_today")
             _reply(f"🗑️ *આજની બધી એન્ટ્રીઓ ({today_str}) ડિલીટ કરી દેવામાં આવી છે!*\n\n❌ કુલ {cnt} રેકોર્ડ હટાવ્યા.\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ આપોઆપ લેવાઈ ગયો છે.\n👤 અધિકૃત: {user_name}")
             return
         elif is_test_or_all or "test entry" in text_lower or "ટેસ્ટ એન્ટ્રી" in text_lower:
@@ -2176,6 +2187,7 @@ Return STRICT JSON ONLY:
                 pass
             conn.commit()
             conn.close()
+            cloud_vault.sync_to_cloud(DB_PATH, reason="tg:wipe_test_data")
             _reply(f"🧹 *બધી જ ટેસ્ટ એન્ટ્રીઓ સંપૂર્ણ સાફ (0 Records) થઈ ગઈ છે!*\n\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ સેવ કરી લીધો છે.\nહવે તમારો ચોપડો ૧૦૦% કોરો અને નવો છે.\n👤 અધિકૃત: {user_name}")
             return
         else:

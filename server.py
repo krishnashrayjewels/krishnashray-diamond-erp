@@ -11,7 +11,13 @@ from pydantic import BaseModel
 import pandas as pd
 import openpyxl
 
-from database import get_db, log_audit, init_db
+import cloud_vault
+from database import get_db, log_audit, init_db, DB_FILE
+
+cloud_vault.restore_db_on_startup(DB_FILE)
+init_db()
+if cloud_vault.get_cloud_status().get("vault_file_missing"):
+    cloud_vault.sync_to_cloud(DB_FILE, reason="initial_baseline", async_drive=False)
 
 app = FastAPI(title="Diamond Manufacturing & Trading ERP", version="2.5.0")
 
@@ -23,7 +29,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-init_db()
+@app.middleware("http")
+async def cloud_vault_auto_sync_middleware(request: Request, call_next):
+    response = await call_next(request)
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and response.status_code < 400:
+        if not request.url.path.startswith("/api/backup/cloud_"):
+            try:
+                cloud_vault.sync_to_cloud(DB_FILE, reason=request.url.path)
+            except Exception as e:
+                print(f"Cloud sync middleware note: {e}")
+    return response
 from three_apps_api import router as three_apps_router
 app.include_router(three_apps_router)
 
@@ -44,6 +59,22 @@ def on_app_startup():
     if os.environ.get("RUN_TELEGRAM_BOT", "true").lower() in ["true", "1", "yes"]:
         t = threading.Thread(target=_run_telegram_bot_daemon, daemon=True)
         t.start()
+
+@app.on_event("shutdown")
+def on_app_shutdown():
+    try:
+        cloud_vault.sync_to_cloud(DB_FILE, reason="server_shutdown", async_drive=False)
+    except Exception:
+        pass
+
+@app.get("/api/backup/cloud_status")
+def api_cloud_status():
+    return cloud_vault.get_cloud_status()
+
+@app.post("/api/backup/cloud_sync")
+def api_cloud_sync():
+    ok_vault = cloud_vault.sync_to_cloud(DB_FILE, reason="manual_sync", async_drive=False)
+    return {"status": "success", "vault_synced": ok_vault, "details": cloud_vault.get_cloud_status()}
 
 # --- HELPER: NUMBER TO INDIAN CURRENCY WORDS ---
 def num_to_words_inr(number):
