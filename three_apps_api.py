@@ -73,6 +73,7 @@ class App4SaleUpdate(BaseModel):
     broker_name: Optional[str] = ""
     broker_mobile: Optional[str] = ""
     dalali_pct: Optional[float] = 1.0
+    less_pct: Optional[float] = 0.0  # Terms-side LESS % (auto kat)
     sale_type: Optional[str] = "cash_memo"
     notes: Optional[str] = ""
     edited_by: Optional[str] = "Kamlesh Dobariya"
@@ -142,6 +143,8 @@ class App4PurchaseCreate(BaseModel):
     terms_days: Optional[int] = 30
     party_name: Optional[str] = "Market Supplier"
     paid_now: Optional[float] = 0.0
+    less_pct: Optional[float] = 0.0  # Purchase LESS % (supplier gives less)
+    dalali_pct: Optional[float] = 0.0  # Purchase broker % (alag se kat)
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
 
@@ -182,6 +185,7 @@ class App4SaleCreate(BaseModel):
     rate_per_carat: Optional[float] = None
     rate_per_pc: Optional[float] = None
     dalali_pct: Optional[float] = 1.0  # Brokerage % (default 1%)
+    less_pct: Optional[float] = 0.0  # Terms-side LESS % (e.g. 8 = "18000 less 8", kamai dene wale ka)
     terms_days: Optional[int] = 30
     customer_party: str
     customer_mobile: Optional[str] = ""
@@ -1059,7 +1063,12 @@ def create_app4_purchase(req: App4PurchaseCreate):
     cursor = conn.cursor()
     month_year = req.date[:7]
     rough_share = round(req.price / req.pcs, 2) if req.pcs > 0 else req.price
-    total_cost = round((req.carats * req.price) + (req.pcs * 50.0))
+    gross_cost = round((req.carats * req.price) + (req.pcs * 50.0))
+    less_pct = float(getattr(req, "less_pct", 0.0) or 0.0)
+    less_amount = round((gross_cost * less_pct) / 100.0, 2)
+    total_cost = round(gross_cost - less_amount, 2)
+    dalali_pct = float(getattr(req, "dalali_pct", 0.0) or 0.0)
+    dalali_amount = round((total_cost * dalali_pct) / 100.0, 2)
     paid_now = min(round(float(req.paid_now or 0.0)), total_cost)
     bal_amt = round(max(0.0, total_cost - paid_now))
     pay_st = "paid" if bal_amt <= 1 else ("partial" if paid_now > 0 else "unpaid")
@@ -1067,14 +1076,14 @@ def create_app4_purchase(req: App4PurchaseCreate):
     
     cursor.execute("""
         INSERT INTO kv_inventory (
-            lot_no, inward_date, month_year, total_pcs, polish_carat,
+            lot_no, inward_date, month_year, total_pcs, polish_carat, less_pct, dalali_pct, dalali_amount,
             labour_cost_per_pc, rough_cost_share, total_cost,
             sold_pcs, sold_carats, remaining_pcs, remaining_carat, status,
             party_name, paid_amount, balance_amount, payment_status, created_by
-        ) VALUES (?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', ?, ?, ?, ?, ?)
     """, (
         req.lot_no, req.date, month_year, req.pcs, req.carats,
-        rough_share, total_cost, req.pcs, req.carats,
+        less_pct, dalali_pct, dalali_amount, rough_share, total_cost, req.pcs, req.carats,
         party_clean, paid_now, bal_amt, pay_st, req.user_name
     ))
     inv_id = cursor.lastrowid
@@ -1103,7 +1112,7 @@ def create_app4_purchase(req: App4PurchaseCreate):
     log_audit(req.user_name, "CREATE", "app4_purchase", str(inv_id),
               f"App 4: Purchased Lot {req.lot_no} ({req.pcs} pcs @ ₹50 costing = ₹{total_cost}, Paid Now: ₹{paid_now}) from {party_clean}")
               
-    return {"status": "success", "inventory_id": inv_id, "total_cost": total_cost, "paid_now": paid_now, "balance": bal_amt}
+    return {"status": "success", "inventory_id": inv_id, "gross_cost": gross_cost, "less_amount": less_amount, "dalali_amount": dalali_amount, "total_cost": total_cost, "paid_now": paid_now, "balance": bal_amt}
 
 @router.get("/api/app4/sales")
 def get_app4_sales():
@@ -1178,8 +1187,11 @@ def create_app4_sale(req: App4SaleCreate):
         rate_per_carat = round(total_amount / billed_ct) if billed_ct > 0 else 0
         
     dalali_pct = float(req.dalali_pct if req.dalali_pct is not None else 1.0)
-    dalali_amount = round((total_amount * dalali_pct) / 100.0)
-    net_in_hand = round(total_amount - dalali_amount)
+    less_pct = float(getattr(req, "less_pct", 0.0) or 0.0)
+    less_amount = round((total_amount * less_pct) / 100.0, 2)
+    grand_total = round(total_amount - less_amount, 2)
+    dalali_amount = round((grand_total * dalali_pct) / 100.0)
+    net_in_hand = round(grand_total - dalali_amount)
     actual_rate_per_ct = round(net_in_hand / orig_ct) if orig_ct > 0 else 0
     
     try:
@@ -1194,23 +1206,23 @@ def create_app4_sale(req: App4SaleCreate):
             customer_party, customer_city, broker_name, broker_mobile, carats, pcs, rate_per_pc, rate_per_carat,
             total_amount, grand_total, terms_days, due_date,
             paid_amount, balance_amount, payment_status, notes, created_by,
-            original_carats, billed_carats, tip_kapat_carats, dalali_pct, dalali_amount,
+            original_carats, billed_carats, tip_kapat_carats, dalali_pct, dalali_amount, less_pct, less_amount,
             net_in_hand_amount, actual_rate_per_carat, customer_mobile, packet_marking
         ) VALUES (
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
             0.0, ?, 'unpaid', ?, ?,
-            ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?
         )
     """, (
         req.sale_type or "cash_memo", f"SALE-{datetime.now().strftime('%m%d%H%M%S')}",
         req.lot_no or "PARCEL", req.inventory_id, req.date, month_year,
         req.customer_party, req.customer_city or "Surat", req.broker_name or "", req.broker_mobile or "", orig_ct, pcs, rate_per_pc, rate_per_carat,
-        total_amount, total_amount, req.terms_days or 30, due_date,
-        total_amount, req.notes or f"Sale to {req.customer_party}", req.user_name,
-        orig_ct, billed_ct, tip_ct, dalali_pct, dalali_amount,
+        total_amount, grand_total, req.terms_days or 30, due_date,
+        grand_total, req.notes or f"Sale to {req.customer_party}", req.user_name,
+        orig_ct, billed_ct, tip_ct, dalali_pct, dalali_amount, less_pct, less_amount,
         net_in_hand, actual_rate_per_ct, req.customer_mobile or "", req.packet_marking or (req.lot_no or "")
     ))
     sale_id = cursor.lastrowid
@@ -1936,8 +1948,11 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
     rate_per_pc = round(total_amount / pcs) if pcs > 0 else 0
     
     dalali_pct = float(req.dalali_pct if req.dalali_pct is not None else 1.0)
-    dalali_amount = round((total_amount * dalali_pct) / 100.0)
-    net_in_hand = round(total_amount - dalali_amount)
+    less_pct = float(getattr(req, "less_pct", 0.0) or 0.0)
+    less_amount = round((total_amount * less_pct) / 100.0, 2)
+    grand_total = round(total_amount - less_amount, 2)
+    dalali_amount = round((grand_total * dalali_pct) / 100.0)
+    net_in_hand = round(grand_total - dalali_amount)
     actual_rate_per_ct = round(net_in_hand / orig_ct) if orig_ct > 0 else 0
     
     edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -1946,7 +1961,7 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
     UPDATE sales_records
     SET date = ?, lot_no = ?, original_carats = ?, billed_carats = ?,
         tip_kapat_carats = ?, pcs = ?, rate_per_carat = ?, rate_per_pc = ?,
-        total_amount = ?, grand_total = ?, dalali_pct = ?, dalali_amount = ?,
+        total_amount = ?, grand_total = ?, dalali_pct = ?, dalali_amount = ?, less_pct = ?, less_amount = ?,
         net_in_hand_amount = ?, actual_rate_per_carat = ?, customer_party = ?,
         customer_mobile = ?, customer_city = ?, packet_marking = ?,
         broker_name = ?, broker_mobile = ?, sale_type = ?, notes = ?, is_edited = 1,
@@ -1954,7 +1969,7 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
     WHERE id = ?
     ''', (
         req.date, req.lot_no, orig_ct, billed_ct, tip_ct, pcs, rate_per_carat, rate_per_pc,
-        total_amount, total_amount, dalali_pct, dalali_amount, net_in_hand, actual_rate_per_ct,
+        total_amount, grand_total, dalali_pct, dalali_amount, less_pct, less_amount, net_in_hand, actual_rate_per_ct,
         req.customer_party, req.customer_mobile or "", req.customer_city or "", req.packet_marking or "",
         req.broker_name or "", req.broker_mobile or "", req.sale_type or "cash_memo", req.notes or "",
         req.edited_by or "Kamlesh Dobariya", edit_time, sale_id
@@ -2428,3 +2443,64 @@ def mark_app4_memo_sold(memo_id: int):
     conn.commit()
     conn.close()
     return {"status": "success"}
+
+
+# ==========================================
+# 7. PARTNER PROFIT (BHAGIDARI) - UPAD KATKE KISKE HISSE ME KITNA
+# ==========================================
+
+FACTORY_SPLIT = {"shailesh": 0.5, "pappa": 0.5}
+
+@router.get("/api/portfolio/partner_profit")
+def get_partner_profit(month: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    margs = (month,) if month else ()
+    sfilter = " AND strftime('%Y-%m', date) = ?" if month else ""
+    kfilter = " AND strftime('%Y-%m', inward_date) = ?" if month else ""
+
+    cursor.execute(f"SELECT COALESCE(SUM(total_amount),0) AS gross, COALESCE(SUM(less_amount),0) AS less_total, COALESCE(SUM(grand_total),0) AS revenue, COALESCE(SUM(dalali_amount),0) AS dalali_total FROM sales_records WHERE 1=1{sfilter}", margs)
+    s = dict(cursor.fetchone())
+
+    cursor.execute(f"SELECT COALESCE(SUM(total_cost),0) AS c FROM kv_inventory WHERE 1=1{kfilter}", margs)
+    kv_total = cursor.fetchone()["c"] or 0
+
+    cursor.execute(f"SELECT COALESCE(SUM(k.total_cost),0) AS kc, COALESCE(SUM(rl.total_rough_amount),0) AS rc FROM kv_inventory k JOIN rough_lots rl ON k.lot_id = rl.id WHERE 1=1" + (" AND strftime('%Y-%m', k.inward_date) = ?" if month else ""), margs)
+    frow = cursor.fetchone()
+    factory_income = round((frow["kc"] or 0) - (frow["rc"] or 0), 2)
+
+    cursor.execute(f"SELECT COALESCE(SUM(amount),0) AS c FROM rojmel WHERE COALESCE(app_scope,'factory')='factory' AND (type IN ('kharcho','kharch','manager_pagar') OR category LIKE '%kharch%' OR category LIKE '%pagar%'){sfilter}", margs)
+    factory_kharcha = cursor.fetchone()["c"] or 0
+
+    cursor.execute(f"SELECT partner_name, party_name, amount FROM rojmel WHERE type IN ('upad','partner_upad'){sfilter}", margs)
+    ups = [dict(r) for r in cursor.fetchall()]
+    def upad_of(name):
+        n = name.lower()
+        t = 0.0
+        for r in ups:
+            pn = (r.get("partner_name") or "").lower()
+            py = (r.get("party_name") or "").lower()
+            if n in pn or n in py:
+                t += r["amount"] or 0
+        return round(t, 2)
+    kamlesh_upad = upad_of("kamlesh")
+    shailesh_upad = upad_of("shailesh")
+    pappa_upad = upad_of("pappa")
+
+    kamlesh_profit = round((s["revenue"] or 0) - (s["dalali_total"] or 0) - kv_total, 2)
+    factory_profit = round(factory_income - factory_kharcha, 2)
+    sh_share = round(factory_profit * FACTORY_SPLIT["shailesh"], 2)
+    pp_share = round(factory_profit * FACTORY_SPLIT["pappa"], 2)
+
+    conn.close()
+    return {
+        "month": month or "all_time",
+        "sales": s,
+        "purchase_cost_total": kv_total,
+        "kamlesh": {"trading_profit": kamlesh_profit, "upad": kamlesh_upad, "profit_after_upad": round(kamlesh_profit - kamlesh_upad, 2)},
+        "factory": {"labour_transfer_income": factory_income, "kharcha": factory_kharcha, "profit": factory_profit,
+                    "shailesh": {"share": sh_share, "upad": shailesh_upad, "profit_after_upad": round(sh_share - shailesh_upad, 2)},
+                    "pappa": {"share": pp_share, "upad": pappa_upad, "profit_after_upad": round(pp_share - pappa_upad, 2)}},
+        "total_profit_all_partners": round(kamlesh_profit + factory_profit, 2),
+        "split_note": "Kamlesh = sales (less katke) - dalali - purchase cost. Factory (Shailesh+Pappa) = labour transfer income - factory kharcha, 50/50. Har partner ka upad uske hisse me se katta he."
+    }

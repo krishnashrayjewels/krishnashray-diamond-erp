@@ -406,6 +406,19 @@ def init_db():
     except Exception:
         pass
 
+    # --- Column migrations (safe: skip if already exists) ---
+    for stmt in [
+        "ALTER TABLE sales_records ADD COLUMN less_pct REAL DEFAULT 0",
+        "ALTER TABLE sales_records ADD COLUMN less_amount REAL DEFAULT 0",
+        "ALTER TABLE kv_inventory ADD COLUMN less_pct REAL DEFAULT 0",
+        "ALTER TABLE kv_inventory ADD COLUMN dalali_pct REAL DEFAULT 0",
+        "ALTER TABLE kv_inventory ADD COLUMN dalali_amount REAL DEFAULT 0",
+    ]:
+        try:
+            cursor.execute(stmt)
+        except Exception:
+            pass
+
     conn.commit()
     conn.close()
 
