@@ -311,6 +311,7 @@ def create_app1_lot(req: App1RoughCreate):
     total_rough = round(req.rough_carat * req.rate, 2)
     pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(req.rough_carat * req.chhadti))
     est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(req.rough_carat * 0.30, 2)
+    est_yield_pct = round((est_polish_carat / req.rough_carat) * 100, 2) if req.rough_carat > 0 else 30.0
     
     terms_days = req.terms_days or 30
     try:
@@ -327,11 +328,11 @@ def create_app1_lot(req: App1RoughCreate):
         lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount,
         est_pcs, est_polish_carat, est_yield_pct, est_labour_rate, est_total_labour, est_polish_cost_per_ct,
         status, terms_days, due_date, paid_amount, balance_amount, payment_status, notes, created_by, sold_status, is_real_app2
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 30.0, 40.0, ?, ?, 'in_process', ?, ?, 0.0, ?, 'unpaid', ?, ?, 'available', ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 40.0, ?, ?, 'in_process', ?, ?, 0.0, ?, 'unpaid', ?, ?, 'available', ?)
     ''', (
         req.lot_no, req.date, final_party, final_broker,
         req.rough_carat, req.rate, req.chhadti, total_rough,
-        pcs, est_polish_carat, round(pcs * 40.0, 2),
+        pcs, est_polish_carat, est_yield_pct, round(pcs * 40.0, 2),
         round((total_rough + (pcs * 40.0)) / (est_polish_carat or 1), 2),
         terms_days, due_date, total_rough, req.notes, req.user_name or "Shailesh Bhai", 1 if req.is_real_app2 else 0
     ))
