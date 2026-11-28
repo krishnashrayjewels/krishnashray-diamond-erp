@@ -174,7 +174,7 @@ class App4SaleCreate(BaseModel):
     date: str
     lot_no: Optional[str] = ""
     inventory_id: Optional[int] = None
-    carats: float  # Original Weight from stock
+    carats: Optional[float] = None  # Original Weight from stock
     original_carats: Optional[float] = None
     tip_kapat_carats: Optional[float] = 0.02  # Weight shortage / tip (default 2 cents)
     billed_carats: Optional[float] = None  # Billed weight to party
@@ -704,8 +704,8 @@ def create_app3_entry(req: App3KarigarEntry):
     if req.paid_amount and req.paid_amount > 0:
         month_year = req.date[:7]
         cursor.execute('''
-        INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
-        VALUES (?, ?, 'javak', ?, 'labour_charge', ?, ?, 'factory', 'karigar_payment', ?, ?)
+        INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+        VALUES (?, ?, 'javak', ?, 'labour_charge', ?, 'navsari_safe', ?, 'factory', 'karigar_payment', ?, ?)
         ''', (req.date, month_year, f"{req.karigar_name} ({req.process_type})", req.paid_amount, f"Labour Charge (App 3): {req.pcs} pcs - {req.notes or ''}", entry_id, req.user_name or "Pappa"))
         
     conn.commit()
@@ -737,8 +737,8 @@ def pay_app3_karigar(req: App3KarigarPayment):
     # Auto-sync into App 2 Factory Cashbook as Javak -> Labour Charge
     month_year = req.date[:7]
     cursor.execute('''
-    INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
-    VALUES (?, ?, 'javak', ?, 'labour_charge', ?, ?, 'factory', 'karigar_payment', ?, ?)
+    INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+    VALUES (?, ?, 'javak', ?, 'labour_charge', ?, 'navsari_safe', ?, 'factory', 'karigar_payment', ?, ?)
     ''', (req.date, month_year, req.karigar_name, req.amount, f"Labour Charge (App 3 Upad): {req.notes or 'Labour payout'}", pid, req.user_name or "Pappa"))
     
     conn.commit()
@@ -781,15 +781,30 @@ def get_master_portfolio_summary():
     kamlesh_upad = sum(r["amount"] for r in records if (r.get("partner_name") == "Kamlesh" or "kamlesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
     pappa_upad = sum(r["amount"] for r in records if (r.get("partner_name") in ["Pappa", "Father"] or "pappa" in (r.get("party_name") or "").lower() or "father" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
     shailesh_upad = sum(r["amount"] for r in records if (r.get("partner_name") == "Shailesh" or "shailesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
-    dinesh_salary = sum(r["amount"] for r in records if "dinesh" in (r.get("party_name") or "").lower() or r.get("category") in ["manager_pagar", "manager"])
-    office_kharch = sum(r["amount"] for r in records if r.get("category") in ["office_kharch", "manufacturing_kharch", "kharcho"])
+    staff_names = ["dinesh", "dayabhai", "arvindbhai", "maheshbhai", "manojbhai", "weight", "fixing", "staff"]
+    dinesh_salary = sum(r["amount"] for r in records if r["type"] == "manager_pagar" or r.get("category") in ["manager_pagar", "staff_pagar", "manager"] or any(nm in (r.get("party_name") or "").lower() for nm in staff_names))
+    expense_cats = {"office_kharch", "manufacturing_kharch", "kharcho", "galaxy_bill", "laser_soing_bill", "light_bill", "saran_manjavanu", "new_saran", "new_dai", "nobel_saman", "mal_boil_saman", "other_expense"}
+    office_kharch = sum(r["amount"] for r in records if r.get("category") in expense_cats or r["type"] == "kharcho")
     
-    # 6. Kamlesh Market Sales & Stock (App 4)
-    cursor.execute("SELECT SUM(remaining_pcs) as stock_pcs, SUM(remaining_carat) as stock_carats, SUM(remaining_pcs * (rough_cost_share + labour_cost_per_pc)) as stock_cost FROM kv_inventory WHERE remaining_pcs > 0")
-    stock_stat = cursor.fetchone()
-    stock_pcs_val = stock_stat["stock_pcs"] or 0
-    stock_cost_val = round(stock_stat["stock_cost"] or 0.0, 2)
-    sell_value_70_val = round(stock_cost_val + (stock_pcs_val * 20.0), 2)
+    # 6. Kamlesh Market Sales & Stock (App 4) - exact proportional carat ratio matching App 4 & Capital Breakdown
+    cursor.execute("SELECT * FROM kv_inventory WHERE remaining_carat > 0.01 OR remaining_pcs > 0")
+    inv_stock_rows = [dict(r) for r in cursor.fetchall()]
+    stock_pcs_val = sum(int(r.get("remaining_pcs") or 0) for r in inv_stock_rows if (r.get("remaining_carat") or 0) > 0.01)
+    stock_carat_sum = sum(float(r.get("remaining_carat") or 0.0) for r in inv_stock_rows)
+    stock_cost_val = 0.0
+    sell_value_70_val = 0.0
+    for r in inv_stock_rows:
+        p_ct = float(r.get("polish_carat") or 0.0)
+        rem_ct = float(r.get("remaining_carat") or 0.0)
+        t_pcs = int(r.get("total_pcs") or 0)
+        t_cost = float(r.get("total_cost") or 0.0)
+        t_val_70 = t_cost + (t_pcs * 20.0)
+        if p_ct > 0 and rem_ct > 0.01:
+            ratio = min(1.0, rem_ct / p_ct)
+            stock_cost_val += t_cost * ratio
+            sell_value_70_val += t_val_70 * ratio
+    stock_cost_val = round(stock_cost_val, 2)
+    sell_value_70_val = round(sell_value_70_val, 2)
     
     cursor.execute("SELECT SUM(total_amount) as sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
     sales_stat = cursor.fetchone()
@@ -828,7 +843,7 @@ def get_master_portfolio_summary():
         },
         "kamlesh_trading": {
             "stock_pcs": stock_pcs_val,
-            "stock_carats": round(stock_stat["stock_carats"] or 0.0, 2),
+            "stock_carats": round(stock_carat_sum, 2),
             "stock_cost_value": stock_cost_val,
             "min_market_value_at_70": sell_value_70_val,
             "total_sales": round(sales_stat["sales"] or 0.0, 2),
@@ -1074,8 +1089,8 @@ def create_app4_purchase(req: App4PurchaseCreate):
         ))
         if "shailesh" in party_clean.lower() or "factory" in party_clean.lower():
             cursor.execute("""
-                INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
-                VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, ?, 'factory', 'purchase_payment', ?, ?)
+                INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+                VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, 'navsari_safe', ?, 'factory', 'purchase_payment', ?, ?)
             """, (
                 req.date, month_year, paid_now,
                 f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: Lot {req.lot_no}", inv_id, req.user_name
@@ -1486,19 +1501,30 @@ def get_master_capital_breakdown():
     shailesh_upad = sum(r["amount"] for r in rojmel_records if (r.get("partner_name") == "Shailesh" or "shailesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
     partners_total_upad = kamlesh_upad + pappa_upad + shailesh_upad
     
-    # 7. Cash in Hand & Safes (રોકડ સિલક: નવસારી & સુરત સેફ)
-    total_aavak = sum(r["amount"] for r in rojmel_records if r["type"] == "aavak" or r.get("category") in ['party_payment', 'uchhina_aavak', 'investment', 'aavak'])
-    total_javak = sum(r["amount"] for r in rojmel_records if r["type"] in ["javak", "upad", "partner_upad", "kharcho"])
-    total_cash_in_hand = round(total_aavak - total_javak, 2)
+    # 7. Cash in Hand & Safes (રોકડ સિલક: નવસારી & સુરત સેફ - ૧૦૦% તાળો)
+    def _is_aavak(r):
+        return r["type"] in ("aavak", "uchhina_lidha") or r.get("category") in ("party_payment", "uchhina_aavak", "investment", "aavak", "safe_deposit", "safe_transfer_in", "kamlesh_payment")
+
+    def _is_javak(r):
+        return (not _is_aavak(r)) and (r["type"] in ("javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya") or r.get("category") in ("safe_withdraw", "safe_transfer_out", "uchhina_javak", "rough_payment", "labour_charge", "payment_to_party"))
+
+    def _row_loc(r):
+        loc = (r.get("location") or "").strip()
+        if loc in ("surat_safe", "navsari_safe"):
+            return loc
+        return "navsari_safe" if (r.get("app_scope") or "factory") == "factory" else "surat_safe"
+
+    total_aavak = sum(r["amount"] for r in rojmel_records if _is_aavak(r))
+    total_javak = sum(r["amount"] for r in rojmel_records if _is_javak(r))
     
-    # Calculate Real Safe Balances from rojmel.location
     def calc_safe(loc_name):
-        av = sum(r["amount"] for r in rojmel_records if (r.get("location") or "surat_safe") == loc_name and (r["type"] == "aavak" or r.get("category") in ['party_payment', 'uchhina_aavak', 'investment', 'aavak', 'safe_deposit', 'safe_transfer_in', 'kamlesh_payment']))
-        jv = sum(r["amount"] for r in rojmel_records if (r.get("location") or "surat_safe") == loc_name and r["type"] in ["javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya"])
+        av = sum(r["amount"] for r in rojmel_records if _row_loc(r) == loc_name and _is_aavak(r))
+        jv = sum(r["amount"] for r in rojmel_records if _row_loc(r) == loc_name and _is_javak(r))
         return round(av - jv, 2)
     
     surat_safe = calc_safe("surat_safe")
     navsari_safe = calc_safe("navsari_safe")
+    total_cash_in_hand = round(surat_safe + navsari_safe, 2)
     
     # 8. Total Bhandol (કુલ ભંડોળ / Total Capital Allocation)
     total_bhandol = round(
@@ -1969,8 +1995,8 @@ def pay_app4_purchase(inv_id: int, req: PurchasePayReq):
     if req.sync_to_factory and is_factory:
         fac_note = f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: Lot {lot_no} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
         cursor.execute("""
-            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
-            VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, ?, 'factory', 'purchase_payment', ?, ?)
+            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+            VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, 'navsari_safe', ?, 'factory', 'purchase_payment', ?, ?)
         """, (req.date, month_year, req.amount, fac_note, inv_id, req.user_name))
         factory_aavak_id = cursor.lastrowid
 

@@ -201,7 +201,10 @@
           <p class="text-[10px] text-slate-400">4P, આઠપેલ, તળિયા, સારણ ખર્ચ, મેનેજર પગાર, GALAXY, પ્લાનિંગ, લેસર કટિંગની ૧-૧ લાઇન એન્ટ્રી</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <input type="text" id="dailyKarigarSearch" oninput="filterEntries()" placeholder="🔍 કારીગરનું નામ શોધો (Search Karigar)..." class="bg-slate-900 border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none w-48 sm:w-56 font-semibold">
+          <input type="text" id="dailyKarigarSearch" oninput="filterEntries()" placeholder="🔍 કારીગરનું નામ શોધો (Search Karigar)..." class="bg-slate-900 border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none w-44 sm:w-52 font-semibold">
+          <select id="dailyKarigarSelect" onchange="onKarigarSelectFilter()" class="bg-slate-900 border border-amber-500/40 rounded-lg px-2 py-1 text-xs text-amber-200 font-semibold max-w-[200px]">
+            <option value="all">👷 બધા કારીગર (નામ + કેટેગરી)</option>
+          </select>
           <select id="processFilter" onchange="filterEntries()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 font-semibold">
             <option value="all">બધા જ ખાતા / કેટેગરી (All Processes)</option>
             <option value="તળિયા">તળિયા (Taliya)</option>
@@ -525,6 +528,7 @@
         const d = await res.json();
         app3Karigars = d.karigars || [];
         renderKarigarsTable(app3Karigars);
+        populateDailyKarigarSelect(app3Karigars);
       } catch (err) {
         console.error(err);
       }
@@ -800,13 +804,35 @@
       renderKarigarsTable(filtered);
     }
 
+    function populateDailyKarigarSelect(karigars) {
+      const sel = document.getElementById('dailyKarigarSelect');
+      if (!sel) return;
+      const cur = sel.value || 'all';
+      sel.innerHTML = '<option value="all">👷 બધા કારીગર (નામ + કેટેગરી)</option>' +
+        karigars.map(k => `<option value="${k.karigar_name}">${k.karigar_name} (${k.process_type || 'અન્ય'})</option>`).join('');
+      if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+    }
+
+    function onKarigarSelectFilter() {
+      const val = document.getElementById('dailyKarigarSelect')?.value || 'all';
+      if (val !== 'all') {
+        document.getElementById('dailyKarigarSearch').value = val;
+      } else {
+        document.getElementById('dailyKarigarSearch').value = '';
+      }
+      filterEntries();
+    }
+
     function filterEntries() {
       const q = (document.getElementById('dailyKarigarSearch')?.value || '').trim().toLowerCase();
+      const selK = (document.getElementById('dailyKarigarSelect')?.value || 'all').toLowerCase();
       const proc = document.getElementById('processFilter')?.value || 'all';
       const filtered = app3Entries.filter(e => {
-        const matchName = !q || (e.karigar_name && e.karigar_name.toLowerCase().includes(q)) || (e.notes && e.notes.toLowerCase().includes(q)) || (e.lot_no && e.lot_no.toLowerCase().includes(q));
+        const kName = (e.karigar_name || '').toLowerCase();
+        const matchName = !q || kName.includes(q) || (e.notes && e.notes.toLowerCase().includes(q)) || (e.lot_no && e.lot_no.toLowerCase().includes(q));
+        const matchSel = (selK === 'all') || (kName === selK);
         const matchProc = (proc === 'all') || (e.process_type === proc);
-        return matchName && matchProc;
+        return matchName && matchSel && matchProc;
       });
       renderEntriesTable(filtered);
     }

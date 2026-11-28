@@ -470,10 +470,14 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div>
+            <label class="text-[11px] font-semibold text-cyan-400">Yield % (ટકાવારી %)</label>
+            <input type="number" step="0.1" id="editLotYieldPct" oninput="onEditModalYieldPctChange()" class="w-full bg-slate-950 border border-cyan-500/60 rounded-xl p-2 text-xs text-cyan-300 font-bold">
+          </div>
           <div>
             <label class="text-[11px] font-semibold text-amber-400">Est. Polish Wt (તૈયાર ct)</label>
-            <input type="number" step="0.01" id="editLotEstPolish" oninput="calcEditModalLive()" required class="w-full bg-slate-950 border border-amber-500/50 rounded-xl p-2 text-xs text-amber-300 font-bold">
+            <input type="number" step="0.01" id="editLotEstPolish" oninput="onEditModalEstPolishChange()" required class="w-full bg-slate-950 border border-amber-500/50 rounded-xl p-2 text-xs text-amber-300 font-bold">
           </div>
           <div>
             <label class="text-[11px] font-semibold text-slate-300">Terms (મુદત દિવસ)</label>
@@ -629,8 +633,9 @@
     function onModalCaratChange() {
       const carat = parseFloat(document.getElementById('lotCarat').value) || 0;
       const chhadti = parseFloat(document.getElementById('lotChhadti').value) || 50;
+      const curY = parseFloat(document.getElementById('lotYieldPct').value) || 30.0;
       document.getElementById('lotPieces').value = Math.round(carat * chhadti);
-      document.getElementById('lotEstPolish').value = (carat * 0.30).toFixed(2);
+      document.getElementById('lotEstPolish').value = (carat * curY / 100).toFixed(2);
       calcModalLive();
     }
 

@@ -2,7 +2,9 @@ import os
 import sys
 import re
 import json
+import base64
 import sqlite3
+import requests
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 import telebot
@@ -10,38 +12,184 @@ import google.generativeai as genai
 
 ERP_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(ERP_DIR)
-# Try local or parent .env
-env_local = os.path.join(ERP_DIR, ".env")
-env_parent = os.path.join(os.path.dirname(ERP_DIR), ".env")
-if os.path.exists(env_local):
-    load_dotenv(env_local)
-elif os.path.exists(env_parent):
-    load_dotenv(env_parent)
-else:
-    load_dotenv()
+for env_candidate in [
+    os.path.join(ERP_DIR, ".env"),
+    os.path.join(os.path.dirname(ERP_DIR), ".env"),
+    os.path.join(os.getcwd(), ".env"),
+]:
+    if os.path.exists(env_candidate):
+        load_dotenv(env_candidate, override=False)
 
 from database import get_db, log_audit, init_db, DB_FILE
 DB_PATH = DB_FILE
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-
 if not TELEGRAM_BOT_TOKEN:
     print("Error: TELEGRAM_BOT_TOKEN not found in .env")
     sys.exit(1)
-
-genai.configure(api_key=GEMINI_API_KEY)
-ai_model = genai.GenerativeModel("gemini-2.5-flash")
 
 bot = telebot.TeleBot(TELEGRAM_BOT_TOKEN)
 
 TEMP_DIR = os.path.join(ERP_DIR, "temp_media")
 os.makedirs(TEMP_DIR, exist_ok=True)
 
+def _get_gemini_keys():
+    keys = []
+    for kname in ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY_1", "GEMINI_KEY_2", "GEMINI_KEY_3", "GEMINI_KEY_4"]:
+        v = (os.getenv(kname) or "").strip()
+        if v and v not in keys:
+            keys.append(v)
+    return keys
+
+def _extract_json_block(raw_text: str):
+    txt = (raw_text or "").strip()
+    txt = re.sub(r'^```(?:json)?\s*', '', txt, flags=re.IGNORECASE)
+    txt = re.sub(r'\s*```$', '', txt).strip()
+    try:
+        return json.loads(txt)
+    except Exception:
+        m = re.search(r'(\{[\s\S]*\}|\[[\s\S]*\])', txt)
+        if m:
+            return json.loads(m.group(1))
+        raise
+
+def ai_generate_text(prompt: str, json_mode: bool = False) -> str:
+    """Multi-provider fail-safe text generation: Gemini keys -> Groq fallback."""
+    last_err = None
+    for gkey in _get_gemini_keys():
+        try:
+            genai.configure(api_key=gkey)
+            model = genai.GenerativeModel("gemini-2.5-flash")
+            resp = model.generate_content(prompt)
+            out = (resp.text or "").strip()
+            if out:
+                return out
+        except Exception as e:
+            last_err = e
+            continue
+
+    groq_key = (os.getenv("GROQ_API_KEY") or os.getenv("GROQ_API_KEY_1") or "").strip()
+    if groq_key:
+        for gmodel in ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]:
+            try:
+                payload = {
+                    "model": gmodel,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.1 if json_mode else 0.3,
+                }
+                if json_mode:
+                    payload["response_format"] = {"type": "json_object"}
+                r = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                    json=payload,
+                    timeout=35
+                )
+                if r.ok:
+                    out = r.json()["choices"][0]["message"]["content"].strip()
+                    if out:
+                        return out
+            except Exception as e:
+                last_err = e
+                continue
+
+    raise RuntimeError(f"AI unavailable ({last_err})")
+
+def ai_generate_vision(image_bytes: bytes, mime_type: str, prompt: str) -> str:
+    """Vision analysis with inline bytes across available Gemini keys."""
+    last_err = None
+    for gkey in _get_gemini_keys():
+        try:
+            genai.configure(api_key=gkey)
+            model = genai.GenerativeModel("gemini-2.5-flash")
+            resp = model.generate_content([
+                {"mime_type": mime_type or "image/jpeg", "data": image_bytes},
+                prompt
+            ])
+            out = (resp.text or "").strip()
+            if out:
+                return out
+        except Exception as e:
+            last_err = e
+            continue
+    raise RuntimeError(f"Vision AI error ({last_err})")
+
+def ai_transcribe_audio(local_path: str) -> str:
+    """Transcribe Gujarati/Hindi/English voice note via Groq Whisper or Gemini."""
+    groq_key = (os.getenv("GROQ_API_KEY") or os.getenv("GROQ_API_KEY_1") or "").strip()
+    if groq_key:
+        try:
+            with open(local_path, "rb") as af:
+                r = requests.post(
+                    "https://api.groq.com/openai/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {groq_key}"},
+                    files={"file": (os.path.basename(local_path), af, "audio/ogg")},
+                    data={"model": "whisper-large-v3", "response_format": "json"},
+                    timeout=45
+                )
+            if r.ok:
+                txt = (r.json().get("text") or "").strip()
+                if txt:
+                    return txt
+        except Exception:
+            pass
+
+    for gkey in _get_gemini_keys():
+        try:
+            genai.configure(api_key=gkey)
+            gfile = genai.upload_file(local_path)
+            model = genai.GenerativeModel("gemini-2.5-flash")
+            resp = model.generate_content([gfile, "Transcribe this Gujarati/Hindi/English diamond business voice note accurately into plain text only."])
+            out = (resp.text or "").strip()
+            if out:
+                return out
+        except Exception:
+            continue
+    return ""
+
+# Compatibility proxy for any legacy direct ai_model references
+class _AiModelProxy:
+    def generate_content(self, content):
+        class _R:
+            def __init__(self, t):
+                self.text = t
+        if isinstance(content, str):
+            return _R(ai_generate_text(content))
+        raise RuntimeError("Use ai_generate_vision/ai_generate_text directly")
+
+ai_model = _AiModelProxy()
+
 # State storage for two-step verification of photos / handwritten slips
-PENDING_CONFIRMATIONS = {}  # chat_id -> dict
-# Multi-turn memory for partial entries waiting for missing fields (e.g. missing bhav, carats)
+PENDING_CONFIRMATIONS = {}  # chat_id -> dict (supports single or multi-item list)
+# Multi-turn memory for partial/clarifying entries waiting for missing fields or yes/no
 PENDING_PARTIAL_ENTRIES = {}  # chat_id -> dict
+
+def init_chat_memory_tables():
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS pending_sessions (
+                chat_id INTEGER PRIMARY KEY,
+                data_json TEXT,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS chat_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id INTEGER NOT NULL,
+                role TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"init_chat_memory_tables note: {e}")
+
+init_chat_memory_tables()
 
 def parse_diamond_rate_and_discount(text: str):
     """
@@ -52,19 +200,14 @@ def parse_diamond_rate_and_discount(text: str):
     - 26850 or Bhav 26850 -> rate: 26850, disc: 0% -> eff: 26850
     """
     raw_text = str(text or "")
-    # Pattern 1: 26850(-9) or 26850(9) or 26850 (+2) or Bhav 26850(-9)
     m = re.search(r'(\d+(?:\.\d+)?)\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*%?\s*\)', raw_text)
     if m:
         base_rate = float(m.group(1))
         disc_val = float(m.group(2))
-        if '+' not in m.group(0):
-            disc_pct = -abs(disc_val)
-        else:
-            disc_pct = abs(disc_val)
+        disc_pct = -abs(disc_val) if '+' not in m.group(0) else abs(disc_val)
         eff_rate = round(base_rate * (1.0 + disc_pct / 100.0), 2)
         return base_rate, disc_pct, eff_rate
 
-    # Pattern 2: 26850 - 9% or 26850 less 9%
     m2 = re.search(r'(\d+(?:\.\d+)?)\s*(?:-|less|minus|\s-\s)\s*(\d+(?:\.\d+)?)\s*(?:%|taka)?', raw_text, re.IGNORECASE)
     if m2:
         base_rate = float(m2.group(1))
@@ -74,10 +217,13 @@ def parse_diamond_rate_and_discount(text: str):
             eff_rate = round(base_rate * (1.0 + disc_pct / 100.0), 2)
             return base_rate, disc_pct, eff_rate
 
-    # Pattern 3: Simple plain rate e.g. "Bhav 26850" or "26850"
-    m3 = re.search(r'(?:bhav|rate|ભાવ)?\s*(\d{4,6}(?:\.\d+)?)', raw_text, re.IGNORECASE)
+    m3 = re.search(r'(?:bhav|rate|ભાવ)\s*[:=]?\s*(\d{3,6}(?:\.\d+)?)', raw_text, re.IGNORECASE)
     if m3:
         base_rate = float(m3.group(1))
+        return base_rate, 0.0, base_rate
+
+    if re.fullmatch(r'\s*\d{3,6}(?:\.\d+)?\s*', raw_text):
+        base_rate = float(raw_text.strip())
         return base_rate, 0.0, base_rate
 
     return None, 0.0, None
@@ -87,7 +233,6 @@ def save_pending_entry(chat_id: int, data: dict):
     try:
         conn = get_db()
         cursor = conn.cursor()
-        cursor.execute("CREATE TABLE IF NOT EXISTS pending_sessions (chat_id INTEGER PRIMARY KEY, data_json TEXT, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
         cursor.execute("INSERT OR REPLACE INTO pending_sessions (chat_id, data_json, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)", (chat_id, json.dumps(data, ensure_ascii=False)))
         conn.commit()
         conn.close()
@@ -100,7 +245,6 @@ def get_pending_entry(chat_id: int) -> dict:
     try:
         conn = get_db()
         cursor = conn.cursor()
-        cursor.execute("CREATE TABLE IF NOT EXISTS pending_sessions (chat_id INTEGER PRIMARY KEY, data_json TEXT, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
         cursor.execute("SELECT data_json FROM pending_sessions WHERE chat_id = ?", (chat_id,))
         row = cursor.fetchone()
         conn.close()
@@ -123,6 +267,95 @@ def clear_pending_entry(chat_id: int):
         conn.close()
     except Exception as e:
         print(f"clear_pending_entry notice: {e}")
+
+def append_chat_history(chat_id: int, role: str, message_text: str):
+    try:
+        clean = (message_text or "").strip()
+        if not clean:
+            return
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO chat_history (chat_id, role, message) VALUES (?, ?, ?)", (chat_id, role, clean[:1500]))
+        # Keep last 30 rows per chat to stay compact
+        cursor.execute("""
+            DELETE FROM chat_history
+            WHERE chat_id = ? AND id NOT IN (
+                SELECT id FROM chat_history WHERE chat_id = ? ORDER BY id DESC LIMIT 30
+            )
+        """, (chat_id, chat_id))
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"append_chat_history note: {e}")
+
+def get_chat_history(chat_id: int, limit: int = 10) -> str:
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT role, message FROM chat_history WHERE chat_id = ? ORDER BY id DESC LIMIT ?", (chat_id, limit))
+        rows = cursor.fetchall()
+        conn.close()
+        if not rows:
+            return "(No prior conversation)"
+        lines = []
+        for r in reversed(rows):
+            who = "User" if r["role"] == "user" else "Dost(Bot)"
+            lines.append(f"{who}: {r['message'][:300]}")
+        return "\n".join(lines)
+    except Exception:
+        return "(No prior conversation)"
+
+def get_live_erp_snapshot() -> str:
+    """Compact real-time ERP state from SQLite for answering user questions accurately."""
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        today_str = datetime.now().strftime("%Y-%m-%d")
+
+        cursor.execute("SELECT COUNT(*) as c, COALESCE(SUM(rough_carat),0) as ct, COALESCE(SUM(balance_amount),0) as bal FROM rough_lots WHERE COALESCE(is_real_app2,0)=1 OR actual_polish_carat>0 OR status IN ('ready','transferred')")
+        rl = cursor.fetchone()
+
+        cursor.execute("SELECT COALESCE(SUM(remaining_pcs),0) as pcs, COALESCE(SUM(remaining_carat),0) as ct FROM kv_inventory WHERE remaining_carat > 0.01")
+        st = cursor.fetchone()
+
+        cursor.execute("SELECT COUNT(*) as c, COALESCE(SUM(total_amount),0) as tot, COALESCE(SUM(paid_amount),0) as rec, COALESCE(SUM(balance_amount),0) as bal FROM sales_records WHERE date = ?", (today_str,))
+        ts = cursor.fetchone()
+
+        cursor.execute("SELECT customer_party, COALESCE(SUM(balance_amount),0) as bal FROM sales_records WHERE COALESCE(balance_amount, total_amount) > 1 GROUP BY customer_party ORDER BY bal DESC LIMIT 8")
+        ugh_rows = cursor.fetchall()
+        ugh_txt = ", ".join([f"{r['customer_party']}: ₹{r['bal']:,.0f}" for r in ugh_rows]) or "કંઈ બાકી નથી"
+
+        cursor.execute("SELECT memo_no, party_name, carats, date FROM jangad_memo WHERE status='out_on_memo' ORDER BY id DESC LIMIT 6")
+        memos = cursor.fetchall()
+        memo_txt = ", ".join([f"{m['memo_no']} {m['party_name']} ({m['carats']}ct, {m['date']})" for m in memos]) or "કંઈ બાકી નથી"
+
+        cursor.execute("SELECT COALESCE(SUM(amount),0) as w, COALESCE(SUM(paid_amount),0) as p, COALESCE(SUM(balance),0) as b FROM karigar_entries")
+        kar = cursor.fetchone()
+
+        cursor.execute("SELECT type, category, location, app_scope, amount FROM rojmel")
+        roj = cursor.fetchall()
+        def _is_av(r):
+            return r["type"] in ("aavak", "uchhina_lidha") or r["category"] in ("party_payment", "uchhina_aavak", "investment", "aavak", "safe_deposit", "safe_transfer_in", "kamlesh_payment")
+        def _is_jv(r):
+            return (not _is_av(r)) and (r["type"] in ("javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya") or r["category"] in ("safe_withdraw", "safe_transfer_out", "uchhina_javak", "rough_payment", "labour_charge", "payment_to_party"))
+        def _loc(r):
+            l = (r["location"] or "").strip()
+            return l if l in ("surat_safe", "navsari_safe") else ("navsari_safe" if (r["app_scope"] or "factory") == "factory" else "surat_safe")
+        surat_cash = sum(r["amount"] for r in roj if _loc(r) == "surat_safe" and _is_av(r)) - sum(r["amount"] for r in roj if _loc(r) == "surat_safe" and _is_jv(r))
+        navsari_cash = sum(r["amount"] for r in roj if _loc(r) == "navsari_safe" and _is_av(r)) - sum(r["amount"] for r in roj if _loc(r) == "navsari_safe" and _is_jv(r))
+
+        conn.close()
+        return (
+            f"Today({today_str}) Sales: {ts['c']} bills, ₹{ts['tot']:,.0f} (Received ₹{ts['rec']:,.0f}) | "
+            f"Polish Stock on Hand: {st['pcs']} pcs / {st['ct']:.2f} ct | "
+            f"Real Rough Lots: {rl['c']} lots ({rl['ct']:.2f} ct), Rough Balance Due: ₹{rl['bal']:,.0f} | "
+            f"Top Market Ugharani Due: {ugh_txt} | "
+            f"Active Memos Out: {memo_txt} | "
+            f"Karigar Work ₹{kar['w']:,.0f}, Paid ₹{kar['p']:,.0f}, Pending ₹{kar['b']:,.0f} | "
+            f"Cash Safes: Surat Safe ₹{surat_cash:,.0f}, Navsari Safe ₹{navsari_cash:,.0f}"
+        )
+    except Exception as e:
+        return f"(Snapshot unavailable: {e})"
 
 # --- ROLE-BASED ACCESS CONTROL (RBAC) & MULTI-USER IDENTIFICATION ---
 def init_telegram_users_table():
@@ -1059,276 +1292,166 @@ def wipe_all_test_data_cmd(message):
 
     bot.reply_to(message, f"🧹 *ટેસ્ટ ડેટા સંપૂર્ણ સાફ (0 Rows) થઈ ગયો!*\n\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ આપોઆપ લેવાઈ ગયો છે.\nહવે સિસ્ટમ ૧૦૦% નવી કોરી થઈ ગઈ છે.\n👤 અધિકૃત: {user_name}", parse_mode="Markdown")
 
-# --- PHOTO HANDLER (WITH CONFIRMATION GUARD) ---
+# --- PHOTO HANDLER (SMART MULTI-PROVIDER VISION + ANTI-OVERSMART CONFIRMATION) ---
 @bot.message_handler(content_types=['photo'])
 def handle_photo(message):
-    user_name = get_current_user_name(message)
-    bot.send_chat_action(message.chat.id, 'typing')
-    
+    user_sess = get_user_session(message)
+    user_name = user_sess["full_name"]
+    chat_id = message.chat.id
+    caption = (message.caption or "").strip()
+    append_chat_history(chat_id, "user", f"[Photo sent]{' Caption: ' + caption if caption else ''}")
+    bot.send_chat_action(chat_id, 'typing')
+
     try:
         file_id = message.photo[-1].file_id
         file_info = bot.get_file(file_id)
         downloaded = bot.download_file(file_info.file_path)
-        
+
         local_path = os.path.join(TEMP_DIR, f"slip_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg")
         with open(local_path, "wb") as f:
             f.write(downloaded)
-            
-        gemini_file = genai.upload_file(local_path)
-        
-        prompt = """
-        You are an expert Gujarati Diamond Accountant.
-        Examine this image of a diamond slip, packet, invoice, or voucher.
-        Extract in strict JSON (no markdown):
-        {
-          "is_diamond_record": true,
-          "action": "new_rough_lot" or "rough_payment" or "purchase_payment" or "sale_receipt" or "factory_expense_or_upad",
-          "action_guj": "નવી રફ ખરીદી" or "રફ પાર્ટી ચૂકવણી" or "વેચાણ ઉઘરાણી" or "ખર્ચ",
-          "lot_no": "LOT-..." (if visible or generate),
-          "party_name": "party / supplier name",
-          "broker_name": "broker name if visible or empty",
-          "carats": float or null,
-          "rate": float or null,
-          "chhadti": float or null,
-          "pieces": int or null,
-          "amount": float or null,
-          "terms_days": int or 30,
-          "notes": "notes"
-        }
-        """
-        response = ai_model.generate_content([gemini_file, prompt])
-        clean_text = response.text.strip().replace("```json", "").replace("```", "").strip()
-        data = json.loads(clean_text)
-        
-        if not data.get("is_diamond_record") or not data.get("action"):
-            bot.reply_to(message, "⚠️ *ફોટોમાંથી કોઈ ડાયમંડ/હિસાબની વિગત ઓળખાઈ નહીં.* કૃપા કરીને ચિઠ્ઠીનો વધુ સ્પષ્ટ ફોટો પાડો અથવા ચેટમાં લખીને મોકલો.", parse_mode="Markdown")
-            return
 
-        carats = float(data.get("carats") or 0)
-        rate = float(data.get("rate") or 0)
-        amount = float(data.get("amount") or 0)
-        
-        # If both weight and amount are missing/unclear, don't guess!
-        if carats <= 0 and amount <= 0:
-            bot.reply_to(message, "⚠️ *ચિઠ્ઠીમાં વજન અથવા રકમ સ્પષ્ટ વંચાતી નથી.* (અક્ષર અસ્પષ્ટ છે)\nકૃપા કરીને વજન અને ભાવ ચેટમાં લખીને મોકલો (દા.ત. `lot 101 rough 100 ct 2500 bhav`) અથવા વધુ સ્પષ્ટ ફોટો પાડો.", parse_mode="Markdown")
-            return
+        hist_txt = get_chat_history(chat_id, 6)
+        prompt = f"""
+You are an expert Gujarati Diamond Accountant (Navsari / Surat diamond market).
+Analyze this image of a diamond slip, handwritten chithhi, invoice, jangad memo, karigar slip, or expense bill.
 
-        # Prepare for user confirmation
-        PENDING_CONFIRMATIONS[message.chat.id] = data
+User Caption (if any): "{caption}"
+Recent Chat Context:
+{hist_txt}
 
-        action_name = data.get("action_guj") or ("નવી રફ ખરીદી" if data.get("action") == "new_rough_lot" else "પેમેન્ટ / ખર્ચ")
-        lot_no = data.get("lot_no") or f"LOT-{datetime.now().strftime('%m%d-%H%M')}"
-        data["lot_no"] = lot_no
-        party = data.get("party_name") or "Market Rough"
-        broker = data.get("broker_name") or "નથી"
-        
-        preview = f"""📸 *ચિઠ્ઠી / સ્લિપ માંથી આ વિગત વંચાઈ છે:*
-────────────────────
-🔹 *પ્રકાર:* {action_name}
-🔹 *લોટ નં:* `{lot_no}`
-🔹 *પાર્ટી:* {party}
-🔹 *દલાલ:* {broker}
+STRICT ANTI-OVERSMART RULES:
+1. NEVER invent, guess, or fabricate smudged/unclear digits or party names!
+2. If any number or party name is blurry, doubtful, or missing, list it clearly in "uncertain_fields".
+3. Diamond market syntax: "26850(-9)" or "26850(9)" = rate 26850 and discount_pct -9 (meaning minus 9% discount).
+4. If the slip has MULTIPLE lines/transactions, put each transaction in "items" array. For single transaction, put 1 item in "items".
+
+Output STRICT JSON ONLY (no markdown):
+{{
+  "is_diamond_record": true,
+  "items": [
+    {{
+      "action": "new_rough_lot" | "new_sale" | "new_polish_purchase" | "karigar_entry" | "sale_receipt" | "rough_payment" | "purchase_payment" | "factory_expense_or_upad" | "kamlesh_aavak_javak",
+      "action_guj": "નવી રફ ખરીદી / હીરા વેચાણ / પોલિશ ખરીદી / કારીગર કામ / ઉઘરાણી જમા / ખર્ચ",
+      "lot_no": "string or empty",
+      "party_name": "party / customer / supplier / karigar name",
+      "customer_party": "buyer name if sale",
+      "broker_name": "broker/dalal name if visible",
+      "process_type": "તળિયા/આઠપેલ/મથાળા/ટેબલ if karigar",
+      "carats": float or null,
+      "rate": float or null,
+      "discount_pct": float or 0,
+      "chhadti": float or null,
+      "pieces": int or null,
+      "amount": float or null,
+      "paid_amount": float or 0,
+      "terms_days": int or 30,
+      "location": "surat_safe" or "navsari_safe",
+      "notes": "exact text read from slip"
+    }}
+  ],
+  "uncertain_fields": ["list any blurry/unclear fields like 'rate', 'party_name', 'carats', or empty list"],
+  "clarification_question": "Gujarati question if something important is unclear/missing, else empty string"
+}}
 """
-        if carats > 0:
-            chhadti = float(data.get("chhadti") or 50.0)
-            pcs = int(data.get("pieces") or round(carats * chhadti))
-            tot_r = amount if amount > 0 else round(carats * rate, 2)
-            est_pol = round(carats * 0.30, 2)
-            preview += f"🔹 *વજન:* {carats:.2f} ct @ ₹{rate:,.0f}\n"
-            preview += f"🔹 *ચઢતી:* {chhadti} ({pcs:,} pcs)\n"
-            preview += f"🔹 *કુલ રકમ:* ₹{tot_r:,.0f}\n"
-            preview += f"🔹 *અંદાજિત તૈયાર:* {est_pol:.2f} ct\n"
-        elif amount > 0:
-            preview += f"🔹 *રકમ:* ₹{amount:,.0f}\n"
+        raw_resp = ai_generate_vision(downloaded, "image/jpeg", prompt)
+        parsed = _extract_json_block(raw_resp)
 
-        preview += f"""────────────────────
-❓ *શું આ વિગત બરાબર છે? સિસ્ટમમાં એન્ટ્રી સેવ કરવી છે?*
-👉 કન્ફર્મ કરવા લખો: **હા** અથવા **confirm**
-👉 રદ કરવા લખો: **ના** અથવા **cancel**
-👉 સુધારવા માટે લખો: (દા.ત. `vajan 105 ct bhav 2600`)"""
+        # Normalize to list of items
+        items = parsed.get("items") if isinstance(parsed, dict) else None
+        if not items and isinstance(parsed, dict) and parsed.get("action"):
+            items = [parsed]
 
+        if not parsed.get("is_diamond_record", True) or not items:
+            msg = "⚠️ *ફોટોમાંથી કોઈ ડાયમંડ/હિસાબની વિગત સ્પષ્ટ ઓળખાઈ નહીં.*\nકૃપા કરીને થોડો સ્પષ્ટ ફોટો મોકલો અથવા ફોટો સાથે કેપ્શનમાં લખો (દા.ત. `આ પુનાવાળી પાર્ટીની વેચાણ ચિઠ્ઠી છે`)."
+            append_chat_history(chat_id, "assistant", msg)
+            bot.reply_to(message, msg, parse_mode="Markdown")
+            return
+
+        # Store pending confirmation (ALWAYS ask before saving photo slips — never oversmart auto-save!)
+        PENDING_CONFIRMATIONS[chat_id] = {
+            "is_multi": len(items) > 1,
+            "items": items,
+            "uncertain_fields": parsed.get("uncertain_fields") or [],
+            "caption": caption
+        }
+
+        lines = [f"📸 *ફોટો / ચિઠ્ઠીમાંથી આ વિગત વંચાઈ છે ({len(items)} એન્ટ્રી):*", "────────────────────"]
+        for idx, it in enumerate(items, 1):
+            act = it.get("action")
+            act_g = it.get("action_guj") or act
+            party = it.get("customer_party") or it.get("party_name") or "❓ (નામ સ્પષ્ટ નથી)"
+            broker = it.get("broker_name") or ""
+            ct = float(it.get("carats") or 0)
+            rt = float(it.get("rate") or 0)
+            disc = float(it.get("discount_pct") or 0)
+            amt = float(it.get("amount") or 0)
+            pcs = int(it.get("pieces") or 0)
+            chhadti = it.get("chhadti")
+            lines.append(f"*{idx}. {act_g}* (`{it.get('lot_no') or '-'}`)")
+            lines.append(f"   👤 પાર્ટી: *{party}*" + (f" | દલાલ: {broker}" if broker else ""))
+            if ct > 0:
+                eff = round(rt * (1.0 + disc / 100.0), 2) if disc else rt
+                tot_est = amt if amt > 0 else round(ct * eff, 2)
+                disc_s = f" ({disc:+.0f}%)" if disc else ""
+                lines.append(f"   ⚖️ વજન: *{ct:.2f} ct* @ ₹{rt:,.0f}{disc_s} ≈ *₹{tot_est:,.0f}*")
+                if pcs or chhadti:
+                    lines.append(f"   💎 નંગ: {pcs or '-'} | ચઢતી: {chhadti or '-'}")
+            elif amt > 0:
+                lines.append(f"   💰 રકમ: *₹{amt:,.0f}*")
+            if it.get("notes"):
+                lines.append(f"   📝 નોંધ: _{str(it['notes'])[:80]}_")
+
+        unc = parsed.get("uncertain_fields") or []
+        clar_q = (parsed.get("clarification_question") or "").strip()
+        lines.append("────────────────────")
+        if unc or clar_q:
+            lines.append(f"⚠️ *ખાસ ચકાસણી જરૂરી (અક્ષર/વિગત અસ્પષ્ટ):* {', '.join(unc) if unc else ''}")
+            if clar_q:
+                lines.append(f"❓ {clar_q}")
+            lines.append("👉 સુધારવા માટે સીધું લખીને મોકલો (દા.ત. `પાર્ટી મનોજભાઈ છે, ભાવ 26850(-9) છે`)")
+        lines.append("👉 વિગત ૧૦૦% બરાબર હોય તો સેવ કરવા લખો: **હા** (અથવા **confirm**)")
+        lines.append("👉 રદ કરવા લખો: **ના**")
+
+        preview = "\n".join(lines)
+        append_chat_history(chat_id, "assistant", preview)
         bot.reply_to(message, preview, parse_mode="Markdown")
 
     except Exception as e:
-        bot.reply_to(message, f"❌ ફોટો પ્રોસેસ કરવામાં ભૂલ આવી: {str(e)}")
+        err_m = f"❌ ફોટો વાંચવામાં ક્ષતિ આવી: `{str(e)[:120]}`"
+        append_chat_history(chat_id, "assistant", err_m)
+        bot.reply_to(message, err_m, parse_mode="Markdown")
 
-# --- VOICE NOTE HANDLER ---
+
+# --- VOICE NOTE HANDLER (GROQ WHISPER / GEMINI + ANTI-OVERSMART MEMORY) ---
 @bot.message_handler(content_types=['voice'])
 def handle_voice(message):
-    user_name = get_current_user_name(message)
-    bot.send_chat_action(message.chat.id, 'typing')
-    
+    user_sess = get_user_session(message)
+    user_name = user_sess["full_name"]
+    chat_id = message.chat.id
+    bot.send_chat_action(chat_id, 'typing')
+
     try:
         file_id = message.voice.file_id
         file_info = bot.get_file(file_id)
         downloaded = bot.download_file(file_info.file_path)
-        
+
         local_path = os.path.join(TEMP_DIR, f"voice_{datetime.now().strftime('%Y%m%d_%H%M%S')}.oga")
         with open(local_path, "wb") as f:
             f.write(downloaded)
-            
-        gemini_file = genai.upload_file(local_path)
-        
-        prompt = """
-        You are an expert Diamond Accountant assistant.
-        Listen to this audio and extract diamond accounting transaction details.
-        Output ONLY strict JSON:
-        {
-          "transcription": "transcription in Gujarati/Hindi/English",
-          "action": "new_rough_lot" or "partial_payment_received" or "labour_payment" or "rojmel_expense" or "rojmel_income",
-          "lot_no": "LOT-..." (if mentioned),
-          "party_name": "party name if mentioned",
-          "carats": float or null,
-          "rate": float or null,
-          "chhadti": float or null,
-          "amount": float or null,
-          "payment_mode": "Cash" or "Bank",
-          "notes": "notes"
-        }
-        """
-        response = ai_model.generate_content([gemini_file, prompt])
-        clean_text = response.text.strip().replace("```json", "").replace("```", "").strip()
-        data = json.loads(clean_text)
-        
-        action = data.get("action")
-        today_str = datetime.now().strftime("%Y-%m-%d")
-        month_year = datetime.now().strftime("%Y-%m")
-        conn = get_db()
-        cursor = conn.cursor()
-        
-        if action == "partial_payment_received":
-            amount = float(data.get("amount") or 0)
-            party = data.get("party_name") or "Customer"
-            mode = data.get("payment_mode") or "Cash"
-            
-            cursor.execute("SELECT id, invoice_no, paid_amount, grand_total, total_amount, balance_amount FROM sales_records WHERE customer_party LIKE ? AND (balance_amount > 0.01 OR balance_amount IS NULL) ORDER BY date ASC LIMIT 1", (f"%{party}%",))
-            sale = cursor.fetchone()
-            
-            if sale:
-                sale_id = sale["id"]
-                inv_no = sale["invoice_no"] or f"BILL-{sale_id}"
-                cur_paid = sale["paid_amount"] or 0.0
-                g_total = sale["grand_total"] or sale["total_amount"]
-                new_paid = round(cur_paid + amount, 2)
-                new_bal = max(0.0, round(g_total - new_paid, 2))
-                new_status = "paid" if new_bal <= 0.01 else "partial"
-                
-                cursor.execute("INSERT INTO invoice_payments (sale_id, invoice_no, party_name, date, amount, payment_mode, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                               (sale_id, inv_no, party, today_str, amount, mode, f"Voice: {data.get('transcription')}", user_name))
-                cursor.execute("UPDATE sales_records SET paid_amount = ?, balance_amount = ?, payment_status = ? WHERE id = ?",
-                               (new_paid, new_bal, new_status, sale_id))
-                cursor.execute("INSERT INTO party_payments (party_name, party_type, payment_type, date, amount, payment_mode, notes, created_by) VALUES (?, 'polish_buyer', 'received', ?, ?, ?, ?, ?)",
-                               (party, today_str, amount, mode, f"Voice: {inv_no} payment", user_name))
-                if mode.lower() == 'cash':
-                    cursor.execute("INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, created_by) VALUES (?, ?, 'aavak', ?, 'customer_payment', ?, ?, ?)",
-                                   (today_str, month_year, party, amount, f"Cash received for {inv_no}", user_name))
-                conn.commit()
-                conn.close()
-                
-                reply = f"""🎙️ *Payment Installment Recorded!*
 
-🗣️ *Spoken:* "{data.get('transcription')}"
-✅ *Party:* {party}
-🔹 *Ref No:* `{inv_no}`
-🔹 *Amount Received:* ₹{amount:,.2f} ({mode})
-🔹 *Remaining Balance:* ₹{new_bal:,.2f}
-"""
-                bot.reply_to(message, reply, parse_mode="Markdown")
+        transcript = ai_transcribe_audio(local_path)
+        if not transcript:
+            bot.reply_to(message, "⚠️ અવાજ સ્પષ્ટ સંભળાયો નહીં. કૃપા કરીને ફરીથી બોલો અથવા મેસેજ લખીને મોકલો.")
+            return
 
-                return
+        # Route transcript through the smart conversational brain just like text!
+        bot.reply_to(message, f"🎙️ *તમારો વૉઇસ મેસેજ સમજાયો:* _{transcript}_", parse_mode="Markdown")
+        message.text = transcript
+        handle_text(message)
 
-        elif action == "new_rough_lot":
-            lot_no = data.get("lot_no") or f"LOT-{datetime.now().strftime('%m%d-%H%M')}"
-            carats = float(data.get("carats") or 0)
-            rate = float(data.get("rate") or 0)
-            chhadti = float(data.get("chhadti") or 50.0)
-            party = data.get("party_name") or "Rough Supplier"
-            
-            total_amount = round(carats * rate, 2)
-            est_pcs = int(round(carats * chhadti))
-            est_polish_carat = round((carats * 30.0) / 100.0, 2)
-            est_total_labour = round(est_pcs * 40.0, 2)
-            est_cost_per_ct = round((total_amount + est_total_labour) / est_polish_carat, 2) if est_polish_carat > 0 else 0
-            
-            cursor.execute('''
-            INSERT INTO rough_lots (
-                lot_no, date, party_name, rough_carat, rate, chhadti, total_rough_amount,
-                est_pcs, est_polish_carat, est_yield_pct, est_labour_rate, est_total_labour, est_polish_cost_per_ct,
-                status, notes, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 30.0, 40.0, ?, ?, 'in_process', ?, ?)
-            ''', (lot_no, today_str, party, carats, rate, chhadti, total_amount, est_pcs, est_polish_carat, est_total_labour, est_cost_per_ct, f"Voice: {data.get('transcription')}", user_name))
-            
-            conn.commit()
-            conn.close()
-            log_audit(user_name, "CREATE", "rough_lot", lot_no, f"Voice added rough lot: {lot_no} ({carats} ct @ ₹{rate})")
-            
-            reply = f"""🎙️ *Rough Lot Created via Voice!*
-
-🗣️ *Spoken:* "{data.get('transcription')}"
-✅ *Lot No:* `{lot_no}`
-🔹 *Party:* {party}
-🔹 *Weight:* {carats} ct @ ₹{rate}
-🔹 *Chhadti:* {chhadti} ({est_pcs:,} Pcs)
-🔹 *Total Amount:* ₹{total_amount:,.2f}
-"""
-            bot.reply_to(message, reply, parse_mode="Markdown")
-
-            
-        elif action == "labour_payment":
-            amount = float(data.get("amount") or 0)
-            lot_no = data.get("lot_no") or "General Labour"
-            
-            cursor.execute('''
-            INSERT INTO labour_payments (lot_no, date, amount, payment_mode, notes, created_by)
-            VALUES (?, ?, ?, 'Cash', ?, ?)
-            ''', (lot_no, today_str, amount, f"Voice: {data.get('transcription')}", user_name))
-            
-            cursor.execute('''
-            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, created_by)
-            VALUES (?, ?, 'javak', 'Labour Payment', 'labour', ?, ?, ?)
-            ''', (today_str, month_year, amount, f"Voice labour payment - {lot_no}", user_name))
-            
-            conn.commit()
-            conn.close()
-            log_audit(user_name, "CREATE", "labour_payments", lot_no, f"Voice paid labour: ₹{amount}")
-            
-            reply = f"""🎙️ *Labour Payment Recorded!*
-
-🗣️ *Spoken:* "{data.get('transcription')}"
-✅ *Amount Paid:* ₹{amount:,.2f} (Cash)
-🔹 *Ref:* {lot_no}
-"""
-            bot.reply_to(message, reply, parse_mode="Markdown")
-
-            
-        elif action in ["rojmel_expense", "rojmel_income"]:
-            amount = float(data.get("amount") or 0)
-            r_type = "kharcho" if action == "rojmel_expense" else "aavak"
-            notes = data.get("notes") or data.get("transcription")
-            party = data.get("party_name") or "General"
-            
-            cursor.execute('''
-            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, created_by)
-            VALUES (?, ?, ?, ?, 'expense', ?, ?, ?)
-            ''', (today_str, month_year, r_type, party, amount, notes, user_name))
-            
-            conn.commit()
-            conn.close()
-            log_audit(user_name, "CREATE", "rojmel", "voice", f"Voice cashbook entry: {r_type} ₹{amount}")
-            
-            reply = f"""🎙️ *Cashbook Entry Saved!*
-
-🗣️ *Spoken:* "{data.get('transcription')}"
-✅ *Amount:* ₹{amount:,.2f} ({'Expense' if r_type == 'kharcho' else 'Income'})
-"""
-            bot.reply_to(message, reply, parse_mode="Markdown")
-
-        else:
-            conn.close()
-            bot.reply_to(message, f"🗣️ Heard: \"{data.get('transcription')}\"\n⚠️ Could not identify a specific transaction.")
-            
     except Exception as e:
-        bot.reply_to(message, f"❌ Error processing voice note: {str(e)}")
+        bot.reply_to(message, f"❌ વૉઇસ નોટ પ્રોસેસ કરવામાં ભૂલ: `{str(e)[:120]}`", parse_mode="Markdown")
 
 def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
     action = data.get("action")
@@ -1381,7 +1504,9 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
         if carats <= 0 or rate <= 0:
             conn.close()
             return "⚠️ પોલિશ ખરીદી માટે વજન અને ભાવ જરૂરી છે. દા.ત. `me 15000 na bhav thi 20 carat mal dineshbhai pasethi lidho`"
-        tot_cost = round(carats * rate, 2)
+        disc_p = float(data.get("discount_pct") or 0.0)
+        eff_rate_p = round(rate * (1.0 + disc_p / 100.0), 2) if disc_p != 0.0 else rate
+        tot_cost = round(carats * eff_rate_p, 2)
         try:
             due_date = (datetime.strptime(today_str, "%Y-%m-%d") + timedelta(days=terms_days)).strftime("%Y-%m-%d")
         except Exception:
@@ -1514,8 +1639,8 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
         if is_fac:
             cursor.execute("""
                 INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
-                VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, ?, ?, 'factory', 'purchase_payment', ?, ?)
-            """, (today_str, month_year, amount, location, f"Telegram કમલેશ પેમેન્ટ જમા: Lot {inv['lot_no']}", inv["id"], user_name))
+                VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, 'navsari_safe', ?, 'factory', 'purchase_payment', ?, ?)
+            """, (today_str, month_year, amount, f"Telegram કમલેશ પેમેન્ટ જમા: Lot {inv['lot_no']}", inv["id"], user_name))
         conn.commit()
         conn.close()
         return f"✅ *3-તરફી ઓટો સિંક પેમેન્ટ!*\n🔹 Lot: `{inv['lot_no']}` ({party})\n💸 ચૂકવેલ: ₹{amount:,.0f} ({loc_label})\n📌 બાકી: ₹{new_bal:,.0f}\n🔄 App 4 જાવક + App 2 લોટ Credit + App 2 આવકમાં ઓટો જમા!"
@@ -1624,7 +1749,8 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
     conn.close()
     return None
 
-# --- SMART NATURAL TEXT & CONFIRMATION HANDLER ---
+
+# --- SMART NATURAL TEXT, MEMORY CHAIN & ANTI-OVERSMART CONFIRMATION HANDLER ---
 @bot.message_handler(func=lambda m: True)
 def handle_text(message):
     text = (message.text or "").strip()
@@ -1642,110 +1768,206 @@ def handle_text(message):
     chat_id = message.chat.id
     text_lower = text.lower().strip()
 
-    # 1. Check if user is confirming or modifying a pending slip photo
+    def _reply(msg_txt: str):
+        append_chat_history(chat_id, "assistant", msg_txt)
+        try:
+            bot.reply_to(message, msg_txt, parse_mode="Markdown")
+        except Exception:
+            bot.reply_to(message, msg_txt)
+
+    append_chat_history(chat_id, "user", text)
+
+    # 1. Check if user is confirming or modifying a PENDING PHOTO SLIP
     if chat_id in PENDING_CONFIRMATIONS:
-        pending = PENDING_CONFIRMATIONS[chat_id]
-        if text_lower in ["હા", "ha", "haa", "yes", "y", "confirm", "ok", "done", "barabar", "બરાબર", "save", "સેવ"]:
+        pending_photo = PENDING_CONFIRMATIONS[chat_id]
+        items = pending_photo.get("items") or ([pending_photo] if pending_photo.get("action") else [])
+
+        if text_lower in ["હા", "ha", "haa", "yes", "y", "confirm", "ok", "done", "barabar", "બરાબર", "save", "સેવ", "નાખી દે", "સેવ કરો"]:
             del PENDING_CONFIRMATIONS[chat_id]
             bot.send_chat_action(chat_id, 'typing')
-            reply = execute_parsed_erp_action(pending, "Slip Photo Confirmation", user_name)
-            bot.reply_to(message, f"✅ *ચિઠ્ઠીની એન્ટ્રી કન્ફર્મ થઈને સેવ થઈ ગઈ!*\n\n{reply}", parse_mode="Markdown")
+            replies = []
+            for it in items:
+                r = execute_parsed_erp_action(it, f"Slip Photo Confirmation: {it.get('notes', '')}", user_name)
+                if r:
+                    replies.append(r)
+            final_msg = "✅ *ચિઠ્ઠીની એન્ટ્રી કન્ફર્મ થઈને સેવ થઈ ગઈ!*\n\n" + "\n\n".join(replies)
+            _reply(final_msg)
             return
-        elif text_lower in ["ના", "na", "no", "n", "cancel", "radd", "રદ", "close", "નથી"]:
+
+        elif text_lower in ["ના", "na", "no", "n", "cancel", "radd", "રદ", "close", "નથી", "રદ કરો"]:
             del PENDING_CONFIRMATIONS[chat_id]
-            bot.reply_to(message, "❌ *ચિઠ્ઠીની એન્ટ્રી રદ કરવામાં આવી છે.* કોઈ પણ ડેટા સેવ થયો નથી.")
+            _reply("❌ *ચિઠ્ઠીની એન્ટ્રી રદ કરવામાં આવી છે.* કોઈ પણ ડેટા સેવ થયો નથી.")
             return
-        elif any(k in text_lower for k in ["ct", "carat", "vajan", "bhav", "rate", "lot", "party", "baki", "nang"]):
-            # User is giving a correction to the pending photo!
+
+        else:
+            # User is correcting or answering clarification about the pending photo slip!
             bot.send_chat_action(chat_id, 'typing')
             merge_prompt = f"""
-            Original JSON: {json.dumps(pending)}
-            User correction in Gujarati/English: "{text}"
-            Update the JSON fields with the user's correction (e.g. carats, rate, party_name, broker_name, pieces, etc.).
-            Return strict JSON ONLY (no markdown).
-            """
+Existing Pending Photo Slip JSON: {json.dumps(pending_photo, ensure_ascii=False)}
+User correction / clarification: "{text}"
+
+Update ONLY the fields in "items" that the user corrected or clarified (e.g., action, customer_party, party_name, broker_name, carats, rate, discount_pct, amount, pieces, chhadti, terms_days, location).
+Remember: "26850(-9)" means rate: 26850, discount_pct: -9.
+Return STRICT JSON ONLY with keys "items" (array), "uncertain_fields" (array), and "clarification_question" (string, empty if clear now).
+"""
             try:
-                m_resp = ai_model.generate_content(merge_prompt)
-                clean_m = m_resp.text.strip().replace("```json", "").replace("```", "").strip()
-                updated_data = json.loads(clean_m)
-                PENDING_CONFIRMATIONS[chat_id] = updated_data
-
-                carats = float(updated_data.get("carats") or 0)
-                rate = float(updated_data.get("rate") or 0)
-                amount = float(updated_data.get("amount") or (carats * rate))
-                lot_no = updated_data.get("lot_no") or "LOT-XXX"
-                party = updated_data.get("party_name") or "Market Rough"
-                broker = updated_data.get("broker_name") or "નથી"
-
-                revised = f"""✏️ *સુધારેલી વિગત:*
-────────────────────
-🔹 *લોટ નં:* `{lot_no}`
-🔹 *પાર્ટી:* {party}
-🔹 *દલાલ:* {broker}
-🔹 *વજન:* {carats:.2f} ct @ ₹{rate:,.0f}
-🔹 *કુલ રકમ:* ₹{amount:,.0f}
-────────────────────
-❓ *શું હવે આ વિગત બરાબર છે? સિસ્ટમમાં સેવ કરવી છે?*
-👉 સેવ કરવા લખો: **હા** અથવા **confirm**
-👉 રદ કરવા લખો: **ના**"""
-                bot.reply_to(message, revised, parse_mode="Markdown")
+                raw_m = ai_generate_text(merge_prompt, json_mode=True)
+                updated_photo = _extract_json_block(raw_m)
+                upd_items = updated_photo.get("items") or items
+                PENDING_CONFIRMATIONS[chat_id] = {
+                    "is_multi": len(upd_items) > 1,
+                    "items": upd_items,
+                    "uncertain_fields": updated_photo.get("uncertain_fields") or [],
+                    "caption": pending_photo.get("caption", "")
+                }
+                lines = ["✏️ *સુધારેલી ચિઠ્ઠી વિગત:*", "────────────────────"]
+                for idx, it in enumerate(upd_items, 1):
+                    party = it.get("customer_party") or it.get("party_name") or "-"
+                    ct = float(it.get("carats") or 0)
+                    rt = float(it.get("rate") or 0)
+                    disc = float(it.get("discount_pct") or 0)
+                    amt = float(it.get("amount") or (ct * rt * (1 + disc / 100.0)))
+                    lines.append(f"*{idx}. {it.get('action_guj') or it.get('action')}* (`{it.get('lot_no') or '-'}`)")
+                    lines.append(f"   👤 પાર્ટી: *{party}* | દલાલ: {it.get('broker_name') or 'નથી'}")
+                    if ct > 0:
+                        lines.append(f"   ⚖️ વજન: {ct:.2f} ct @ ₹{rt:,.0f}" + (f" ({disc:+.0f}%)" if disc else "") + f" = ₹{amt:,.0f}")
+                    else:
+                        lines.append(f"   💰 રકમ: ₹{amt:,.0f}")
+                lines.append("────────────────────")
+                lines.append("❓ *શું હવે આ વિગત બરાબર છે?* સેવ કરવા લખો **હા**, અથવા રદ કરવા **ના**.")
+                _reply("\n".join(lines))
                 return
             except Exception as e:
-                print(f"Correction merge error: {e}")
+                print(f"Photo correction merge error: {e}")
 
-    # 1.1 Multi-turn Context Memory: Check if user is completing a pending partial entry (e.g. providing missing bhav/rate or carats)
+    # 2. Check PENDING PARTIAL / CLARIFICATION SESSION (Multi-turn "કડી થી કડી" Memory!)
     pending = get_pending_entry(chat_id)
     if pending:
-        if text_lower in ["ના", "na", "no", "n", "cancel", "radd", "રદ", "close"]:
+        if text_lower in ["ના", "na", "no", "n", "cancel", "radd", "રદ", "close", "રદ કરો", "નથી"]:
             clear_pending_entry(chat_id)
-            bot.reply_to(message, "❌ *પેન્ડિંગ એન્ટ્રી રદ કરવામાં આવી છે.*")
+            _reply("❌ *અધૂરી એન્ટ્રી રદ કરવામાં આવી છે.*")
             return
 
-        # Check if user sent rate or diamond discount: e.g. "Bhav 26850(-9)" or "26850(-9)" or "26850"
-        b_rate, disc_pct, eff_rate = parse_diamond_rate_and_discount(text)
-        if b_rate and b_rate > 0:
-            pending["rate"] = b_rate
-            pending["discount_pct"] = disc_pct
-
-        # Check if user sent carats: e.g. "30 ct" or "30 carat"
-        ct_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:ct|carat|કેરેટ|વજન)', text, re.IGNORECASE)
-        if ct_match:
-            try:
-                pending["carats"] = float(ct_match.group(1))
-            except Exception:
-                pass
-
-        act = pending.get("action")
-        has_rate = (pending.get("rate") or 0) > 0
-        has_carats = (pending.get("carats") or 0) > 0
-
-        if (act in ["new_sale", "new_rough_lot", "new_polish_purchase"] and has_rate and has_carats) or (act and has_rate):
+        if pending.get("awaiting_confirm") and text_lower in ["હા", "ha", "haa", "yes", "y", "confirm", "ok", "done", "barabar", "બરાબર", "save", "સેવ", "નાખી દે"]:
             clear_pending_entry(chat_id)
             bot.send_chat_action(chat_id, 'typing')
-            full_raw = f"{pending.get('raw_first_text', '')} | {text}"
-            reply = execute_parsed_erp_action(pending, full_raw, user_name)
-            if reply:
-                bot.reply_to(message, reply, parse_mode="Markdown")
-                return
-        else:
-            save_pending_entry(chat_id, pending)
+            reply = execute_parsed_erp_action(pending, pending.get("raw_first_text", text), user_name)
+            _reply(reply or "✅ *એન્ટ્રી સેવ થઈ ગઈ!*")
+            return
 
-    # 1.5 Natural Delete / Wipe Requests (e.g. 'test entry delete karo', 'aaj ni badhi j entry delete karo')
+        # Wait: Check if user started a COMPLETELY UNRELATED delete request or slash-like query
+        del_keywords = ["delete", "ડીલીટ", "ડિલીટ", "કાઢી નાખો", "હટાવો", "સાફ કરો", "clear", "undo", "remove"]
+        if any(k in text_lower for k in del_keywords):
+            clear_pending_entry(chat_id)
+        else:
+            bot.send_chat_action(chat_id, 'typing')
+            # Quick regex boost for diamond rate & discount & carats
+            b_rate, disc_pct, eff_rate = parse_diamond_rate_and_discount(text)
+            if b_rate and b_rate > 0:
+                pending["rate"] = b_rate
+                if disc_pct != 0:
+                    pending["discount_pct"] = disc_pct
+
+            hist_txt = get_chat_history(chat_id, 8)
+            merge_prompt = f"""
+You are "Dost", expert Diamond Accountant for Krishnashray Jewels.
+The user had a PENDING incomplete/ambiguous entry waiting for missing details or clarification:
+Pending Draft JSON: {json.dumps(pending, ensure_ascii=False)}
+
+Recent Chat History:
+{hist_txt}
+
+User's New Reply: "{text}"
+
+Instructions:
+1. Connect the user's new reply with the Pending Draft JSON ("kadi se kadi jod ke").
+2. Extract any newly supplied details: action (e.g., if clarifying aavak vs javak vs sale vs rough), party_name, customer_party, broker_name, carats, rate, discount_pct ("26850(-9)" => rate=26850, discount_pct=-9), pieces, chhadti, amount, paid_amount, terms_days, location ("surat_safe" or "navsari_safe"), dalali_pct.
+3. Also determine if the user is changing their mind or asking an unrelated question ("unrelated_new_intent": true/false).
+4. Anti-Oversmart Check: Is ANY mandatory field STILL missing or unclear?
+   - new_sale needs: customer_party, carats > 0, rate > 0.
+   - new_rough_lot needs: carats > 0, rate > 0.
+   - new_polish_purchase needs: carats > 0, rate > 0.
+   - sale_receipt / rough_payment / purchase_payment / factory_expense_or_upad / kamlesh_aavak_javak needs: amount > 0 AND clear direction (aavak vs javak).
+   - karigar_entry needs: party_name AND (amount > 0 OR paid_amount > 0).
+
+Return STRICT JSON ONLY:
+{{
+  "unrelated_new_intent": false,
+  "merged_data": {{ ...updated draft fields... }},
+  "still_missing_or_ambiguous": true or false,
+  "clarification_question": "Gujarati question if still_missing_or_ambiguous is true, else empty"
+}}
+"""
+            try:
+                raw_m = ai_generate_text(merge_prompt, json_mode=True)
+                m_res = _extract_json_block(raw_m)
+                if not m_res.get("unrelated_new_intent"):
+                    merged = m_res.get("merged_data") or pending
+                    # Re-apply regex rate if AI missed (-9)
+                    if b_rate and b_rate > 0 and (not merged.get("rate") or float(merged.get("rate") or 0) <= 0):
+                        merged["rate"] = b_rate
+                    if disc_pct != 0 and float(merged.get("discount_pct") or 0) == 0:
+                        merged["discount_pct"] = disc_pct
+
+                    full_raw = f"{pending.get('raw_first_text', '')} | {text}"
+                    merged["raw_first_text"] = full_raw
+
+                    # Python safety verification (never trust AI blindly!)
+                    act = merged.get("action")
+                    rt = float(merged.get("rate") or 0)
+                    ct = float(merged.get("carats") or 0)
+                    amt = float(merged.get("amount") or 0)
+                    paid_a = float(merged.get("paid_amount") or 0)
+                    party_ok = bool((merged.get("customer_party") or merged.get("party_name") or "").strip())
+
+                    still_incomplete = bool(m_res.get("still_missing_or_ambiguous"))
+                    if act == "new_sale" and (ct <= 0 or rt <= 0 or not party_ok):
+                        still_incomplete = True
+                    elif act in ("new_rough_lot", "new_polish_purchase") and (ct <= 0 or rt <= 0):
+                        still_incomplete = True
+                    elif act in ("sale_receipt", "rough_payment", "purchase_payment", "factory_expense_or_upad", "kamlesh_aavak_javak") and amt <= 0:
+                        still_incomplete = True
+                    elif act == "karigar_entry" and (not party_ok or (amt <= 0 and paid_a <= 0)):
+                        still_incomplete = True
+
+                    if still_incomplete:
+                        save_pending_entry(chat_id, merged)
+                        q_msg = (m_res.get("clarification_question") or "").strip()
+                        if not q_msg:
+                            if not party_ok:
+                                q_msg = "❓ *પાર્ટી / ગ્રાહકનું નામ બાકી છે!* કોને માલ આપ્યો/લીધો તે નામ લખશો એટલે તરત સેવ કરી દઉં."
+                            elif ct <= 0:
+                                q_msg = "❓ *વજન (Carat) બાકી છે!* કેટલા કેરેટ છે તે લખો (દા.ત. `30 ct`)."
+                            elif rt <= 0:
+                                q_msg = "❓ *ભાવ (Rate) બાકી છે!* ભાવ લખો (દા.ત. `26850(-9)`)."
+                            else:
+                                q_msg = "❓ વિગત થોડી અધૂરી છે — કૃપા કરીને ચોખવટ કરશો (રદ કરવા `ના` લખો)."
+                        _reply(q_msg)
+                        return
+                    else:
+                        clear_pending_entry(chat_id)
+                        reply = execute_parsed_erp_action(merged, full_raw, user_name)
+                        if reply:
+                            _reply(reply)
+                            return
+                else:
+                    clear_pending_entry(chat_id)
+            except Exception as e:
+                print(f"Pending merge notice: {e}")
+
+    # 3. Natural Delete / Wipe Requests (STRICT RBAC!)
     del_keywords = ["delete", "ડીલીટ", "ડિલીટ", "કાઢી નાખો", "હટાવો", "સાફ કરો", "રદ કરો", "કલીયર", "clear", "undo", "remove"]
     is_delete_req = any(k in text_lower for k in del_keywords)
 
     if is_delete_req:
-        # STRICT PERMISSION GUARD: Shaileshbhai / non-admin CANNOT delete!
         if not require_admin(message, user_sess):
             return
 
-        # Kamleshbhai (Admin) Deletion Logic
         today_str = datetime.now().strftime("%Y-%m-%d")
         is_today = any(k in text_lower for k in ["aaj", "આજ", "today", "aajna", "aajni", "આજની", "આજના"])
         is_test_or_all = any(k in text_lower for k in ["test", "ટેસ્ટ", "badhi", "બધી", "all", "tamam", "તમામ"])
         is_last = any(k in text_lower for k in ["last", "chhelli", "છેલ્લી", "આખરી", "recent"])
 
-        # Check if deleting a specific lot: e.g. "lot 115 delete karo" or "lot 2 kadhi nakho"
         lot_match = re.search(r'lot\s*[-#]?\s*([a-zA-Z0-9]+)', text_lower)
         if lot_match and not is_test_or_all and not is_today:
             lot_target = lot_match.group(1).upper()
@@ -1757,7 +1979,6 @@ def handle_text(message):
             delete_last_entry(message)
             return
 
-        # Auto-backup first for safety
         import shutil
         bk_path = os.path.join(os.path.dirname(DB_PATH), f"backup_before_delete_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
         try:
@@ -1769,17 +1990,11 @@ def handle_text(message):
         cursor = conn.cursor()
 
         if is_today and not ("test" in text_lower or "ટેસ્ટ" in text_lower):
-            # Delete only today's entries
             cnt = 0
             tables_with_date = [
-                ("rough_lots", "date"),
-                ("kv_inventory", "inward_date"),
-                ("sales_records", "date"),
-                ("rojmel", "date"),
-                ("karigar_entries", "date"),
-                ("labour_payments", "date"),
-                ("party_payments", "date"),
-                ("invoice_payments", "date")
+                ("rough_lots", "date"), ("kv_inventory", "inward_date"), ("sales_records", "date"),
+                ("rojmel", "date"), ("karigar_entries", "date"), ("labour_payments", "date"),
+                ("party_payments", "date"), ("invoice_payments", "date")
             ]
             for tbl, dcol in tables_with_date:
                 try:
@@ -1790,10 +2005,9 @@ def handle_text(message):
                     pass
             conn.commit()
             conn.close()
-            bot.reply_to(message, f"🗑️ *આજની બધી એન્ટ્રીઓ ({today_str}) ડિલીટ કરી દેવામાં આવી છે!*\n\n❌ કુલ {cnt} રેકોર્ડ હટાવ્યા.\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ આપોઆપ લેવાઈ ગયો છે.\n👤 અધિકૃત: {user_name}", parse_mode="Markdown")
+            _reply(f"🗑️ *આજની બધી એન્ટ્રીઓ ({today_str}) ડિલીટ કરી દેવામાં આવી છે!*\n\n❌ કુલ {cnt} રેકોર્ડ હટાવ્યા.\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ આપોઆપ લેવાઈ ગયો છે.\n👤 અધિકૃત: {user_name}")
             return
         elif is_test_or_all or "test entry" in text_lower or "ટેસ્ટ એન્ટ્રી" in text_lower:
-            # Wipe all test entries
             tables = [
                 "rough_lots", "kv_inventory", "sales_records", "rojmel",
                 "karigar_entries", "fixed_assets", "labour_payments",
@@ -1810,168 +2024,193 @@ def handle_text(message):
                 pass
             conn.commit()
             conn.close()
-            bot.reply_to(message, f"🧹 *બધી જ ટેસ્ટ એન્ટ્રીઓ સંપૂર્ણ સાફ (0 Records) થઈ ગઈ છે!*\n\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ સેવ કરી લીધો છે.\nહવે તમારો ચોપડો ૧૦૦% કોરો અને નવો છે.\n👤 અધિકૃત: {user_name}", parse_mode="Markdown")
+            _reply(f"🧹 *બધી જ ટેસ્ટ એન્ટ્રીઓ સંપૂર્ણ સાફ (0 Records) થઈ ગઈ છે!*\n\n🛡️ સુરક્ષા માટે અગાઉનો બેકઅપ સેવ કરી લીધો છે.\nહવે તમારો ચોપડો ૧૦૦% કોરો અને નવો છે.\n👤 અધિકૃત: {user_name}")
             return
         else:
             conn.close()
-            guide = (
+            _reply(
                 "🗑️ *કમલેશભાઈ, કઈ એન્ટ્રી ડિલીટ કરવી છે?*\n\n"
                 "તમે આ રીતે સરળ ગુજરાતીમાં લખી શકો છો:\n"
-                "• `આજની બધી એન્ટ્રી ડિલીટ કરો` (માત્ર આજની એન્ટ્રીઓ સાફ થશે)\n"
-                "• `બધી ટેસ્ટ એન્ટ્રી સાફ કરો` (સંપૂર્ણ નવો ચોપડો)\n"
-                "• `છેલ્લી એન્ટ્રી ડિલીટ કરો` (છેલ્લે દાખલ થયેલી એક એન્ટ્રી)\n"
-                "• `lot 115 ડિલીટ કરો` (કોઈ ચોક્કસ લોટ હટાવવા)\n"
-                "• `/delete_sale અમિતભાઈ` (વેચાણ બિલ હટાવવા)"
+                "• `આજની બધી એન્ટ્રી ડિલીટ કરો`\n"
+                "• `બધી ટેસ્ટ એન્ટ્રી સાફ કરો`\n"
+                "• `છેલ્લી એન્ટ્રી ડિલીટ કરો`\n"
+                "• `lot 115 ડિલીટ કરો`\n"
+                "• `/delete_sale અમિતભાઈ`"
             )
-            bot.reply_to(message, guide, parse_mode="Markdown")
             return
 
-    # 2. Regular Smart Natural Text Auto-Sync
-    bot.send_chat_action(message.chat.id, 'typing')
+    # 4. MASTER AI BRAIN (Memory-Connected + Anti-Oversmart + Live ERP Queries)
+    bot.send_chat_action(chat_id, 'typing')
+    hist_txt = get_chat_history(chat_id, 10)
+    erp_snap = get_live_erp_snapshot()
 
     prompt = f"""
-You are the AI Accountant for Krishnashray Jewels (Diamond Factory & Trading ERP).
-Classify this Gujarati/Hinglish/English message into STRICT JSON ONLY (no markdown, no explanation):
+You are "Dost", the super-intelligent, humble, accurate Gujarati/Hindi/English AI Diamond Accountant for Krishnashray Jewels (Kamlesh Dobariya & Shailesh Bhai, Navsari & Surat).
 
-Message: "{text}"
+Live Database Snapshot (for answering queries):
+{erp_snap}
 
-Special Diamond Market Rules:
-- When a rate is given with discount like "26850(-9)" or "26850(9)" or "26850 -9%", extract rate: 26850 and discount_pct: -9.
-- If user describes selling diamonds (e.g. "30 carat mal me Manojbhai hastak punavali party ne 10 divas ni due ma vechyo che") but omits rate/bhav, STILL classify as "new_sale" with rate: 0.
-- If user describes buying rough but omits rate, STILL classify as "new_rough_lot" with rate: 0.
+Recent Conversation History (connect context across turns!):
+{hist_txt}
 
-Possible actions:
-1. "new_rough_lot" -> rough diamond purchase (App 1 & 2). Example: "lot 115 rough 100 ct 2500 bhav 50 chhadti party maheshbhai dalal kishorbhai". Extract: lot_no, party_name, broker_name, carats, rate, chhadti, pieces
-2. "new_polish_purchase" -> buying ready polish diamonds (App 4). Example: "me 15000 na bhav thi 20 carat mal aaje dineshbhai pasethi aaje lidho". Extract: party_name, broker_name, carats, rate, pieces, terms_days (default 30)
-3. "new_sale" -> selling polish diamonds to buyer/customer (App 4 Sales Register & Ugharani). Example: "me aaje 20 carat mal 19000 na bhave amitbhai kanpur vala ne vechyo 30 divas ni due ma" or "30 carat mal me Manojbhai hastak punavali party ne 26850(-9) ma vechyo". Extract: customer_party, broker_name, carats, rate, discount_pct (e.g. -9 if (-9) or (9)), terms_days (default 30)
-4. "sale_receipt" -> receiving sales collection/payment from polish buyer (App 4 Ugharani + Aavak). Example: "aaje 500000 nu payment aavyu manoj calcutta pasethi 34 carat je 26500 na bhav thi je sell karyu hatu hatu ne ema" or "ankitbhai pase thi 50000 aavya surat safe". Extract: party_name, amount, location ("navsari_safe" or "surat_safe")
-5. "rough_payment" -> paying rough supplier for a rough lot (App 1/2). Example: "lot 3 rough payment 50000 navsari safe". Extract: lot_no, party_name, amount, location ("navsari_safe" or "surat_safe")
-6. "purchase_payment" -> Kamlesh paying Shailesh/Factory or outside polish purchase lot (App 4 Javak + App 2 Credit). Example: "shailesh ne 100000 apya lot 2 surat safe". Extract: lot_no, party_name, amount, location
-7. "karigar_entry" -> karigar work or karigar upad (App 3: taliya/aathpel/mathala/table/upad). Extract: party_name (karigar), process_type ("તળિયા"|"આઠપેલ"|"મથાળા"|"ટેબલ"|"કારીગર ઉપાડ"), pieces, rate, amount, paid_amount
-8. "factory_expense_or_upad" -> App 2 partner upad (Kamlesh/Pappa/Shailesh), 8 fixed staff salaries (Dineshbhai/Dayabhai/Arvindbhai/Maheshbhai/Manojbhai/Weight/Fixing), or factory bills (galaxy_bill, laser_soing_bill, light_bill, saran_manjavanu, new_saran, new_dai, nobel_saman, mal_boil_saman, other_expense). Extract: sub_type ("partner_upad"|"manager_pagar"|"kharcho"), partner_name, party_name, category, amount, location
-9. "safe_cash" -> putting cash into or transferring between navsari_safe and surat_safe. Extract: safe_action ("deposit"|"withdraw"|"transfer"), from_safe, to_safe, amount, location
-10. "kamlesh_aavak_javak" -> Kamlesh personal upad/kharcho/uchhina in App 4. Extract: sub_type ("aavak"|"javak"|"upad"), party_name, category, amount, location
-11. "query" -> if the user is just asking a question or greeting, not recording a transaction.
+Current User Message ({user_name}): "{text}"
 
-Output JSON object with "action" and relevant fields only.
+CRITICAL ANTI-OVERSMART & DIAMOND TRADE RULES:
+1. NEVER be oversmart and guess missing or ambiguous details!
+   - If user sends an incomplete message or ambiguous money flow (e.g., "Manojbhai 50000" without saying received vs paid, or "30 carat vechyo" without party/rate, or "Bhav 26850(-9)" without carats/party), set "is_ambiguous": true and write a crystal-clear Gujarati "clarification_question".
+   - If you are even 20% unsure whether user means Sale vs Purchase vs Payment vs Query, set "is_ambiguous": true and ASK!
+2. Diamond Discount Rule: "26850(-9)" or "26850(9)" or "26850 -9%" ALWAYS means rate=26850 and discount_pct=-9 (9% less discount). NEVER treat (-9) as 9 rupees!
+3. If the user is asking a QUESTION about their business/accounts/stock/ugharani/safes/karigar ("ketlo", "baki", "hisab batao", "aaje shu thayu", etc.), classify as intent="natural_query" and answer directly using the Live Database Snapshot in natural friendly Gujarati!
+4. If the user is greeting or chatting ("Jay Shree Krushn", "kem cho", "test entry kariye?"), classify as intent="chat" and reply warmly in 2-3 lines.
+
+Possible transaction actions (when intent == "transaction"):
+- "new_rough_lot": rough diamond purchase (App 1 & 2). Fields: lot_no, party_name, broker_name, carats, rate, chhadti, pieces.
+- "new_polish_purchase": buying ready polish diamonds (App 4). Fields: party_name, broker_name, carats, rate, discount_pct, pieces, terms_days (default 30).
+- "new_sale": selling polish diamonds to buyer/customer (App 4). Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct (default 1.0), terms_days (default 30), packet_marking.
+- "sale_receipt": receiving payment/ugharani from polish customer (App 4 Aavak). Fields: party_name, amount, location ("surat_safe"|"navsari_safe").
+- "rough_payment": paying rough supplier (App 2 Javak). Fields: lot_no, party_name, amount, location.
+- "purchase_payment": paying Shailesh/Factory or outside polish supplier (App 4 Javak + App 2 Sync). Fields: lot_no, party_name, amount, location.
+- "karigar_entry": karigar work or upad (App 3). Fields: party_name, process_type ("તળિયા"|"આઠપેલ"|"મથાળા"|"ટેબલ"|"કારીગર ઉપાડ"), pieces, rate, amount, paid_amount.
+- "factory_expense_or_upad": App 2 partner upad (Kamlesh/Pappa/Shailesh), staff salary, or factory bills (galaxy_bill, laser_soing_bill, light_bill, saran_manjavanu, new_saran, new_dai, nobel_saman, mal_boil_saman, other_expense). Fields: sub_type ("partner_upad"|"manager_pagar"|"kharcho"), partner_name, party_name, category, amount, location.
+- "safe_cash": deposit/withdraw/transfer between surat_safe & navsari_safe. Fields: safe_action ("deposit"|"withdraw"|"transfer"), from_safe, to_safe, amount, location.
+- "kamlesh_aavak_javak": App 4 general aavak/javak/upad. Fields: sub_type ("aavak"|"javak"|"upad"), party_name, category, amount, location.
+
+Output STRICT JSON ONLY:
+{{
+  "intent": "transaction" | "natural_query" | "chat",
+  "action": "...",
+  "confidence": 0.0 to 1.0,
+  "is_ambiguous": true or false,
+  "clarification_question": "Gujarati question if ambiguous/missing OR empty string",
+  "answer_text": "Direct Gujarati answer if intent is natural_query or chat",
+  "lot_no": null,
+  "party_name": null,
+  "customer_party": null,
+  "broker_name": null,
+  "carats": null,
+  "rate": null,
+  "discount_pct": 0,
+  "chhadti": null,
+  "pieces": null,
+  "amount": null,
+  "paid_amount": 0,
+  "terms_days": 30,
+  "dalali_pct": 1.0,
+  "process_type": null,
+  "sub_type": null,
+  "partner_name": null,
+  "category": null,
+  "safe_action": null,
+  "from_safe": null,
+  "to_safe": null,
+  "location": "surat_safe"
+}}
 """
     try:
-        resp = ai_model.generate_content(prompt)
-        clean = resp.text.strip().replace("```json", "").replace("```", "").strip()
-        data = json.loads(clean)
+        raw_out = ai_generate_text(prompt, json_mode=True)
+        data = _extract_json_block(raw_out)
 
-        # Check if diamond market rate & discount regex can enhance parsed data
+        # Regex boost for rate & discount like 26850(-9)
         b_rate, disc_pct, eff_rate = parse_diamond_rate_and_discount(text)
-        if b_rate and (not data.get("rate") or data.get("rate") <= 0):
+        if b_rate and (not data.get("rate") or float(data.get("rate") or 0) <= 0):
             data["rate"] = b_rate
-            data["discount_pct"] = disc_pct
-        elif disc_pct != 0 and not data.get("discount_pct"):
+        if disc_pct != 0 and float(data.get("discount_pct") or 0) == 0:
             data["discount_pct"] = disc_pct
 
+        intent = data.get("intent") or ("transaction" if data.get("action") and data.get("action") != "query" else "chat")
         act = data.get("action")
-        if act == "new_sale":
-            carats = float(data.get("carats") or 0)
-            rate = float(data.get("rate") or 0)
-            if carats > 0 and rate <= 0:
-                data["raw_first_text"] = text
-                save_pending_entry(chat_id, data)
-                cust = data.get("customer_party") or "Customer"
-                broker = data.get("broker_name") or ""
-                brk_txt = f" (દલાલ: {broker})" if broker else ""
-                due = data.get("terms_days") or 30
-                reply = (
-                    f"⏳ *હીરા વેચાણની વિગત મળી:*\n"
-                    f"🔹 વજન: *{carats:.2f} ct*\n"
-                    f"🔹 ગ્રાહક: *{cust}*{brk_txt}\n"
-                    f"🔹 મુદત: *{due} દિવસ*\n"
-                    f"────────────────────\n"
-                    f"❓ *માત્ર ભાવ (Rate) બાકી છે!*\n"
-                    f"👉 કૃપા કરીને ફક્ત ભાવ લખીને મોકલો.\n"
-                    f"_(દા.ત. `26850(-9)` અથવા `ભાવ 26850` લખશો એટલે તરત એન્ટ્રી સેવ થઈ જશે!)_"
-                )
-                bot.reply_to(message, reply, parse_mode="Markdown")
-                return
 
-        elif act == "new_rough_lot":
-            carats = float(data.get("carats") or 0)
-            rate = float(data.get("rate") or 0)
-            if carats > 0 and rate <= 0:
-                data["raw_first_text"] = text
-                save_pending_entry(chat_id, data)
-                party = data.get("party_name") or "Rough Supplier"
-                broker = data.get("broker_name") or ""
-                brk_txt = f" (દલાલ: {broker})" if broker else ""
-                reply = (
-                    f"⏳ *રફ ખરીદીની વિગત મળી:*\n"
-                    f"🔹 વજન: *{carats:.2f} ct*\n"
-                    f"🔹 પાર્ટી: *{party}*{brk_txt}\n"
-                    f"────────────────────\n"
-                    f"❓ *માત્ર રફનો ભાવ બાકી છે!*\n"
-                    f"👉 કૃપા કરીને ભાવ લખીને મોકલો (દા.ત. `ભાવ 2500`)."
-                )
-                bot.reply_to(message, reply, parse_mode="Markdown")
-                return
-
-        if data.get("action") and data["action"] != "query":
-            reply = execute_parsed_erp_action(data, text, user_name)
-            if reply:
-                bot.reply_to(message, reply, parse_mode="Markdown")
-                return
-        else:
-            # Conversational response in natural Gujarati instead of dumping generic help!
-            # Check if the user is providing a standalone rate & discount (e.g. "Bhav 26850(-9)" or "26850(-9)" or "26850")
-            b_rate, disc_pct, eff_rate = parse_diamond_rate_and_discount(text)
-            if b_rate and b_rate > 0:
+        if intent in ("natural_query", "chat") or act == "query" or not act:
+            # Guard: What if user ONLY sent a diamond rate like "Bhav 26850(-9)"?
+            if b_rate and b_rate > 0 and not any(q in text_lower for q in ["?", "ketl", "kevu", "batao", "bol", "hisab"]):
                 disc_txt = f" અને {abs(disc_pct)}% કપાત/લેસ (ચોખ્ખો ભાવ: ₹{eff_rate:,.2f}/ct)" if disc_pct != 0 else f" (ભાવ: ₹{b_rate:,.2f}/ct)"
-                # Save as pending so the very next message with party/carats completes the sale!
                 save_pending_entry(chat_id, {
                     "action": "new_sale",
                     "rate": b_rate,
                     "discount_pct": disc_pct,
                     "raw_first_text": text
                 })
-                bot.reply_to(
-                    message,
-                    f"💎 *ભાવ નોંધાઈ ગયો:* ₹{b_rate:,.2f}{disc_txt}
-
-"
-                    f"👉 *હવે ફક્ત વજન અને પાર્ટીનું નામ મોકલો:*
-"
-                    f"_(દા.ત. `30 carat mal me Manojbhai hastak punavali party ne 10 divas due ma vechyo` લખશો એટલે આ ભાવે તરત એન્ટ્રી સેવ થઈ જશે!)_",
-                    parse_mode="Markdown"
+                _reply(
+                    f"💎 *ભાવ નોંધાઈ ગયો:* ₹{b_rate:,.2f}{disc_txt}\n\n"
+                    f"👉 *હવે ફક્ત વજન અને પાર્ટીનું નામ મોકલો:*\n"
+                    f"_(દા.ત. `30 carat mal Manojbhai hastak punavali party ne 10 divas due ma vechyo` લખશો એટલે આ ભાવે તરત એન્ટ્રી સેવ થઈ જશે!)_"
                 )
                 return
 
-            conv_prompt = f"""
-            You are "Dost", the personal AI Diamond Accountant for Krishnashray Jewels (Kamlesh Dobariya & Shailesh Bhai) in Navsari/Surat.
-            The user sent this conversational message or question: "{text}"
-            
-            Reply directly, helpfully, and respectfully in natural Gujarati (using diamond market terms).
-            - In the diamond market, expressions like "26850(-9)" or "26850(9)" mean ₹26,850 minus 9% discount (net rate ₹24,433.50/ct). NEVER say "9 rupees discount" or "9 rupiya ghatyo"!
-            - If they ask about test entry or how to enter data, encourage them with a ready example they can send (e.g. '10 carat mal me vechyo Manojbhai ne 26500 ma' or 'lot 115 rough 100 ct 2500 bhav 50 chhadti').
-            - Keep your response brief, friendly, and practical (2 to 4 lines). No generic help dumps.
-            """
-            try:
-                c_resp = ai_model.generate_content(conv_prompt)
-                bot.reply_to(message, c_resp.text.strip(), parse_mode="Markdown")
+            ans = (data.get("answer_text") or "").strip()
+            if ans:
+                _reply(ans)
                 return
-            except Exception:
-                pass
+
+        # Strict Anti-Oversmart Validation before writing ANY transaction!
+        ct = float(data.get("carats") or 0)
+        rt = float(data.get("rate") or 0)
+        amt = float(data.get("amount") or 0)
+        paid_a = float(data.get("paid_amount") or 0)
+        conf = float(data.get("confidence") or 0.9)
+        is_ambig = bool(data.get("is_ambiguous"))
+        clar_q = (data.get("clarification_question") or "").strip()
+        party_val = (data.get("customer_party") or data.get("party_name") or "").strip()
+
+        missing_reasons = []
+        if act == "new_sale":
+            if ct <= 0: missing_reasons.append("વજન (Carat)")
+            if rt <= 0: missing_reasons.append("ભાવ (Rate)")
+            if not party_val: missing_reasons.append("ગ્રાહક / પાર્ટીનું નામ")
+        elif act in ("new_rough_lot", "new_polish_purchase"):
+            if ct <= 0: missing_reasons.append("વજન (Carat)")
+            if rt <= 0: missing_reasons.append("ભાવ (Rate)")
+        elif act in ("sale_receipt", "rough_payment", "purchase_payment", "factory_expense_or_upad", "safe_cash", "kamlesh_aavak_javak"):
+            if amt <= 0: missing_reasons.append("રકમ (₹)")
+        elif act == "karigar_entry":
+            if not party_val: missing_reasons.append("કારીગરનું નામ")
+            if amt <= 0 and paid_a <= 0: missing_reasons.append("રકમ (₹)")
+
+        if missing_reasons or is_ambig or conf < 0.78:
+            data["raw_first_text"] = text
+            if not missing_reasons and (is_ambig or conf < 0.78):
+                data["awaiting_confirm"] = True
+            save_pending_entry(chat_id, data)
+
+            if clar_q:
+                _reply(f"🤔 *જરા ચોખવટ કરશો દોસ્ત:*\n\n{clar_q}\n\n_(અથવા રદ કરવા `ના` લખો)_")
+                return
+            elif missing_reasons:
+                known_parts = []
+                if ct > 0: known_parts.append(f"વજન: *{ct:.2f} ct*")
+                if rt > 0: known_parts.append(f"ભાવ: *₹{rt:,.0f}*")
+                if party_val: known_parts.append(f"પાર્ટી: *{party_val}*")
+                if data.get("broker_name"): known_parts.append(f"દલાલ: *{data['broker_name']}*")
+                known_str = " | ".join(known_parts) if known_parts else "વિગત મળી"
+                _reply(
+                    f"⏳ *અધૂરી વિગત ({known_str}):*\n"
+                    f"────────────────────\n"
+                    f"❓ બાકી વિગત: *{', '.join(missing_reasons)}*\n"
+                    f"👉 કૃપા કરીને માત્ર બાકી વિગત લખીને મોકલો એટલે એન્ટ્રી સેવ કરી લઉં! _(રદ કરવા `ના` લખો)_"
+                )
+                return
+
+        # All clear & high confidence -> Execute cleanly!
+        reply = execute_parsed_erp_action(data, text, user_name)
+        if reply:
+            _reply(reply)
+            return
+
     except Exception as e:
         print(f"Telegram AI parse notice: {e}")
-        bot.reply_to(message, f"⚠️ એન્ટ્રી નોંધવામાં ક્ષતિ: `{str(e)[:100]}`. કૃપા કરીને વજન અને રકમ સ્પષ્ટ લખીને મોકલો.", parse_mode="Markdown")
+        _reply(f"⚠️ સમજવામાં થોડી મુશ્કેલી આવી (`{str(e)[:80]}`). કૃપા કરીને વિગત થોડી સ્પષ્ટ લખો (દા.ત. `20 ct mal Rameshbhai ne 20000 bhav 10 divas due`).")
         return
 
     help_msg = (
-        "💡 *દોસ્ત, એન્ટ્રી નોંધવા માટે નીચે મુજબ સાદી ભાષામાં લખો:*\n\n"
-        "🔸 *હીરા વેચાણ:* `10 carat mal me vechyo Manojbhai ne 26500 ma`\n"
+        "💡 *દોસ્ત, સાદી ભાષામાં કંઈ પણ લખો — હું સમજીને એન્ટ્રી કે જવાબ આપીશ:*\n\n"
+        "🔸 *હીરા વેચાણ:* `20 carat mal vechyo 20000 na bhave Rameshbhai ne 10 divas due`\n"
         "🔸 *રફ ખરીદી:* `lot 115 rough 100 ct 2500 bhav 50 chhadti`\n"
         "🔸 *કારીગર કામ:* `rameshbhai taliya 500 pcs 8 bhav`\n"
-        "🔸 *ફેક્ટરી ખર્ચ:* `galaxy bill 12000 navsari safe`\n"
-        "🔸 *ઉઘરાણી જમા:* `manojbhai pasethi 200000 payment aavyu`\n\n"
+        "🔸 *ઉઘરાણી જમા:* `manojbhai pasethi 200000 aavya surat safe`\n"
+        "🔸 *ચિઠ્ઠી ફોટો / વૉઇસ:* સીધો ફોટો કે વૉઇસ મોકલો!\n\n"
         "📋 જોવા માટે: `/stock`, `/daily`, `/memo`, `/ugharani`, `/hisab`"
     )
-    bot.reply_to(message, help_msg, parse_mode="Markdown")
+    _reply(help_msg)
 
 if __name__ == '__main__':
     print("Telegram Bot starting in background...")

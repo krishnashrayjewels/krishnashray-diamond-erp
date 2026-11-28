@@ -362,6 +362,9 @@ def init_db():
     add_col_if_missing("rojmel", "ref_id", "INTEGER")
     
     add_col_if_missing("kv_inventory", "party_name", "TEXT DEFAULT 'Factory (Shailesh)'")
+    add_col_if_missing("kv_inventory", "broker_name", "TEXT DEFAULT ''")
+    add_col_if_missing("kv_inventory", "terms_days", "INTEGER DEFAULT 30")
+    add_col_if_missing("kv_inventory", "due_date", "TEXT")
     add_col_if_missing("kv_inventory", "paid_amount", "REAL DEFAULT 0.0")
     add_col_if_missing("kv_inventory", "balance_amount", "REAL DEFAULT 0.0")
     add_col_if_missing("kv_inventory", "payment_status", "TEXT DEFAULT 'unpaid'")
@@ -375,20 +378,7 @@ def init_db():
         add_col_if_missing(tbl, "edited_by", "TEXT")
         add_col_if_missing(tbl, "edited_at", "TEXT")
     
-    # Default Fixed Assets Seed
-    cursor.execute('SELECT COUNT(*) as count FROM fixed_assets')
-    if cursor.fetchone()['count'] == 0:
-        default_assets = [
-            ('2026-01-01', 'ઓફિસ / ફેક્ટરી મિલકત (Office Property)', 'office', 1000000.0, 'Navsari Jalalpore', 'ઓફિસ રોકાણ'),
-            ('2026-01-15', 'સરાણ મશીનરી (Sarin / Scaife Machines)', 'sarin_machine', 300000.0, 'Navsari Factory', 'ઘંટી અને સરાણ સેટઅપ'),
-            ('2026-02-01', '4P મશીન (4P Machine)', '4p_machine', 500000.0, 'Navsari Factory', '4P ઓટોમેટિક મશીન'),
-            ('2026-02-15', 'લેસર કટિંગ મશીન (Laser Cutting Machine)', 'laser_machine', 400000.0, 'Navsari Factory', 'લેસર કટિંગ મશીન'),
-            ('2026-03-01', 'GALAXY સ્કેનિંગ મશીન (Galaxy Machine)', 'galaxy_machine', 600000.0, 'Surat Office', 'ગેલેક્સી સ્કેનિંગ મશીન')
-        ]
-        cursor.executemany(
-            'INSERT INTO fixed_assets (date, asset_name, category, amount, location, notes) VALUES (?, ?, ?, ?, ?, ?)',
-            default_assets
-        )
+    # No fake demo assets seeded — start clean at ₹0
     
     # Default users
     cursor.execute('SELECT COUNT(*) as count FROM users')
@@ -405,10 +395,9 @@ def init_db():
         )
     
     
-    # Clean any legacy demo fixed assets so portfolio starts clean at 0
+    # Clean only exact legacy demo asset names (never delete real assets by amount!)
     try:
-        cursor.execute("DELETE FROM fixed_assets WHERE asset_name LIKE '%Office Property%' OR asset_name LIKE '%Scaife Machines%' OR asset_name LIKE '%4P Machine%' OR asset_name LIKE '%Laser Cutting Machine%' OR asset_name LIKE '%Galaxy Machine%' OR amount = 2800000 OR amount = 1000000 OR amount = 500000 OR amount = 600000")
-        cursor.execute("DELETE FROM monthly_rollovers")
+        cursor.execute("DELETE FROM fixed_assets WHERE asset_name IN ('ઓફિસ / ફેક્ટરી મિલકત (Office Property)', 'સરાણ મશીનરી (Sarin / Scaife Machines)', '4P મશીન (4P Machine)', 'લેસર કટિંગ મશીન (Laser Cutting Machine)', 'GALAXY સ્કેનિંગ મશીન (Galaxy Machine)')")
     except Exception:
         pass
 
