@@ -40,6 +40,89 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 
 # State storage for two-step verification of photos / handwritten slips
 PENDING_CONFIRMATIONS = {}  # chat_id -> dict
+# Multi-turn memory for partial entries waiting for missing fields (e.g. missing bhav, carats)
+PENDING_PARTIAL_ENTRIES = {}  # chat_id -> dict
+
+def parse_diamond_rate_and_discount(text: str):
+    """
+    Parses diamond market rate expressions like:
+    - 26850(-9) or 26850(9) -> rate: 26850, disc: -9% -> eff: 24433.5
+    - 26850 (-9%) or 26850 - 9% -> rate: 26850, disc: -9% -> eff: 24433.5
+    - 26850(+2) -> rate: 26850, disc: +2% -> eff: 27387
+    - 26850 or Bhav 26850 -> rate: 26850, disc: 0% -> eff: 26850
+    """
+    raw_text = str(text or "")
+    # Pattern 1: 26850(-9) or 26850(9) or 26850 (+2) or Bhav 26850(-9)
+    m = re.search(r'(\d+(?:\.\d+)?)\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*%?\s*\)', raw_text)
+    if m:
+        base_rate = float(m.group(1))
+        disc_val = float(m.group(2))
+        if '+' not in m.group(0):
+            disc_pct = -abs(disc_val)
+        else:
+            disc_pct = abs(disc_val)
+        eff_rate = round(base_rate * (1.0 + disc_pct / 100.0), 2)
+        return base_rate, disc_pct, eff_rate
+
+    # Pattern 2: 26850 - 9% or 26850 less 9%
+    m2 = re.search(r'(\d+(?:\.\d+)?)\s*(?:-|less|minus|\s-\s)\s*(\d+(?:\.\d+)?)\s*(?:%|taka)?', raw_text, re.IGNORECASE)
+    if m2:
+        base_rate = float(m2.group(1))
+        disc_val = float(m2.group(2))
+        if 0 < disc_val <= 50:
+            disc_pct = -abs(disc_val)
+            eff_rate = round(base_rate * (1.0 + disc_pct / 100.0), 2)
+            return base_rate, disc_pct, eff_rate
+
+    # Pattern 3: Simple plain rate e.g. "Bhav 26850" or "26850"
+    m3 = re.search(r'(?:bhav|rate|ભાવ)?\s*(\d{4,6}(?:\.\d+)?)', raw_text, re.IGNORECASE)
+    if m3:
+        base_rate = float(m3.group(1))
+        return base_rate, 0.0, base_rate
+
+    return None, 0.0, None
+
+def save_pending_entry(chat_id: int, data: dict):
+    PENDING_PARTIAL_ENTRIES[chat_id] = data
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("CREATE TABLE IF NOT EXISTS pending_sessions (chat_id INTEGER PRIMARY KEY, data_json TEXT, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
+        cursor.execute("INSERT OR REPLACE INTO pending_sessions (chat_id, data_json, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)", (chat_id, json.dumps(data, ensure_ascii=False)))
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"save_pending_entry notice: {e}")
+
+def get_pending_entry(chat_id: int) -> dict:
+    if chat_id in PENDING_PARTIAL_ENTRIES:
+        return PENDING_PARTIAL_ENTRIES[chat_id]
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("CREATE TABLE IF NOT EXISTS pending_sessions (chat_id INTEGER PRIMARY KEY, data_json TEXT, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
+        cursor.execute("SELECT data_json FROM pending_sessions WHERE chat_id = ?", (chat_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if row and row[0]:
+            data = json.loads(row[0])
+            PENDING_PARTIAL_ENTRIES[chat_id] = data
+            return data
+    except Exception as e:
+        print(f"get_pending_entry notice: {e}")
+    return None
+
+def clear_pending_entry(chat_id: int):
+    if chat_id in PENDING_PARTIAL_ENTRIES:
+        del PENDING_PARTIAL_ENTRIES[chat_id]
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM pending_sessions WHERE chat_id = ?", (chat_id,))
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"clear_pending_entry notice: {e}")
 
 # --- ROLE-BASED ACCESS CONTROL (RBAC) & MULTI-USER IDENTIFICATION ---
 def init_telegram_users_table():
@@ -1610,6 +1693,43 @@ def handle_text(message):
             except Exception as e:
                 print(f"Correction merge error: {e}")
 
+    # 1.1 Multi-turn Context Memory: Check if user is completing a pending partial entry (e.g. providing missing bhav/rate or carats)
+    pending = get_pending_entry(chat_id)
+    if pending:
+        if text_lower in ["ના", "na", "no", "n", "cancel", "radd", "રદ", "close"]:
+            clear_pending_entry(chat_id)
+            bot.reply_to(message, "❌ *પેન્ડિંગ એન્ટ્રી રદ કરવામાં આવી છે.*")
+            return
+
+        # Check if user sent rate or diamond discount: e.g. "Bhav 26850(-9)" or "26850(-9)" or "26850"
+        b_rate, disc_pct, eff_rate = parse_diamond_rate_and_discount(text)
+        if b_rate and b_rate > 0:
+            pending["rate"] = b_rate
+            pending["discount_pct"] = disc_pct
+
+        # Check if user sent carats: e.g. "30 ct" or "30 carat"
+        ct_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:ct|carat|કેરેટ|વજન)', text, re.IGNORECASE)
+        if ct_match:
+            try:
+                pending["carats"] = float(ct_match.group(1))
+            except Exception:
+                pass
+
+        act = pending.get("action")
+        has_rate = (pending.get("rate") or 0) > 0
+        has_carats = (pending.get("carats") or 0) > 0
+
+        if (act in ["new_sale", "new_rough_lot", "new_polish_purchase"] and has_rate and has_carats) or (act and has_rate):
+            clear_pending_entry(chat_id)
+            bot.send_chat_action(chat_id, 'typing')
+            full_raw = f"{pending.get('raw_first_text', '')} | {text}"
+            reply = execute_parsed_erp_action(pending, full_raw, user_name)
+            if reply:
+                bot.reply_to(message, reply, parse_mode="Markdown")
+                return
+        else:
+            save_pending_entry(chat_id, pending)
+
     # 1.5 Natural Delete / Wipe Requests (e.g. 'test entry delete karo', 'aaj ni badhi j entry delete karo')
     del_keywords = ["delete", "ડીલીટ", "ડિલીટ", "કાઢી નાખો", "હટાવો", "સાફ કરો", "રદ કરો", "કલીયર", "clear", "undo", "remove"]
     is_delete_req = any(k in text_lower for k in del_keywords)
@@ -1715,10 +1835,15 @@ Classify this Gujarati/Hinglish/English message into STRICT JSON ONLY (no markdo
 
 Message: "{text}"
 
+Special Diamond Market Rules:
+- When a rate is given with discount like "26850(-9)" or "26850(9)" or "26850 -9%", extract rate: 26850 and discount_pct: -9.
+- If user describes selling diamonds (e.g. "30 carat mal me Manojbhai hastak punavali party ne 10 divas ni due ma vechyo che") but omits rate/bhav, STILL classify as "new_sale" with rate: 0.
+- If user describes buying rough but omits rate, STILL classify as "new_rough_lot" with rate: 0.
+
 Possible actions:
 1. "new_rough_lot" -> rough diamond purchase (App 1 & 2). Example: "lot 115 rough 100 ct 2500 bhav 50 chhadti party maheshbhai dalal kishorbhai". Extract: lot_no, party_name, broker_name, carats, rate, chhadti, pieces
 2. "new_polish_purchase" -> buying ready polish diamonds (App 4). Example: "me 15000 na bhav thi 20 carat mal aaje dineshbhai pasethi aaje lidho". Extract: party_name, broker_name, carats, rate, pieces, terms_days (default 30)
-3. "new_sale" -> selling polish diamonds to buyer/customer (App 4 Sales Register & Ugharani). Example: "me aaje 20 carat mal 19000 na bhave amitbhai kanpur vala ne vechyo 30 divas ni due ma". Extract: customer_party, broker_name, carats, rate, terms_days (default 30)
+3. "new_sale" -> selling polish diamonds to buyer/customer (App 4 Sales Register & Ugharani). Example: "me aaje 20 carat mal 19000 na bhave amitbhai kanpur vala ne vechyo 30 divas ni due ma" or "30 carat mal me Manojbhai hastak punavali party ne 26850(-9) ma vechyo". Extract: customer_party, broker_name, carats, rate, discount_pct (e.g. -9 if (-9) or (9)), terms_days (default 30)
 4. "sale_receipt" -> receiving sales collection/payment from polish buyer (App 4 Ugharani + Aavak). Example: "aaje 500000 nu payment aavyu manoj calcutta pasethi 34 carat je 26500 na bhav thi je sell karyu hatu hatu ne ema" or "ankitbhai pase thi 50000 aavya surat safe". Extract: party_name, amount, location ("navsari_safe" or "surat_safe")
 5. "rough_payment" -> paying rough supplier for a rough lot (App 1/2). Example: "lot 3 rough payment 50000 navsari safe". Extract: lot_no, party_name, amount, location ("navsari_safe" or "surat_safe")
 6. "purchase_payment" -> Kamlesh paying Shailesh/Factory or outside polish purchase lot (App 4 Javak + App 2 Credit). Example: "shailesh ne 100000 apya lot 2 surat safe". Extract: lot_no, party_name, amount, location
@@ -1734,6 +1859,59 @@ Output JSON object with "action" and relevant fields only.
         resp = ai_model.generate_content(prompt)
         clean = resp.text.strip().replace("```json", "").replace("```", "").strip()
         data = json.loads(clean)
+
+        # Check if diamond market rate & discount regex can enhance parsed data
+        b_rate, disc_pct, eff_rate = parse_diamond_rate_and_discount(text)
+        if b_rate and (not data.get("rate") or data.get("rate") <= 0):
+            data["rate"] = b_rate
+            data["discount_pct"] = disc_pct
+        elif disc_pct != 0 and not data.get("discount_pct"):
+            data["discount_pct"] = disc_pct
+
+        act = data.get("action")
+        if act == "new_sale":
+            carats = float(data.get("carats") or 0)
+            rate = float(data.get("rate") or 0)
+            if carats > 0 and rate <= 0:
+                data["raw_first_text"] = text
+                save_pending_entry(chat_id, data)
+                cust = data.get("customer_party") or "Customer"
+                broker = data.get("broker_name") or ""
+                brk_txt = f" (દલાલ: {broker})" if broker else ""
+                due = data.get("terms_days") or 30
+                reply = (
+                    f"⏳ *હીરા વેચાણની વિગત મળી:*\n"
+                    f"🔹 વજન: *{carats:.2f} ct*\n"
+                    f"🔹 ગ્રાહક: *{cust}*{brk_txt}\n"
+                    f"🔹 મુદત: *{due} દિવસ*\n"
+                    f"────────────────────\n"
+                    f"❓ *માત્ર ભાવ (Rate) બાકી છે!*\n"
+                    f"👉 કૃપા કરીને ફક્ત ભાવ લખીને મોકલો.\n"
+                    f"_(દા.ત. `26850(-9)` અથવા `ભાવ 26850` લખશો એટલે તરત એન્ટ્રી સેવ થઈ જશે!)_"
+                )
+                bot.reply_to(message, reply, parse_mode="Markdown")
+                return
+
+        elif act == "new_rough_lot":
+            carats = float(data.get("carats") or 0)
+            rate = float(data.get("rate") or 0)
+            if carats > 0 and rate <= 0:
+                data["raw_first_text"] = text
+                save_pending_entry(chat_id, data)
+                party = data.get("party_name") or "Rough Supplier"
+                broker = data.get("broker_name") or ""
+                brk_txt = f" (દલાલ: {broker})" if broker else ""
+                reply = (
+                    f"⏳ *રફ ખરીદીની વિગત મળી:*\n"
+                    f"🔹 વજન: *{carats:.2f} ct*\n"
+                    f"🔹 પાર્ટી: *{party}*{brk_txt}\n"
+                    f"────────────────────\n"
+                    f"❓ *માત્ર રફનો ભાવ બાકી છે!*\n"
+                    f"👉 કૃપા કરીને ભાવ લખીને મોકલો (દા.ત. `ભાવ 2500`)."
+                )
+                bot.reply_to(message, reply, parse_mode="Markdown")
+                return
+
         if data.get("action") and data["action"] != "query":
             reply = execute_parsed_erp_action(data, text, user_name)
             if reply:
