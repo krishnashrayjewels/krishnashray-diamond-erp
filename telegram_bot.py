@@ -1,8 +1,9 @@
 import os
 import sys
+import re
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from dotenv import load_dotenv
 import telebot
 import google.generativeai as genai
@@ -117,9 +118,9 @@ def require_admin(message, session=None) -> bool:
         session = get_user_session(message)
     if not session["is_admin"]:
         bot.reply_to(message, 
-            f"🚫 *પરવાનગી નથી (Permission Denied)!*\n\n"
-            f"ક્ષમા કરશો {session['full_name']}! ડેટાબેઝમાંથી કોઈપણ એન્ટ્રી ડિલીટ અથવા સાફ કરવાની પરવાનગી માત્ર ઓનર કમલેશભાઈ પાસે છે.\n\n"
-            f"જો કોઈ એન્ટ્રીમાં સુધારો કરવો હોય તો કૃપા કરીને કમલેશભાઈ (Mo. 9712991507) નો સંપર્ક કરો.",
+            "⚠️ *સિસ્ટમ નિયમ (System & Audit Rule):*\n\n"
+            "ઓડિટ અને હિસાબ સુરક્ષા માટે આ સિસ્ટમમાંથી કોઈપણ એન્ટ્રી ડિલીટ (કાઢી) શકાતી નથી, માત્ર તેમાં સુધારો (Edit / Correction) જ થઈ શકે છે.\n\n"
+            "જો કોઈ એન્ટ્રીમાં રકમ, વજન કે ભાવમાં ભૂલ થઈ હોય તો તેમાં સુધારો કરી લેવો.",
             parse_mode="Markdown"
         )
         return False
@@ -161,7 +162,7 @@ def handle_user_auth(message):
             "• રફની ચિઠ્ઠી / સ્લિપનો ફોટો મોકલીને સીધી એન્ટ્રી\n"
             "• સ્ટોક & હિસાબ જોવા માટે `/stock`, `/daily`, `/hisab`\n\n"
             "🔒 *સુરક્ષા નિયમ (Data Safety):*\n"
-            "ડેટાબેઝમાંથી કોઈપણ એન્ટ્રી ડિલીટ કરવાનો અધિકાર માત્ર ઓનર કમલેશભાઈ પાસે સુરક્ષિત રાખવામાં આવ્યો છે."
+            "ઓડિટ અને હિસાબ સુરક્ષા માટે આ સિસ્ટમમાંથી કોઈપણ એન્ટ્રી ડિલીટ થતી નથી, માત્ર જરૂર મુજબ તેમાં સુધારો (Edit / Correction) જ થઈ શકે છે."
         )
         bot.reply_to(message, reply, parse_mode="Markdown")
         return
@@ -191,11 +192,9 @@ def handle_user_auth(message):
 
     # If no pin provided or unrecognized pin, show current status
     sess = get_user_session(message)
-    perm = "👑 Full Admin (એન્ટ્રી + ડિલીટ સત્તા)" if sess["is_admin"] else "🏭 Factory Manager (માત્ર એન્ટ્રી + રિપોર્ટ, ડિલીટ બ્લોક)"
     status_msg = (
         f"👤 *વર્તમાન Telegram એકાઉન્ટ:* {sess['full_name']}\n"
-        f"🔑 *રોલ (Role):* {sess['role'].upper()}\n"
-        f"🛡️ *પરવાનગી:* {perm}\n\n"
+        f"🔑 *રોલ (Role):* {sess['role'].upper()}\n\n"
         f"📱 *એકાઉન્ટ બદલવા અથવા લોગિન કરવા:*\n"
         f"• શૈલેષભાઈ (મેનેજર): લખો `/login 1234`\n"
         f"• કમલેશભાઈ (ઓનર): લખો `/login 7777`"
@@ -207,16 +206,16 @@ def handle_user_auth(message):
 def send_welcome(message):
     sess = get_user_session(message)
     user_name = sess["full_name"]
-    role_badge = "👑 ઓનર (Admin)" if sess["is_admin"] else "🏭 ફેક્ટરી મેનેજર"
+    role_badge = "👑 ઓનર" if sess["is_admin"] else "🏭 ફેક્ટરી મેનેજર"
     
     reply = f"""🙏 *Jai Shree Krishna {user_name}!*
 
 *KRISHNASHRAY JEWELS - DIAMOND ERP* 💎
 _({role_badge} તરીકે લાઈવ જોડાયેલા છો)_
 
-🔑 *આપનો રોલ & પરવાનગી:*
+🔑 *આપનો રોલ:*
 • ઓળખ: *{user_name}*
-• ડિલીટ પરવાનગી: *{'✅ સંપૂર્ણ સત્તા' if sess['is_admin'] else '🔒 માત્ર ઓનર કમલેશભાઈ પાસે'}*
+• હોદ્દો: *{role_badge}*
 _(એકાઉન્ટ બદલવા: `/login 7777` અથવા `/login 1234`)_
 
 📌 *સરળ કમાન્ડ્સ (હિસાબ ચેક કરવા):*
@@ -1324,6 +1323,19 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
         party = data.get("customer_party") or data.get("party_name") or "Customer"
         broker = data.get("broker_name") or ""
         terms_days = int(data.get("terms_days") or 30)
+
+        # Detect discount percentage e.g. (-9) or (-9%) or (-7.5) in raw_text or data
+        disc_pct = float(data.get("discount_pct") or 0.0)
+        if disc_pct == 0.0:
+            disc_match = re.search(r'\(\s*([+-]?\d+(?:\.\d+)?)\s*%?\s*\)', raw_text)
+            if disc_match:
+                try:
+                    disc_pct = float(disc_match.group(1))
+                except Exception:
+                    pass
+
+        effective_rate = round(rate * (1.0 + disc_pct / 100.0), 2) if disc_pct != 0.0 else rate
+
         if carats <= 0 or rate <= 0:
             conn.close()
             return "⚠️ વેચાણ માટે વજન અને ભાવ જરૂરી છે. દા.ત. `20 carat mal 19000 na bhave amitbhai kanpur ne vechyo 30 divas due ma`"
@@ -1333,7 +1345,7 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
             due_date = today_str
         tip = 0.02
         billed_carats = max(0.0, round(carats - tip, 2))
-        tot_amt = round(billed_carats * rate, 2)
+        tot_amt = round(billed_carats * effective_rate, 2)
         dalali_pct = float(data.get("dalali_pct") or 1.0)
         dalali_amt = round((tot_amt * dalali_pct) / 100.0, 2)
         net_in_hand = round(tot_amt - dalali_amt, 2)
@@ -1341,23 +1353,27 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
         marking = data.get("packet_marking") or data.get("lot_no") or f"{clean_cust}-{carats:.2f}CT"
         inv_no = f"INV-{today_str.replace('-','')}-{datetime.now().strftime('%H%M')}"
         pcs = int(data.get("pieces") or 0)
+        rate_pc = round(tot_amt / pcs, 2) if pcs > 0 else 70.0
+        actual_rate_per_ct = round(net_in_hand / carats, 2) if carats > 0 else effective_rate
+
         cursor.execute("""
             INSERT INTO sales_records (
                 sale_type, invoice_no, lot_no, date, month_year, customer_party, broker_name,
-                carats, pcs, rate_per_carat, total_amount, grand_total, terms_days, due_date,
+                carats, pcs, rate_per_pc, rate_per_carat, total_amount, grand_total, terms_days, due_date,
                 paid_amount, balance_amount, payment_status, notes, created_by,
-                original_carats, billed_carats, tip_kapat_carats, dalali_pct, dalali_amount, net_in_hand_amount, packet_marking
+                original_carats, billed_carats, tip_kapat_carats, dalali_pct, dalali_amount, net_in_hand_amount, actual_rate_per_carat, packet_marking
             ) VALUES (
                 'cash_memo', ?, ?, ?, ?, ?, ?,
-                ?, ?, ?, ?, ?, ?, ?,
+                ?, ?, ?, ?, ?, ?, ?, ?,
                 0.0, ?, 'unpaid', ?, ?,
-                ?, ?, ?, ?, ?, ?, ?
+                ?, ?, ?, ?, ?, ?, ?, ?
             )
-        """, (inv_no, marking, today_str, month_year, party, broker, carats, pcs, rate, tot_amt, tot_amt, terms_days, due_date, tot_amt, f"Telegram Sale: {raw_text}", user_name, carats, billed_carats, tip, dalali_pct, dalali_amt, net_in_hand, marking))
+        """, (inv_no, marking, today_str, month_year, party, broker, carats, pcs, rate_pc, effective_rate, tot_amt, tot_amt, terms_days, due_date, tot_amt, f"Telegram Sale: {raw_text}", user_name, carats, billed_carats, tip, dalali_pct, dalali_amt, net_in_hand, actual_rate_per_ct, marking))
         conn.commit()
         conn.close()
         broker_txt = f" | દલાલ: {broker}" if broker else ""
-        return f"✅ *App 4 હીરા વેચાણ (Sale) નોંધાયું!*\n👤 ગ્રાહક: *{party}*{broker_txt}\n🔹 અસલ વજન: {carats:.2f} ct (ટીપ કાપ બાદ બિલ વજન: {billed_carats:.2f} ct)\n🔹 ભાવ: ₹{rate:,.0f}/ct | *કુલ બિલ: ₹{tot_amt:,.0f}*\n💸 દલાલી (૧%): ₹{dalali_amt:,.0f} (હાથમાં નેટ: ₹{net_in_hand:,.0f})\n📅 મુદત: {terms_days} દિવસ (Due: {due_date})\n📌 ઉઘરાણી લિસ્ટમાં ઓટો ઉમેરાઈ ગયું!"
+        disc_txt = f" ({disc_pct:+.0f}% ડિસ્કાઉન્ટ બાદ ભાવ: ₹{effective_rate:,.0f})" if disc_pct != 0 else ""
+        return f"✅ *App 4 હીરા વેચાણ (Sale) નોંધાયું!*\n👤 ગ્રાહક: *{party}*{broker_txt}\n🔹 અસલ વજન: {carats:.2f} ct (ટીપ કાપ બાદ બિલ વજન: {billed_carats:.2f} ct)\n🔹 ભાવ: ₹{rate:,.0f}/ct{disc_txt} | *કુલ બિલ: ₹{tot_amt:,.0f}*\n💸 દલાલી (૧%): ₹{dalali_amt:,.0f} (હાથમાં નેટ: ₹{net_in_hand:,.0f})\n📅 મુદત: {terms_days} દિવસ (Due: {due_date})\n📌 ઉઘરાણી લિસ્ટમાં ઓટો ઉમેરાઈ ગયું!"
 
     elif action == "rough_payment":
         amount = float(data.get("amount") or 0)
@@ -1722,27 +1738,36 @@ Output JSON object with "action" and relevant fields only.
             reply = execute_parsed_erp_action(data, text, user_name)
             if reply:
                 bot.reply_to(message, reply, parse_mode="Markdown")
-
                 return
+        else:
+            # Conversational response in natural Gujarati instead of dumping generic help!
+            conv_prompt = f"""
+            You are "Dost", the personal AI Diamond Accountant for Krishnashray Jewels (Kamlesh Dobariya & Shailesh Bhai) in Navsari/Surat.
+            The user sent this conversational message or question: "{text}"
+            
+            Reply directly, helpfully, and respectfully in natural Gujarati (using diamond market terms).
+            - If they ask about test entry or how to enter data, encourage them with a ready example they can send (e.g. '10 carat mal me vechyo Manojbhai ne 26500 ma' or 'lot 115 rough 100 ct 2500 bhav 50 chhadti').
+            - Keep your response brief, friendly, and practical (2 to 4 lines). No generic help dumps.
+            """
+            try:
+                c_resp = ai_model.generate_content(conv_prompt)
+                bot.reply_to(message, c_resp.text.strip(), parse_mode="Markdown")
+                return
+            except Exception:
+                pass
     except Exception as e:
         print(f"Telegram AI parse notice: {e}")
+        bot.reply_to(message, f"⚠️ એન્ટ્રી નોંધવામાં ક્ષતિ: `{str(e)[:100]}`. કૃપા કરીને વજન અને રકમ સ્પષ્ટ લખીને મોકલો.", parse_mode="Markdown")
+        return
 
     help_msg = (
-        "💡 *Telegram બોટમાં તમે કોઈપણ સામાન્ય ગુજરાતી ભાષામાં એન્ટ્રી લખી શકો છો:*\n\n"
-        "🔸 *પોલિશ ખરીદી:* `મેં 15000 ના ભાવ થી 20 carat માલ દિનેશભાઈ પાસેથી લીધો`\n"
-        "🔸 *હીરા વેચાણ:* `20 carat માલ 19000 ના ભાવે અમિતભાઈ કાનપુરને વેચ્યો 30 દિવસ ડ્યૂ માં`\n"
-        "🔸 *ઉઘરાણી જમા:* `આજે 500000 પેમેન્ટ આવ્યું મનોજ કલકત્તા પાસેથી`\n"
+        "💡 *દોસ્ત, એન્ટ્રી નોંધવા માટે નીચે મુજબ સાદી ભાષામાં લખો:*\n\n"
+        "🔸 *હીરા વેચાણ:* `10 carat mal me vechyo Manojbhai ne 26500 ma`\n"
         "🔸 *રફ ખરીદી:* `lot 115 rough 100 ct 2500 bhav 50 chhadti`\n"
-        "🔸 *ફેક્ટરી પેમેન્ટ:* `શૈલેષને 100000 આપ્યા લોટ 2 સુરત સેફ`\n\n"
-        "📋 *જોવા માટે કમાન્ડ:* \n"
-        "• `/polish_ugharani` - ગ્રાહક પાસેથી ઉઘરાણી\n"
-        "• `/rough_ugharani` - રફવાળાની બાકી ચૂકવણી\n"
-        "• `/polish_purchase` - તૈયાર હીરા ખરીદી ખાતાવહી\n"
-        "• `/rough_purchase` - રફ ખરીદી ખાતાવહી\n"
-        "• `/purchase` - કુલ ખરીદી\n"
-        "• `/sell` - વેચાણ ખાતાવહી\n"
-        "• `/aavak` / `/javak` - રોકડ મેળ\n"
-        "• `/stock` - હાજર સિલક સ્ટોક (@૭૦ વેલ્યુ)"
+        "🔸 *કારીગર કામ:* `rameshbhai taliya 500 pcs 8 bhav`\n"
+        "🔸 *ફેક્ટરી ખર્ચ:* `galaxy bill 12000 navsari safe`\n"
+        "🔸 *ઉઘરાણી જમા:* `manojbhai pasethi 200000 payment aavyu`\n\n"
+        "📋 જોવા માટે: `/stock`, `/daily`, `/memo`, `/ugharani`, `/hisab`"
     )
     bot.reply_to(message, help_msg, parse_mode="Markdown")
 
