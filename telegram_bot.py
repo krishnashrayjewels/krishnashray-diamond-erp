@@ -315,6 +315,14 @@ def get_live_erp_snapshot() -> str:
         cursor.execute("SELECT COUNT(*) as c, COALESCE(SUM(rough_carat),0) as ct, COALESCE(SUM(balance_amount),0) as bal FROM rough_lots WHERE COALESCE(is_real_app2,0)=1 OR actual_polish_carat>0 OR status IN ('ready','transferred')")
         rl = cursor.fetchone()
 
+        cursor.execute("SELECT lot_no, party_name, rough_carat, rate, chhadti, est_yield_pct, est_polish_carat, terms_days FROM rough_lots ORDER BY id DESC LIMIT 5")
+        recent_lots = cursor.fetchall()
+        lots_txt = "; ".join([f"{x['lot_no']} ({x['party_name']}, {x['rough_carat']}ct @ ₹{x['rate']}, chhadti:{x['chhadti']}, yield:{x['est_yield_pct']}%)" for x in recent_lots]) or "None"
+
+        cursor.execute("SELECT id, customer_party, original_carats, rate_per_carat, balance_amount FROM sales_records ORDER BY id DESC LIMIT 5")
+        recent_sales = cursor.fetchall()
+        sales_hist_txt = "; ".join([f"#{s['id']} {s['customer_party']} ({s['original_carats']}ct @ ₹{s['rate_per_carat']}, bal:₹{s['balance_amount']})" for s in recent_sales]) or "None"
+
         cursor.execute("SELECT COALESCE(SUM(remaining_pcs),0) as pcs, COALESCE(SUM(remaining_carat),0) as ct FROM kv_inventory WHERE remaining_carat > 0.01")
         st = cursor.fetchone()
 
@@ -346,6 +354,8 @@ def get_live_erp_snapshot() -> str:
 
         conn.close()
         return (
+            f"Recent Rough Lots (newest first): [{lots_txt}] | "
+            f"Recent Sales (newest first): [{sales_hist_txt}] | "
             f"Today({today_str}) Sales: {ts['c']} bills, ₹{ts['tot']:,.0f} (Received ₹{ts['rec']:,.0f}) | "
             f"Polish Stock on Hand: {st['pcs']} pcs / {st['ct']:.2f} ct | "
             f"Real Rough Lots: {rl['c']} lots ({rl['ct']:.2f} ct), Rough Balance Due: ₹{rl['bal']:,.0f} | "
@@ -1467,32 +1477,170 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
     conn = get_db()
     cursor = conn.cursor()
 
+    try:
+        return _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_name, today_str, month_year, location, loc_label)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+def _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_name, today_str, month_year, location, loc_label) -> str:
     if action == "new_rough_lot":
-        lot_no = data.get("lot_no") or f"LOT-{datetime.now().strftime('%m%d-%H%M')}"
+        lot_no = data.get("lot_no") or f"LOT-{datetime.now().strftime('%m%d-%H%M%S')}"
         carats = float(data.get("carats") or 0)
         rate = float(data.get("rate") or 0)
-        chhadti = float(data.get("chhadti") or 50.0)
+        chhadti = float(data.get("chhadti") or 0)
+        est_yield = float(data.get("est_yield_pct") or 30.0)
+        terms_days = int(data.get("terms_days") or 30)
         party = data.get("party_name") or "Market Rough"
         broker = data.get("broker_name") or ""
         if carats <= 0 or rate <= 0:
-            conn.close()
             return "⚠️ Carats અથવા Rate સમજાયો નહીં. દા.ત. લખો: `lot 115 rough 100 ct 2500 bhav 50 chhadti`"
+        if chhadti <= 0 and not data.get("pieces"):
+            chhadti = 50.0
+        cursor.execute("SELECT id FROM rough_lots WHERE UPPER(lot_no) = UPPER(?)", (lot_no,))
+        if cursor.fetchone():
+            return f"⚠️ લોટ `{lot_no}` પહેલેથી સિસ્ટમમાં છે! જો તમારે તેમાં સુધારો કરવો હોય તો લખો: `{lot_no} માં સુધારો કરો ...`"
         tot_rough = round(carats * rate, 2)
         est_pcs = int(data.get("pieces") or round(carats * chhadti))
-        est_pol = round(carats * 0.30, 2)
+        est_pol = round(carats * (est_yield / 100.0), 2)
         est_lab = round(est_pcs * 40.0, 2)
         est_cost = round((tot_rough + est_lab) / (est_pol or 1), 2)
+        try:
+            due_date = (datetime.strptime(today_str, "%Y-%m-%d") + timedelta(days=terms_days)).strftime("%Y-%m-%d")
+        except Exception:
+            due_date = today_str
         cursor.execute("""
             INSERT INTO rough_lots (
                 lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount,
                 est_pcs, est_polish_carat, est_yield_pct, est_labour_rate, est_total_labour, est_polish_cost_per_ct,
-                status, terms_days, paid_amount, balance_amount, payment_status, notes, created_by, sold_status, is_real_app2
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 30.0, 40.0, ?, ?, 'in_process', 30, 0.0, ?, 'unpaid', ?, ?, 'available', 0)
-        """, (lot_no, today_str, party, broker, carats, rate, chhadti, tot_rough, est_pcs, est_pol, est_lab, est_cost, tot_rough, f"Telegram: {raw_text}", user_name))
+                status, terms_days, due_date, paid_amount, balance_amount, payment_status, notes, created_by, sold_status, is_real_app2
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 40.0, ?, ?, 'in_process', ?, ?, 0.0, ?, 'unpaid', ?, ?, 'available', 0)
+        """, (lot_no, today_str, party, broker, carats, rate, chhadti, tot_rough, est_pcs, est_pol, est_yield, est_lab, est_cost, terms_days, due_date, tot_rough, f"Telegram: {raw_text}", user_name))
         conn.commit()
-        conn.close()
         broker_str = f" | દલાલ: {broker}" if broker else ""
-        return f"✅ *App 1 & 2 માં રફ લોટ ઉમેરાયો!*\n🔹 Lot: `{lot_no}` ({party}{broker_str})\n🔹 વજન: {carats} ct @ ₹{rate:,.0f} (ચઢતી: {chhadti})\n🔹 કુલ રકમ: ₹{tot_rough:,.0f} | અંદાજ નંગ: {est_pcs:,}"
+        return (
+            f"✅ *App 1 માં અંદાજિત રફ લોટ ઉમેરાયો!*\n"
+            f"🔹 Lot: `{lot_no}` ({party}{broker_str})\n"
+            f"🔹 વજન: *{carats:.2f} ct* @ ₹{rate:,.0f} = *₹{tot_rough:,.0f}*\n"
+            f"🔹 ચઢતી (Pcs/ct): *{chhadti:g}* | અંદાજ નંગ: *{est_pcs:,} pcs*\n"
+            f"🔹 અંદાજિત તૈયાર (%): *{est_yield:g}%* = *{est_pol:.2f} ct*\n"
+            f"📅 મુદત: {terms_days} દિવસ (Due: {due_date})"
+        )
+
+    elif action == "update_rough_lot":
+        lot_q = (data.get("lot_no") or "").strip()
+        target = None
+        if lot_q:
+            clean_q = lot_q.upper().replace("LOT-", "").strip()
+            cursor.execute("SELECT * FROM rough_lots WHERE UPPER(lot_no) = UPPER(?) OR UPPER(lot_no) LIKE ? ORDER BY id DESC LIMIT 1", (lot_q, f"%{clean_q}%"))
+            target = cursor.fetchone()
+        if not target and data.get("carats"):
+            cursor.execute("SELECT * FROM rough_lots WHERE ABS(rough_carat - ?) < 0.05 ORDER BY id DESC LIMIT 1", (float(data["carats"]),))
+            target = cursor.fetchone()
+        if not target:
+            cursor.execute("SELECT * FROM rough_lots ORDER BY id DESC LIMIT 1")
+            target = cursor.fetchone()
+        if not target:
+            return "⚠️ સુધારવા માટે કોઈ રફ લોટ મળ્યો નહીં."
+
+        old = dict(target)
+        new_party = (data.get("party_name") or old["party_name"]).strip()
+        new_broker = data.get("broker_name") if data.get("broker_name") is not None else (old.get("broker_name") or "")
+        new_carats = float(data.get("carats") or old["rough_carat"])
+        new_rate = float(data.get("rate") or old["rate"])
+        new_chhadti = float(data.get("chhadti") or old["chhadti"] or 50.0)
+        new_yield = float(data.get("est_yield_pct") or old.get("est_yield_pct") or 30.0)
+        new_terms = int(data.get("terms_days") or old.get("terms_days") or 30)
+
+        tot_rough = round(new_carats * new_rate, 2)
+        est_pcs = int(data.get("pieces") or round(new_carats * new_chhadti))
+        est_pol = round(new_carats * (new_yield / 100.0), 2)
+        est_lab = round(est_pcs * 40.0, 2)
+        est_cost = round((tot_rough + est_lab) / (est_pol or 1), 2)
+        cost50_per_ct = round((tot_rough + (est_pcs * 50.0)) / (est_pol or 1), 2)
+        paid_amt = float(old.get("paid_amount") or 0.0)
+        new_bal = round(max(0.0, tot_rough - paid_amt), 2)
+        edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+        cursor.execute("""
+            UPDATE rough_lots
+            SET party_name=?, broker_name=?, rough_carat=?, rate=?, chhadti=?, total_rough_amount=?,
+                est_pcs=?, est_polish_carat=?, est_yield_pct=?, est_total_labour=?, est_polish_cost_per_ct=?,
+                terms_days=?, balance_amount=?, is_edited=1, edited_by=?, edited_at=?, updated_at=CURRENT_TIMESTAMP
+            WHERE id=?
+        """, (
+            new_party, new_broker, new_carats, new_rate, new_chhadti, tot_rough,
+            est_pcs, est_pol, new_yield, est_lab, est_cost,
+            new_terms, new_bal, user_name, edit_time, old["id"]
+        ))
+        conn.commit()
+        log_audit(user_name, "UPDATE", "rough_lot", str(old["id"]), f"Telegram Updated Rough Lot {old['lot_no']}: {new_carats}ct @ ₹{new_rate}, chhadti={new_chhadti}, yield={new_yield}%")
+        brk = f" | દલાલ: {new_broker}" if new_broker else ""
+        return (
+            f"✏️ *રફ લોટ `{old['lot_no']}` સફળતાપૂર્વક સુધારી લેવાયો!*\n"
+            f"🔹 પાર્ટી: *{new_party}*{brk}\n"
+            f"🔹 વજન: *{new_carats:.2f} ct* @ ₹{new_rate:,.0f} = *₹{tot_rough:,.0f}*\n"
+            f"🔹 ચઢતી (Pcs/ct): *{new_chhadti:g}* ➡️ કુલ નંગ: *{est_pcs:,} pcs*\n"
+            f"🔹 અંદાજ તૈયાર વજન: *{new_yield:g}%* ➡️ *{est_pol:.2f} ct*\n"
+            f"💰 40 મજૂરી પડતર: *₹{est_cost:,.0f}/ct* | 50 પડતર: *₹{cost50_per_ct:,.0f}/ct*\n"
+            f"📌 _(App 1 & App 2 બંનેમાં અપડેટ થઈ ગયું!)_"
+        )
+
+    elif action == "update_sale":
+        party_q = (data.get("customer_party") or data.get("party_name") or "").strip()
+        target = None
+        if party_q:
+            cursor.execute("SELECT * FROM sales_records WHERE customer_party LIKE ? ORDER BY id DESC LIMIT 1", (f"%{party_q}%",))
+            target = cursor.fetchone()
+        if not target:
+            cursor.execute("SELECT * FROM sales_records ORDER BY id DESC LIMIT 1")
+            target = cursor.fetchone()
+        if not target:
+            return "⚠️ સુધારવા માટે કોઈ વેચાણ બિલ મળ્યું નહીં."
+
+        old = dict(target)
+        new_party = (data.get("customer_party") or data.get("party_name") or old["customer_party"]).strip()
+        new_broker = data.get("broker_name") if data.get("broker_name") is not None else (old.get("broker_name") or "")
+        new_ct = float(data.get("carats") or old.get("original_carats") or old["carats"])
+        new_rate = float(data.get("rate") or old["rate_per_carat"])
+        disc_pct = float(data.get("discount_pct") or 0.0)
+        eff_rate = round(new_rate * (1.0 + disc_pct / 100.0), 2) if disc_pct != 0.0 else new_rate
+        tip = float(old.get("tip_kapat_carats") if old.get("tip_kapat_carats") is not None else 0.02)
+        billed_ct = max(0.0, round(new_ct - tip, 2))
+        tot_amt = round(billed_ct * eff_rate, 2)
+        dalali_pct = float(data.get("dalali_pct") or old.get("dalali_pct") or 1.0)
+        dalali_amt = round((tot_amt * dalali_pct) / 100.0, 2)
+        net_in_hand = round(tot_amt - dalali_amt, 2)
+        actual_rate_per_ct = round(net_in_hand / new_ct, 2) if new_ct > 0 else eff_rate
+        paid_amt = float(old.get("paid_amount") or 0.0)
+        new_bal = round(max(0.0, tot_amt - paid_amt), 2)
+        pay_st = "paid" if new_bal <= 1 else ("partial" if paid_amt > 0 else "unpaid")
+        edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+        cursor.execute("""
+            UPDATE sales_records
+            SET customer_party=?, broker_name=?, carats=?, original_carats=?, billed_carats=?,
+                rate_per_carat=?, total_amount=?, grand_total=?, dalali_pct=?, dalali_amount=?,
+                net_in_hand_amount=?, actual_rate_per_carat=?, balance_amount=?, payment_status=?,
+                is_edited=1, edited_by=?, edited_at=?
+            WHERE id=?
+        """, (
+            new_party, new_broker, new_ct, new_ct, billed_ct,
+            eff_rate, tot_amt, tot_amt, dalali_pct, dalali_amt,
+            net_in_hand, actual_rate_per_ct, new_bal, pay_st,
+            user_name, edit_time, old["id"]
+        ))
+        conn.commit()
+        log_audit(user_name, "UPDATE", "sales_record", str(old["id"]), f"Telegram Updated Sale #{old['id']}: {new_party} {new_ct}ct @ ₹{eff_rate}")
+        return (
+            f"✏️ *વેચાણ બિલ #{old['id']} (`{old['lot_no']}`) સુધારાઈ ગયું!*\n"
+            f"👤 ગ્રાહક: *{new_party}* | દલાલ: {new_broker or 'નથી'}\n"
+            f"🔹 વજન: {new_ct:.2f} ct (બિલ: {billed_ct:.2f} ct) @ ₹{eff_rate:,.0f}\n"
+            f"💰 કુલ બિલ: *₹{tot_amt:,.0f}* | દલાલી ({dalali_pct}%): ₹{dalali_amt:,.0f}\n"
+            f"📌 બાકી ઉઘરાણી: *₹{new_bal:,.0f}*"
+        )
 
     elif action == "new_polish_purchase":
         carats = float(data.get("carats") or 0)
@@ -1923,7 +2071,9 @@ Return STRICT JSON ONLY:
                     still_incomplete = bool(m_res.get("still_missing_or_ambiguous"))
                     if act == "new_sale" and (ct <= 0 or rt <= 0 or not party_ok):
                         still_incomplete = True
-                    elif act in ("new_rough_lot", "new_polish_purchase") and (ct <= 0 or rt <= 0):
+                    elif act == "new_rough_lot" and (ct <= 0 or rt <= 0 or (float(merged.get("chhadti") or 0) <= 0 and int(merged.get("pieces") or 0) <= 0)):
+                        still_incomplete = True
+                    elif act == "new_polish_purchase" and (ct <= 0 or rt <= 0):
                         still_incomplete = True
                     elif act in ("sale_receipt", "rough_payment", "purchase_payment", "factory_expense_or_upad", "kamlesh_aavak_javak") and amt <= 0:
                         still_incomplete = True
@@ -1940,6 +2090,8 @@ Return STRICT JSON ONLY:
                                 q_msg = "❓ *વજન (Carat) બાકી છે!* કેટલા કેરેટ છે તે લખો (દા.ત. `30 ct`)."
                             elif rt <= 0:
                                 q_msg = "❓ *ભાવ (Rate) બાકી છે!* ભાવ લખો (દા.ત. `26850(-9)`)."
+                            elif act == "new_rough_lot" and float(merged.get("chhadti") or 0) <= 0:
+                                q_msg = "❓ *ચઢતી (૧ કેરેટના નંગ) બાકી છે!* દા.ત. `55` અથવા `55 chhadti` લખશો એટલે તરત સેવ થઈ જશે!"
                             else:
                                 q_msg = "❓ વિગત થોડી અધૂરી છે — કૃપા કરીને ચોખવટ કરશો (રદ કરવા `ના` લખો)."
                         _reply(q_msg)
@@ -2059,12 +2211,21 @@ CRITICAL ANTI-OVERSMART & DIAMOND TRADE RULES:
 1. NEVER be oversmart and guess missing or ambiguous details!
    - If user sends an incomplete message or ambiguous money flow (e.g., "Manojbhai 50000" without saying received vs paid, or "30 carat vechyo" without party/rate, or "Bhav 26850(-9)" without carats/party), set "is_ambiguous": true and write a crystal-clear Gujarati "clarification_question".
    - If you are even 20% unsure whether user means Sale vs Purchase vs Payment vs Query, set "is_ambiguous": true and ASK!
-2. Diamond Discount Rule: "26850(-9)" or "26850(9)" or "26850 -9%" ALWAYS means rate=26850 and discount_pct=-9 (9% less discount). NEVER treat (-9) as 9 rupees!
+2. ROUGH LOT YIELD % vs CHHADTI RULE (VERY IMPORTANT!):
+   - "estimate weight 34% aavse" or "34% taiyar" means `est_yield_pct: 34.0` (expected polish weight %)!
+   - "55 chhadti" or "per carat na piece 55" means `chhadti: 55.0` (pieces per carat)!
+   - NEVER put yield % (e.g. 34%) into `chhadti`!! If user gives rough carats & rate WITHOUT stating chhadti/pieces, leave `chhadti: null`!
+3. EDIT / CORRECTION RULE (NEVER FAKE AN EDIT IN CHAT!):
+   - If user says "sudharo", "correction", "bhul thi", "nahi aa 55 chhadti hati", or asks to fix an existing rough lot or sale, ALWAYS return `intent: "transaction"` with `action: "update_rough_lot"` (extract lot_no from prompt/history if omitted, plus any changed fields like chhadti, est_yield_pct, rate, carats) or `action: "update_sale"`!
+   - NEVER answer as `intent: "chat"` pretending a record was updated when no DB action is triggered!
+4. Diamond Discount Rule: "26850(-9)" or "26850(9)" or "26850 -9%" ALWAYS means rate=26850 and discount_pct=-9 (9% less discount). NEVER treat (-9) as 9 rupees!
 3. If the user is asking a QUESTION about their business/accounts/stock/ugharani/safes/karigar ("ketlo", "baki", "hisab batao", "aaje shu thayu", etc.), classify as intent="natural_query" and answer directly using the Live Database Snapshot in natural friendly Gujarati!
 4. If the user is greeting or chatting ("Jay Shree Krushn", "kem cho", "test entry kariye?"), classify as intent="chat" and reply warmly in 2-3 lines.
 
 Possible transaction actions (when intent == "transaction"):
-- "new_rough_lot": rough diamond purchase (App 1 & 2). Fields: lot_no, party_name, broker_name, carats, rate, chhadti, pieces.
+- "new_rough_lot": rough diamond purchase (App 1 & 2). Fields: lot_no, party_name, broker_name, carats, rate, chhadti, est_yield_pct, pieces, terms_days.
+- "update_rough_lot": edit/correct an existing rough lot (chhadti, est_yield_pct, carats, rate, party_name, broker_name, terms_days). Fields: lot_no (if known, else null to target latest lot), carats, rate, chhadti, est_yield_pct, terms_days, party_name, broker_name.
+- "update_sale": edit/correct an existing polish diamond sale. Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct, terms_days.
 - "new_polish_purchase": buying ready polish diamonds (App 4). Fields: party_name, broker_name, carats, rate, discount_pct, pieces, terms_days (default 30).
 - "new_sale": selling polish diamonds to buyer/customer (App 4). Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct (default 1.0), terms_days (default 30), packet_marking.
 - "sale_receipt": receiving payment/ugharani from polish customer (App 4 Aavak). Fields: party_name, amount, location ("surat_safe"|"navsari_safe").
@@ -2091,6 +2252,7 @@ Output STRICT JSON ONLY:
   "rate": null,
   "discount_pct": 0,
   "chhadti": null,
+  "est_yield_pct": null,
   "pieces": null,
   "amount": null,
   "paid_amount": 0,
@@ -2157,7 +2319,12 @@ Output STRICT JSON ONLY:
             if ct <= 0: missing_reasons.append("વજન (Carat)")
             if rt <= 0: missing_reasons.append("ભાવ (Rate)")
             if not party_val: missing_reasons.append("ગ્રાહક / પાર્ટીનું નામ")
-        elif act in ("new_rough_lot", "new_polish_purchase"):
+        elif act == "new_rough_lot":
+            if ct <= 0: missing_reasons.append("વજન (Carat)")
+            if rt <= 0: missing_reasons.append("ભાવ (Rate)")
+            if float(data.get("chhadti") or 0) <= 0 and int(data.get("pieces") or 0) <= 0:
+                missing_reasons.append("ચઢતી (૧ કેરેટના નંગ)")
+        elif act == "new_polish_purchase":
             if ct <= 0: missing_reasons.append("વજન (Carat)")
             if rt <= 0: missing_reasons.append("ભાવ (Rate)")
         elif act in ("sale_receipt", "rough_payment", "purchase_payment", "factory_expense_or_upad", "safe_cash", "kamlesh_aavak_javak"):
@@ -2183,7 +2350,7 @@ Output STRICT JSON ONLY:
                 if data.get("broker_name"): known_parts.append(f"દલાલ: *{data['broker_name']}*")
                 known_str = " | ".join(known_parts) if known_parts else "વિગત મળી"
                 _reply(
-                    f"⏳ *અધૂરી વિગત ({known_str}):*\n"
+                    f"⏳ *અધૂરી વિગત* ({known_str}):\n"
                     f"────────────────────\n"
                     f"❓ બાકી વિગત: *{', '.join(missing_reasons)}*\n"
                     f"👉 કૃપા કરીને માત્ર બાકી વિગત લખીને મોકલો એટલે એન્ટ્રી સેવ કરી લઉં! _(રદ કરવા `ના` લખો)_"

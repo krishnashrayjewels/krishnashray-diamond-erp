@@ -8,8 +8,13 @@ ERP_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_FILE = os.environ.get("DIAMOND_DB_PATH", os.path.join(ERP_DIR, "diamond_hisab.db"))
 
 def get_db():
-    conn = sqlite3.connect(DB_FILE)
+    conn = sqlite3.connect(DB_FILE, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=30000;")
+    except Exception:
+        pass
     return conn
 
 def init_db():
