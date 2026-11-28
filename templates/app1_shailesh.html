@@ -186,23 +186,23 @@
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
         <div>
           <label class="text-[10px] text-slate-400 font-semibold">Rough Carat (વજન)</label>
-          <input type="number" step="0.01" id="qcCarat" value="100" oninput="calcQuick('carat')" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
+          <input type="number" step="0.01" id="qcCarat" value="" placeholder="0.00" oninput="calcQuick('carat')" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
         </div>
         <div>
           <label class="text-[10px] text-slate-400 font-semibold">Price (ભાવ ₹/ct)</label>
-          <input type="number" step="1" id="qcRate" value="2500" oninput="calcQuick()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
+          <input type="number" step="1" id="qcRate" value="" placeholder="0" oninput="calcQuick()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
         </div>
         <div>
           <label class="text-[10px] text-slate-400 font-semibold">Chhadti (ચઢતી Pcs/Ct)</label>
-          <input type="number" step="1" id="qcChhadti" value="50" oninput="calcQuick('chhadti')" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
+          <input type="number" step="1" id="qcChhadti" value="" placeholder="50" oninput="calcQuick('chhadti')" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-cyan-200 font-bold">
         </div>
         <div>
           <label class="text-[10px] text-emerald-400 font-semibold">Pieces (અંદાજ નંગ)</label>
-          <input type="number" step="1" id="qcPieces" value="5000" oninput="calcQuick('pieces')" class="w-full bg-slate-900 border border-emerald-500/50 rounded-lg p-2 text-emerald-300 font-bold">
+          <input type="number" step="1" id="qcPieces" value="" placeholder="0" oninput="calcQuick('pieces')" class="w-full bg-slate-900 border border-emerald-500/50 rounded-lg p-2 text-emerald-300 font-bold">
         </div>
         <div>
           <label class="text-[10px] text-amber-400 font-semibold">Est. Polish Wt (તૈયાર ct)</label>
-          <input type="number" step="0.01" id="qcPolish" value="30.00" oninput="calcQuick('polish')" class="w-full bg-slate-900 border border-amber-500/50 rounded-lg p-2 text-amber-300 font-bold">
+          <input type="number" step="0.01" id="qcPolish" value="" placeholder="0.00" oninput="calcQuick('polish')" class="w-full bg-slate-900 border border-amber-500/50 rounded-lg p-2 text-amber-300 font-bold">
         </div>
       </div>
 
@@ -210,19 +210,19 @@
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 p-3 bg-slate-950/80 border border-slate-800 rounded-xl text-center text-xs">
         <div>
           <span class="text-[10px] text-slate-400">Total Rough</span>
-          <p id="qcOutTotal" class="font-bold text-rose-400 text-xs mt-0.5">₹2,50,000</p>
+          <p id="qcOutTotal" class="font-bold text-rose-400 text-xs mt-0.5">₹0</p>
         </div>
         <div>
           <span class="text-[10px] text-slate-400">40 Labour</span>
-          <p id="qcOutLab40" class="font-bold text-orange-400 text-xs mt-0.5">₹2,00,000</p>
+          <p id="qcOutLab40" class="font-bold text-orange-400 text-xs mt-0.5">₹0</p>
         </div>
         <div>
           <span class="text-[10px] text-slate-400">50 Labour</span>
-          <p id="qcOutLab50" class="font-bold text-cyan-400 text-xs mt-0.5">₹2,50,000</p>
+          <p id="qcOutLab50" class="font-bold text-cyan-400 text-xs mt-0.5">₹0</p>
         </div>
         <div>
           <span class="text-[10px] text-slate-400">Est. Polish Weight</span>
-          <p id="qcOutPolish" class="font-bold text-white text-xs mt-0.5">30.00 ct</p>
+          <p id="qcOutPolish" class="font-bold text-white text-xs mt-0.5">0.00 ct</p>
         </div>
         <div class="p-1 rounded-lg bg-emerald-950/30 border border-emerald-800/40">
           <span class="text-[10px] text-emerald-300 font-bold">40 Labour Cost / ct</span>

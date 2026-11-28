@@ -401,6 +401,14 @@ def init_db():
             default_users
         )
     
+    
+    # Clean any legacy demo fixed assets so portfolio starts clean at 0
+    try:
+        cursor.execute("DELETE FROM fixed_assets WHERE asset_name LIKE '%Office Property%' OR asset_name LIKE '%Scaife Machines%' OR asset_name LIKE '%4P Machine%' OR asset_name LIKE '%Laser Cutting Machine%' OR asset_name LIKE '%Galaxy Machine%' OR amount = 2800000 OR amount = 1000000 OR amount = 500000 OR amount = 600000")
+        cursor.execute("DELETE FROM monthly_rollovers")
+    except Exception:
+        pass
+
     conn.commit()
     conn.close()
 

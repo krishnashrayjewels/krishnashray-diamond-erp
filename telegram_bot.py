@@ -730,7 +730,7 @@ def wipe_all_test_data_cmd(message):
     tables = [
         "rough_lots", "kv_inventory", "sales_records", "rojmel",
         "karigar_entries", "fixed_assets", "labour_payments",
-        "party_payments", "invoice_payments", "jangad_memo", "audit_logs"
+        "party_payments", "invoice_payments", "jangad_memo", "audit_logs", "monthly_rollovers"
     ]
     for tbl in tables:
         try:
@@ -1405,7 +1405,7 @@ def handle_text(message):
             tables = [
                 "rough_lots", "kv_inventory", "sales_records", "rojmel",
                 "karigar_entries", "fixed_assets", "labour_payments",
-                "party_payments", "invoice_payments", "jangad_memo", "audit_logs"
+                "party_payments", "invoice_payments", "jangad_memo", "audit_logs", "monthly_rollovers"
             ]
             for tbl in tables:
                 try:
