@@ -1495,8 +1495,155 @@ def execute_parsed_erp_action(data: dict, raw_text: str, user_name: str) -> str:
         except Exception:
             pass
 
+def get_safe_balance(cursor, loc_name: str) -> float:
+    cursor.execute("SELECT type, category, amount, location, app_scope FROM rojmel")
+    av = 0.0
+    jv = 0.0
+    for r in cursor.fetchall():
+        r_type = r["type"]
+        r_cat = r["category"] or ""
+        amt = float(r["amount"] or 0.0)
+        loc = (r["location"] or "").strip()
+        if loc not in ("surat_safe", "navsari_safe"):
+            loc = "navsari_safe" if (r["app_scope"] or "factory") == "factory" else "surat_safe"
+        if loc != loc_name:
+            continue
+        is_av = r_type in ("aavak", "uchhina_lidha") or r_cat in (
+            "party_payment", "uchhina_aavak", "investment", "aavak",
+            "safe_deposit", "safe_transfer_in", "kamlesh_payment"
+        )
+        if is_av:
+            av += amt
+        elif r_type in ("javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya") or r_cat in (
+            "safe_withdraw", "safe_transfer_out", "uchhina_javak", "rough_payment", "labour_charge", "payment_to_party"
+        ):
+            jv += amt
+    return round(av - jv, 2)
+
+def check_safe_shortfall_and_prompt(chat_id: int, data: dict, raw_text: str):
+    act = data.get("action")
+    out_amt = 0.0
+    loc = data.get("location") or "surat_safe"
+    if act in ("rough_payment", "purchase_payment", "factory_expense_or_upad"):
+        out_amt = float(data.get("amount") or 0)
+    elif act == "kamlesh_aavak_javak" and (data.get("sub_type") or "javak") != "aavak":
+        out_amt = float(data.get("amount") or 0)
+    elif act == "safe_cash" and (data.get("safe_action") or "deposit") in ("withdraw", "transfer"):
+        out_amt = float(data.get("amount") or 0)
+        if data.get("safe_action") == "transfer":
+            loc = data.get("from_safe") or "surat_safe"
+    elif act == "karigar_entry" and float(data.get("paid_amount") or 0) > 0:
+        out_amt = float(data.get("paid_amount") or 0)
+
+    if out_amt <= 0:
+        return None
+
+    conn = get_db()
+    cursor = conn.cursor()
+    safe_bal = get_safe_balance(cursor, loc)
+    conn.close()
+
+    if out_amt <= safe_bal + 0.01:
+        return None
+
+    loc_lbl = "સુરત સેફ (Surat Safe)" if loc == "surat_safe" else "નવસારી સેફ (Navsari Safe)"
+    other_lbl = "નવસારી સેફ" if loc == "surat_safe" else "સુરત સેફ"
+    shortfall = round(out_amt - max(0.0, safe_bal), 2)
+    save_pending_entry(chat_id, {
+        "action": "pending_fund_source",
+        "deferred_action": data,
+        "raw_first_text": raw_text,
+        "shortfall": shortfall,
+        "safe_bal": safe_bal,
+        "out_amt": out_amt,
+        "location": loc,
+    })
+    return (
+        f"⚠️ *{loc_lbl} માં પૂરતી રોકડ નથી!*\n\n"
+        f"💰 હાલ {loc_lbl} બેલેન્સ: *₹{safe_bal:,.0f}* (અને તમે *₹{out_amt:,.0f}* ચૂકવો છો).\n\n"
+        f"🤔 *પહેલાં એ જણાવો કે {loc_lbl} માં આ ₹{shortfall:,.0f} આવ્યા ક્યાંથી?*\n"
+        f"1️⃣ તમારું પોતાનું ભંડોળ / મૂડી રોકાણ ➡️ લખો: `મારું પોતાનું ભંડોળ છે` (અથવા `investment`)\n"
+        f"2️⃣ કોઈ વેચાણ કે ઉઘરાણીના આવ્યા ➡️ લખો: `વેચાણના આવ્યા` (પહેલાં સેલ/ઉઘરાણી એન્ટ્રી પાડો)\n"
+        f"3️⃣ {other_lbl} માંથી ટ્રાન્સફર ➡️ લખો: `{other_lbl} થી ટ્રાન્સફર`\n\n"
+        f"_(રદ કરવા `ના` લખો)_"
+    )
+
 def _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_name, today_str, month_year, location, loc_label) -> str:
-    if action == "new_rough_lot":
+    if action == "app2_sell_to_kamlesh":
+        lot_q = (data.get("lot_no") or "").strip()
+        target = None
+        if lot_q:
+            clean_q = re.sub(r'^(LOT|NO|#|-|\s)+', '', lot_q.upper()).strip() or lot_q.upper()
+            cursor.execute("SELECT * FROM rough_lots WHERE UPPER(lot_no) = UPPER(?) OR UPPER(lot_no) LIKE ? ORDER BY id DESC LIMIT 1", (lot_q, f"%{clean_q}%"))
+            target = cursor.fetchone()
+        if not target and data.get("party_name"):
+            cursor.execute("SELECT * FROM rough_lots WHERE party_name LIKE ? ORDER BY id DESC LIMIT 1", (f"%{data['party_name']}%",))
+            target = cursor.fetchone()
+        if not target:
+            cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(sold_status, 'available') != 'sold' ORDER BY id DESC LIMIT 1")
+            target = cursor.fetchone()
+        if not target:
+            return "⚠️ App 4 માં ટ્રાન્સફર કરવા માટે કોઈ રફ લોટ મળ્યો નહીં."
+
+        lot_dict = dict(target)
+        if lot_dict.get("sold_status") == "sold" or lot_dict.get("status") == "transferred":
+            return f"ℹ️ લોટ `{lot_dict['lot_no']}` પહેલેથી જ App 4 (Kamlesh Purchase) માં ટ્રાન્સફર થઈ ચૂક્યો છે!"
+
+        pcs = int(lot_dict.get("actual_pcs") or lot_dict.get("est_pcs") or 0)
+        carats = float(lot_dict.get("actual_polish_carat") or lot_dict.get("est_polish_carat") or 0.0)
+        tot_rough = float(lot_dict.get("total_rough_amount") or 0.0)
+        if pcs <= 0 or carats <= 0:
+            return f"⚠️ લોટ `{lot_dict['lot_no']}` નું તૈયાર વજન/નંગ બાકી છે. પહેલાં App 2 રિઝલ્ટ નાખો."
+
+        rough_share = round(tot_rough / pcs, 2) if pcs > 0 else 0.0
+        total_cost = round(tot_rough + (pcs * 50.0), 2)
+        cursor.execute("UPDATE rough_lots SET sold_status='sold', status='transferred', updated_at=CURRENT_TIMESTAMP WHERE id=?", (lot_dict["id"],))
+        cursor.execute("""
+            INSERT INTO kv_inventory (
+                lot_id, lot_no, inward_date, month_year, total_pcs, polish_carat,
+                labour_cost_per_pc, rough_cost_share, total_cost,
+                sold_pcs, sold_carats, remaining_pcs, remaining_carat, status,
+                party_name, paid_amount, balance_amount, payment_status, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', 'Factory (Shailesh)', 0.0, ?, 'unpaid', ?)
+        """, (lot_dict["id"], lot_dict["lot_no"], today_str, month_year, pcs, carats, rough_share, total_cost, pcs, carats, total_cost, user_name))
+        conn.commit()
+        log_audit(user_name, "UPDATE", "app2_sell_to_kamlesh", str(lot_dict["id"]),
+                  f"Telegram App 2 -> App 4 Transfer: Lot {lot_dict['lot_no']} ({pcs} pcs, {carats} ct, ₹{total_cost:,.0f})")
+        return (
+            f"✅ *App 2 ➡️ App 4 ટ્રાન્સફર (Kamlesh Purchase) પૂર્ણ!*\n"
+            f"🔹 Lot: `{lot_dict['lot_no']}` (Factory Shailesh ➡️ Kamlesh Trading)\n"
+            f"🔹 તૈયાર માલ: *{carats:.2f} ct* | *{pcs:,} pcs* (@ ₹50 મજૂરી)\n"
+            f"💰 *App 4 ખરીદી કિંમત: ₹{total_cost:,.0f}*\n"
+            f"📦 હાજર પોલિશ સ્ટોકમાં ઓટો ઉમેરાઈ ગયું!"
+        )
+
+    elif action == "memo_issue":
+        carats = float(data.get("carats") or 0)
+        rate = float(data.get("rate") or 0)
+        party = data.get("party_name") or data.get("customer_party") or ""
+        broker = data.get("broker_name") or ""
+        if carats <= 0 or not party:
+            return "⚠️ જાંગડ મેમો માટે પાર્ટીનું નામ અને કેરેટ લખો. દા.ત. `kishorbhai ne 10 ct 25000 na bhave memo par aapyo`"
+        est_val = round(carats * rate, 2)
+        memo_no = f"MEMO-{today_str.replace('-','')}-{datetime.now().strftime('%H%M')}"
+        cursor.execute("""
+            INSERT INTO jangad_memo (memo_no, date, party_name, broker_name, carats, pcs, expected_rate, est_total_value, status, notes, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+        """, (memo_no, today_str, party, broker, carats, int(data.get("pieces") or 0), rate, est_val, f"Telegram Memo: {raw_text}", user_name))
+        conn.commit()
+        return f"✅ *જાંગડ મેમો (Jangad Memo) નોંધાયો!*\n📄 Memo: `{memo_no}`\n👤 પાર્ટી: *{party}* | વજન: {carats:.2f} ct\n💰 અંદાજ ભાવ: ₹{rate:,.0f}/ct (કુલ: ₹{est_val:,.0f})"
+
+    elif action == "add_asset":
+        amount = float(data.get("amount") or 0)
+        name = data.get("party_name") or data.get("category") or "Factory Machinery"
+        if amount <= 0:
+            return "⚠️ મિલકત/મશીનરીની રકમ લખો."
+        cursor.execute("INSERT INTO fixed_assets (name, category, amount, date, notes) VALUES (?, 'machinery', ?, ?, ?)",
+                       (name, amount, today_str, f"Telegram Asset: {raw_text}"))
+        conn.commit()
+        return f"✅ *મિલકત & મશીનરી ઉમેરાઈ!*\n🏭 નામ: *{name}* | રકમ: *₹{amount:,.0f}*"
+
+    elif action == "new_rough_lot":
         lot_no = data.get("lot_no") or f"LOT-{datetime.now().strftime('%m%d-%H%M%S')}"
         carats = float(data.get("carats") or 0)
         rate = float(data.get("rate") or 0)
@@ -2075,6 +2222,55 @@ Return STRICT JSON ONLY with keys "items" (array), "uncertain_fields" (array), a
             _reply("❌ *અધૂરી એન્ટ્રી રદ કરવામાં આવી છે.*")
             return
 
+        if pending.get("action") == "pending_fund_source":
+            def_act = pending.get("deferred_action") or {}
+            loc = pending.get("location") or "navsari_safe"
+            loc_lbl = "સુરત સેફ (Surat Safe)" if loc == "surat_safe" else "નવસારી સેફ (Navsari Safe)"
+            shortfall = float(pending.get("shortfall") or pending.get("out_amt") or 0)
+            today_str = datetime.now().strftime("%Y-%m-%d")
+            month_year = today_str[:7]
+            if any(k in text_lower for k in ["bhandol", "bhando", "investment", "invest", "private", "capital", "potanu", "potana", "bhagidari", "ભંડોળ", "રોકાણ", "પોતાનું", "પોતાના", "મૂડી"]):
+                conn = get_db()
+                cursor = conn.cursor()
+                cursor.execute("""
+                    INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
+                    VALUES (?, ?, 'aavak', 'Kamleshbhai Capital (Bhandol)', 'investment', ?, ?, ?, 'kamlesh', ?)
+                """, (today_str, month_year, shortfall, loc, f"Capital Investment (Telegram): {text}", user_name))
+                conn.commit()
+                conn.close()
+                clear_pending_entry(chat_id)
+                res_pay = execute_parsed_erp_action(def_act, pending.get("raw_first_text", text), user_name)
+                _reply(
+                    f"💼 *ભંડોળ (Capital Investment) જમા:* ₹{shortfall:,.0f} ({loc_lbl})\n"
+                    f"────────────────────\n"
+                    f"{res_pay or '✅ પેમેન્ટ પૂર્ણ થયું!'}"
+                )
+                return
+            elif any(k in text_lower for k in ["transfer", "ટ્રાન્સફર", "surat", "navsari", "સુરત", "નવસારી"]):
+                other_loc = "navsari_safe" if loc == "surat_safe" else "surat_safe"
+                other_lbl = "નવસારી સેફ" if other_loc == "navsari_safe" else "સુરત સેફ"
+                conn = get_db()
+                cursor = conn.cursor()
+                other_bal = get_safe_balance(cursor, other_loc)
+                if other_bal + 0.01 < shortfall:
+                    conn.close()
+                    _reply(f"⚠️ *{other_lbl} માં પણ પૂરતી રોકડ નથી* (હાલ બેલેન્સ: ₹{other_bal:,.0f}).\n\nકૃપા કરીને `મારું પોતાનું ભંડોળ છે` લખો અથવા પહેલાં વેચાણ/ઉઘરાણીની એન્ટ્રી પાડો.")
+                    return
+                cursor.execute("INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by) VALUES (?, ?, 'javak', ?, 'safe_transfer_out', ?, ?, ?, 'kamlesh', ?)",
+                               (today_str, month_year, f"Transfer to {loc}", shortfall, other_loc, f"Auto Safe Transfer: {text}", user_name))
+                cursor.execute("INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by) VALUES (?, ?, 'aavak', ?, 'safe_transfer_in', ?, ?, ?, 'kamlesh', ?)",
+                               (today_str, month_year, f"Received from {other_loc}", shortfall, loc, f"Auto Safe Transfer: {text}", user_name))
+                conn.commit()
+                conn.close()
+                clear_pending_entry(chat_id)
+                res_pay = execute_parsed_erp_action(def_act, pending.get("raw_first_text", text), user_name)
+                _reply(f"🔄 *{other_lbl} ➡️ {loc_lbl} ટ્રાન્સફર:* ₹{shortfall:,.0f}\n────────────────────\n{res_pay or ''}")
+                return
+            elif any(k in text_lower for k in ["sell", "sale", "ugharani", "aavya", "વેચાણ", "ઉઘરાણી", "આવ્યા"]):
+                clear_pending_entry(chat_id)
+                _reply("✅ બરાબર! પહેલાં તમે વેચાણ અથવા ઉઘરાણીની એન્ટ્રી પાડી દો (દા.ત. `20 ct mal 20000 bhav party ne vechyo`), એટલે સેફમાં બેલેન્સ આવી જશે અને પછી પેમેન્ટ પાક્કું થઈ જશે!")
+                return
+
         if pending.get("awaiting_confirm") and text_lower in ["હા", "ha", "haa", "yes", "y", "confirm", "ok", "done", "barabar", "બરાબર", "save", "સેવ", "નાખી દે"]:
             clear_pending_entry(chat_id)
             bot.send_chat_action(chat_id, 'typing')
@@ -2177,6 +2373,10 @@ Return STRICT JSON ONLY:
                         return
                     else:
                         clear_pending_entry(chat_id)
+                        shortfall_msg = check_safe_shortfall_and_prompt(chat_id, merged, full_raw)
+                        if shortfall_msg:
+                            _reply(shortfall_msg)
+                            return
                         reply = execute_parsed_erp_action(merged, full_raw, user_name)
                         if reply:
                             _reply(reply)
@@ -2458,10 +2658,13 @@ CRITICAL ANTI-OVERSMART & DIAMOND TRADE RULES:
 Possible transaction actions (when intent == "transaction"):
 - "new_rough_lot": rough diamond purchase (App 1 & 2). Fields: lot_no, party_name, broker_name, carats, rate, chhadti, est_yield_pct, pieces, terms_days.
 - "enter_rough_result": App 2 REAL/ACTUAL factory result when manufacturing finishes ("result aavi gayu", "actual weight 36% aavyu", "58 chhadti size thai che"). Fields: lot_no (if known, else null to target latest lot), party_name, est_yield_pct (actual yield %), actual_polish_carat (if direct ct given), chhadti (actual chhadti), pieces (actual pcs).
+- "app2_sell_to_kamlesh": Internal transfer of ready lot from App 2 (Factory) to App 4 (Kamlesh Purchase @ ₹50/pc), e.g. "lot 1128 sell karo", "app 4 ma kamlesh na purchase ma entry aave", "factory mathi kamlesh ne transfer karo". Fields: lot_no, party_name.
 - "update_rough_lot": edit/correct an existing App 1 rough lot estimate (chhadti, est_yield_pct, carats, rate, party_name, broker_name, terms_days). Fields: lot_no (if known, else null to target latest lot), carats, rate, chhadti, est_yield_pct, terms_days, party_name, broker_name.
 - "update_sale": edit/correct an existing polish diamond sale. Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct, terms_days.
-- "new_polish_purchase": buying ready polish diamonds (App 4). Fields: party_name, broker_name, carats, rate, discount_pct, pieces, terms_days (default 30).
-- "new_sale": selling polish diamonds to buyer/customer (App 4). Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct (default 1.0), terms_days (default 30), packet_marking.
+- "new_polish_purchase": buying ready polish diamonds from outside market (App 4). Fields: party_name, broker_name, carats, rate, discount_pct, pieces, terms_days (default 30).
+- "new_sale": selling polish diamonds to external market buyer/customer (App 4). Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct (default 1.0), terms_days (default 30), packet_marking.
+- "memo_issue": issuing diamonds on Jangad/Approval memo to a party ("kishorbhai ne 10 ct 25000 bhav memo par aapyo"). Fields: party_name, broker_name, carats, rate, pieces.
+- "add_asset": buying office/factory machinery or fixed asset ("250000 ni galaxy machine lidhi"). Fields: party_name (asset name), amount.
 - "sale_receipt": receiving payment/ugharani from polish customer (App 4 Aavak). Fields: party_name, amount, location ("surat_safe"|"navsari_safe").
 - "rough_payment": paying rough supplier (App 2 Javak). Fields: lot_no, party_name, amount, location.
 - "purchase_payment": paying Shailesh/Factory or outside polish supplier (App 4 Javak + App 2 Sync). Fields: lot_no, party_name, amount, location.
@@ -2590,6 +2793,12 @@ Output STRICT JSON ONLY:
                     f"👉 કૃપા કરીને માત્ર બાકી વિગત લખીને મોકલો એટલે એન્ટ્રી સેવ કરી લઉં! _(રદ કરવા `ના` લખો)_"
                 )
                 return
+
+        # Safe Cash Balance Guard before any cash-out transaction
+        shortfall_msg = check_safe_shortfall_and_prompt(chat_id, data, text)
+        if shortfall_msg:
+            _reply(shortfall_msg)
+            return
 
         # All clear & high confidence -> Execute cleanly!
         reply = execute_parsed_erp_action(data, text, user_name)

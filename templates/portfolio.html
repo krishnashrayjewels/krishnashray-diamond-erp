@@ -101,9 +101,13 @@
         </div>
 
         <div class="text-right sm:border-l sm:border-slate-800 sm:pl-6">
-          <span class="text-xs text-slate-400">કુલ એકત્રિત ભંડોળ મૂલ્ય</span>
+          <span class="text-xs text-slate-400">કુલ એકત્રિત એસેટ્સ (Gross Assets)</span>
           <p id="totalBhandolDisplay" class="text-2xl sm:text-4xl font-black text-amber-400 mt-0.5">₹0</p>
-          <span class="text-[11px] text-emerald-400 font-semibold">અસ્કયામતો + રફ + સ્ટોક + ઉઘરાણી + સેફ</span>
+          <span class="text-[11px] text-emerald-400 font-semibold block">અસ્કયામતો + રફ + સ્ટોક + ઉઘરાણી + સેફ</span>
+          <div id="netCapitalBreakdown" class="mt-2 pt-2 border-t border-slate-800/80 text-xs space-y-0.5">
+            <div class="text-rose-400 font-semibold">માઇનસ બજાર દેવું (રફ/બજાર બાકી): <span id="totalPayablesDisplay">-₹0</span></div>
+            <div class="text-cyan-300 font-black text-sm">ચોખ્ખું પોતાનું ભંડોળ (Net Capital): <span id="netOwnedBhandolDisplay">₹0</span></div>
+          </div>
         </div>
       </div>
 
@@ -816,6 +820,8 @@
 
         // Total Bhandol Display
         document.getElementById('totalBhandolDisplay').innerText = '₹' + Number(data.total_bhandol || 0).toLocaleString('en-IN');
+        document.getElementById('totalPayablesDisplay').innerText = '-₹' + Number(data.total_payables || 0).toLocaleString('en-IN');
+        document.getElementById('netOwnedBhandolDisplay').innerText = '₹' + Number(data.net_owned_bhandol ?? data.total_bhandol ?? 0).toLocaleString('en-IN');
 
         // Financial Health & Suggestions
         const fh = data.financial_health || {};

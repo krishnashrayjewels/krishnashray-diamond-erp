@@ -1526,7 +1526,7 @@ def get_master_capital_breakdown():
     navsari_safe = calc_safe("navsari_safe")
     total_cash_in_hand = round(surat_safe + navsari_safe, 2)
     
-    # 8. Total Bhandol (કુલ ભંડોળ / Total Capital Allocation)
+    # 8. Total Bhandol (કુલ ભંડોળ / Total Gross Assets vs Net Owned Capital)
     total_bhandol = round(
         fixed_assets_total +
         rough_on_hand_amount +
@@ -1536,9 +1536,19 @@ def get_master_capital_breakdown():
         partners_total_upad +
         total_cash_in_hand, 2
     )
+
+    # 8b. Market Payables / Liabilities (ચૂકવવાનું બાકી દેવું: રફ પાર્ટી + બહારની ખરીદી + કારીગર બાકી)
+    cursor.execute("SELECT SUM(COALESCE(balance_amount, total_rough_amount)) as bal FROM rough_lots WHERE COALESCE(is_real_app2, 0) = 1 OR actual_polish_carat > 0 OR status IN ('ready', 'transferred')")
+    rough_payable = round(float((cursor.fetchone()["bal"] or 0.0)), 2)
+    cursor.execute("SELECT SUM(COALESCE(balance_amount, total_cost)) as bal FROM kv_inventory WHERE lot_id IS NULL AND LOWER(COALESCE(party_name, '')) NOT LIKE '%factory%' AND LOWER(COALESCE(party_name, '')) NOT LIKE '%shailesh%'")
+    outside_polish_payable = round(float((cursor.fetchone()["bal"] or 0.0)), 2)
+    cursor.execute("SELECT SUM(COALESCE(balance, 0)) as bal FROM karigar_entries")
+    karigar_payable = round(float((cursor.fetchone()["bal"] or 0.0)), 2)
+    total_payables = round(rough_payable + outside_polish_payable + karigar_payable, 2)
+    net_owned_bhandol = round(total_bhandol - total_payables, 2)
     
     # 9. Smart Financial Health & Suggestions (નફો / ખોટ અને સલાહ)
-    net_position = round((stock_value_70 + market_receivables_total + total_cash_in_hand) - (rough_on_hand_amount + total_javak), 2)
+    net_position = round((stock_value_70 + market_receivables_total + total_cash_in_hand) - (total_payables + total_javak), 2)
     
     is_positive = net_position >= 0
     if is_positive:
@@ -1564,6 +1574,13 @@ def get_master_capital_breakdown():
     
     return {
         "total_bhandol": total_bhandol,
+        "total_payables": total_payables,
+        "net_owned_bhandol": net_owned_bhandol,
+        "payables_breakdown": {
+            "rough_payable": rough_payable,
+            "outside_polish_payable": outside_polish_payable,
+            "karigar_payable": karigar_payable,
+        },
         "buckets": {
             "fixed_assets": {
                 "title": "મિલકત & મશીનરી રોકાણ (Fixed Assets)",
