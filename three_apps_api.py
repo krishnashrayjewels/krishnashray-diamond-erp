@@ -2509,3 +2509,39 @@ def get_partner_profit(month: Optional[str] = None):
         "total_profit_all_partners": total_profit,
         "split_note": "Teeno equal partner 33.33/33.33/33.33. Total profit = sales (LESS katke) - dalali - purchase cost - factory kharcha; uchhina ka cost bhi kata he (sirf bika hua mal profit banata he). Har partner ka UPAD uske apne section me se kat ke display hota he."
     }
+
+
+# ==========================================
+# ADMIN: WIPE ALL TEST DATA (going live)
+# ==========================================
+
+class WipeTestDataRequest(BaseModel):
+    confirm: str
+    user_name: Optional[str] = "Fo (Assistant)"
+
+@router.post("/api/admin/wipe_test_data")
+def wipe_all_test_data(req: WipeTestDataRequest):
+    if req.confirm != "WIPE-TEST-DATA-LIVE-START":
+        raise HTTPException(status_code=400, detail="Confirm string mismatch. Use: WIPE-TEST-DATA-LIVE-START")
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('users', 'telegram_users', 'pending_sessions', 'chat_history', 'sqlite_sequence')")
+    tables = [r[0] for r in cursor.fetchall()]
+    deleted = {}
+    for t in tables:
+        try:
+            cursor.execute(f"SELECT COUNT(*) FROM '{t}'")
+            n = cursor.fetchone()[0]
+            cursor.execute(f"DELETE FROM '{t}'")
+            deleted[t] = n
+        except Exception as e:
+            deleted[t] = f"ERROR: {e}"
+    try:
+        cursor.execute("DELETE FROM sqlite_sequence")
+    except Exception:
+        pass
+    conn.commit()
+    conn.close()
+    log_audit(req.user_name or "Fo (Assistant)", "WIPE", "all_test_data", "-",
+              f"GO-LIVE WIPE: all test data deleted. {deleted}")
+    return {"status": "success", "message": "All test data wiped. App is clean for live use.", "deleted": deleted}

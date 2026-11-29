@@ -272,6 +272,7 @@
                 <th>Carate</th>
                 <th>Price</th>
                 <th>Pieces</th>
+                <th class="text-rose-300">લેસ %</th>
                 <th>Terms</th>
                 <th class="text-cyan-400">Total Purchase @ 50</th>
                 <th class="text-emerald-400">Sell Costing @ 70</th>
@@ -282,7 +283,7 @@
             </thead>
             <tbody id="purchaseTableBody" class="divide-y divide-slate-800/40">
               <tr>
-                <td colspan="11" class="text-center py-8 text-slate-500">ખરીદી લોડ થઈ રહી છે...</td>
+                <td colspan="12" class="text-center py-8 text-slate-500">ખરીદી લોડ થઈ રહી છે...</td>
               </tr>
             </tbody>
             <tfoot id="purchaseTableFoot" class="hidden"></tfoot>
@@ -328,7 +329,7 @@
                 <th class="text-white">ઓરિજિનલ (ct)</th>
                 <th class="text-amber-300">વેચાણ (ct) & ટીપ</th>
                 <th class="text-emerald-400 font-bold">ભાવ/કેરેટ</th>
-                <th>નંગ</th>
+                <th class="text-rose-300">લેસ %</th>
                 <th class="text-emerald-400">કુલ બિલ (Gross)</th>
                 <th class="text-orange-400">દલાલી (₹)</th>
                 <th class="text-cyan-400 font-bold">ચોખ્ખી રકમ (Net)</th>
@@ -1743,12 +1744,12 @@
       const tbody = document.getElementById('purchaseTableBody');
       const tfoot = document.getElementById('purchaseTableFoot');
       if (!items || items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-8 text-slate-500">હજુ કોઈ ખરીદી નોંધાયેલ નથી.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" class="text-center py-8 text-slate-500">હજુ કોઈ ખરીદી નોંધાયેલ નથી.</td></tr>`;
         tfoot.innerHTML = '';
         return;
       }
 
-      let totCt = 0, totPcs = 0, totPur50 = 0, totSell70 = 0, totPaid = 0, totPurBal = 0;
+      let totCt = 0, totPcs = 0, totPur50 = 0, totSell70 = 0, totPaid = 0, totPurBal = 0, totPurLess = 0;
       let totRemCt = 0, totRemPcs = 0, totRemCost50 = 0, totRemVal70 = 0;
 
       tbody.innerHTML = items.map(r => {
@@ -1761,6 +1762,8 @@
         const balAmt = Math.round(r.balance_amount !== undefined ? parseFloat(r.balance_amount) : Math.max(0, pur50 - paidAmt));
         const isPurPaid = balAmt <= 1;
         const roundedPrice = Math.round(parseFloat(r.price) || (ct > 0 ? pur50 / ct : 0));
+        const lessPct = parseFloat(r.less_pct) || 0;
+        const lessAmt = Math.round(lessPct > 0 ? (pur50 * lessPct) / (100 - lessPct) : 0);
 
         const cost50PerCt = r.cost_per_ct_50 || (ct > 0 ? Math.round(pur50 / ct) : roundedPrice);
         const cost70PerCt = r.cost_per_ct_70 || (ct > 0 ? Math.round(sell70 / ct) : Math.round(cost50PerCt * 1.2));
@@ -1778,6 +1781,7 @@
         totSell70 += sell70;
         totPaid += paidAmt;
         totPurBal += (isPurPaid ? 0 : balAmt);
+        totPurLess += lessAmt;
         totRemCt += remCt;
         totRemPcs += remPcs;
         totRemCost50 += lotRemCost50;
@@ -1791,6 +1795,7 @@
               <td class="text-cyan-300 font-black whitespace-nowrap">${ct.toFixed(2)} ct</td>
               <td class="font-bold text-white whitespace-nowrap">₹${cost50PerCt.toLocaleString('en-IN')}</td>
               <td class="text-slate-400 whitespace-nowrap">- <span class="text-[9px] block">(મિક્સ)</span></td>
+              <td class="text-slate-500 whitespace-nowrap">-</td>
               <td class="text-blue-300 whitespace-nowrap font-semibold">C/F Stock</td>
               <td class="whitespace-nowrap">
                 <span class="font-black text-cyan-300 text-sm block">₹${cost50PerCt.toLocaleString('en-IN')} / ct</span>
@@ -1816,6 +1821,7 @@
             <td class="text-cyan-400 font-semibold whitespace-nowrap">${ct.toFixed(2)} ct</td>
             <td class="font-bold text-white whitespace-nowrap">₹${roundedPrice.toLocaleString('en-IN')}</td>
             <td class="text-slate-300 font-bold whitespace-nowrap">${pcs.toLocaleString('en-IN')}</td>
+            <td class="text-rose-300 font-bold whitespace-nowrap">${lessPct > 0 ? '₹' + lessAmt.toLocaleString('en-IN') + ' (' + lessPct + '%)' : '-'}</td>
             <td class="text-slate-400 whitespace-nowrap">${r.terms || 30} days</td>
             <td class="whitespace-nowrap">
               <span class="font-black text-cyan-300 text-sm block">₹${cost50PerCt.toLocaleString('en-IN')} / ct</span>
@@ -1861,6 +1867,7 @@
           <td class="text-cyan-400 font-bold">${totCt.toFixed(2)} ct</td>
           <td class="text-slate-300 font-sans">₹${avgCost50.toLocaleString('en-IN')}/ct</td>
           <td class="text-slate-200 font-bold">${totPcs.toLocaleString('en-IN')}</td>
+          <td class="text-rose-300 font-bold">${totPurLess > 0 ? '₹' + totPurLess.toLocaleString('en-IN') : '-'}</td>
           <td>-</td>
           <td class="text-cyan-400 font-bold">₹${totPur50.toLocaleString('en-IN')}</td>
           <td class="text-emerald-400 font-bold">₹${totSell70.toLocaleString('en-IN')}</td>
@@ -1876,7 +1883,7 @@
           <td>-</td>
           <td class="text-rose-300 font-bold">₹${soldCost50.toLocaleString('en-IN')}</td>
           <td class="text-rose-300 font-bold">₹${soldVal70.toLocaleString('en-IN')}</td>
-          <td colspan="3" class="text-[11px] text-amber-300 font-semibold">
+          <td colspan="4" class="text-[11px] text-amber-300 font-semibold">
             બજાર વેચાણ (ચોખ્ખું): ₹${mktSoldNet.toLocaleString('en-IN')}
           </td>
         </tr>
@@ -1890,7 +1897,7 @@
           <td class="text-[10px] text-blue-300 font-bold">Next Month C/F</td>
           <td class="font-bold text-cyan-300">₹${remCost50Rounded.toLocaleString('en-IN')}</td>
           <td class="font-black text-emerald-400 text-sm">₹${remVal70.toLocaleString('en-IN')}</td>
-          <td colspan="3" class="text-[10px] text-emerald-400 font-semibold">
+          <td colspan="4" class="text-[10px] text-emerald-400 font-semibold">
             (આ જ સ્ટોક નવા મહિને ઓપનિંગ બનશે • નો પેમેન્ટ)
           </td>
         </tr>
@@ -1906,7 +1913,7 @@
         return;
       }
 
-      let totOrigCt = 0, totBilledCt = 0, totPcs = 0, totGross = 0, totDalali = 0, totNet = 0, totBal = 0;
+      let totOrigCt = 0, totBilledCt = 0, totLess = 0, totGross = 0, totDalali = 0, totNet = 0, totBal = 0;
 
       tbody.innerHTML = items.map(s => {
         const origCt = parseFloat(s.original_carats || s.carats) || 0;
@@ -1917,6 +1924,8 @@
         const gross = Math.round(parseFloat(s.total || (billedCt * ratePerCt)) || 0);
         const dalali = Math.round(parseFloat(s.dalali_amount) || 0);
         const dalaliPct = parseFloat(s.dalali_pct) || 1.0;
+        const lessPct = parseFloat(s.less_pct) || 0;
+        const lessAmt = Math.round(parseFloat(s.less_amount) || (gross * lessPct / 100));
         const netInHand = Math.round(parseFloat(s.net_in_hand_amount || (gross - dalali)) || 0);
         const actRate = Math.round(parseFloat(s.actual_rate_per_carat || (origCt > 0 ? netInHand / origCt : ratePerCt)) || 0);
         const bal = Math.round(s.balance_amount !== undefined ? parseFloat(s.balance_amount) : gross);
@@ -1924,7 +1933,7 @@
 
         totOrigCt += origCt;
         totBilledCt += billedCt;
-        totPcs += pcs;
+        totLess += lessAmt;
         totGross += gross;
         totDalali += dalali;
         totNet += netInHand;
@@ -1954,7 +1963,7 @@
               <span class="text-[10px] text-rose-400 block font-normal">(-${tipCt.toFixed(2)}ct ટીપ)</span>
             </td>
             <td class="text-emerald-400 font-bold whitespace-nowrap">₹${ratePerCt.toLocaleString('en-IN')}</td>
-            <td class="text-slate-200 font-bold whitespace-nowrap">${pcs > 0 ? pcs.toLocaleString('en-IN') : '-'}</td>
+            <td class="text-rose-300 font-bold whitespace-nowrap">${lessPct > 0 ? '₹' + lessAmt.toLocaleString('en-IN') + ' (' + lessPct + '%)' : '-'}</td>
             <td class="font-black text-emerald-400 whitespace-nowrap">₹${gross.toLocaleString('en-IN')}</td>
             <td class="text-orange-400 font-medium whitespace-nowrap">₹${dalali.toLocaleString('en-IN')} <span class="text-[10px] text-slate-400">(${dalaliPct}%)</span></td>
             <td class="text-cyan-400 font-bold whitespace-nowrap">₹${netInHand.toLocaleString('en-IN')}</td>
@@ -1996,7 +2005,7 @@
           <td class="text-white font-bold">${totOrigCt.toFixed(2)} ct</td>
           <td class="text-amber-300 font-bold">${totBilledCt.toFixed(2)} ct</td>
           <td>-</td>
-          <td class="text-slate-200 font-bold">${totPcs.toLocaleString('en-IN')}</td>
+          <td class="text-rose-300 font-bold">${totLess > 0 ? '₹' + totLess.toLocaleString('en-IN') : '-'}</td>
           <td class="text-emerald-400 font-black">₹${totGross.toLocaleString('en-IN')}</td>
           <td class="text-orange-400 font-bold">₹${totDalali.toLocaleString('en-IN')}</td>
           <td class="text-cyan-400 font-black">₹${totNet.toLocaleString('en-IN')}</td>
