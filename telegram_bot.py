@@ -334,9 +334,9 @@ def get_live_erp_snapshot() -> str:
         ugh_rows = cursor.fetchall()
         ugh_txt = ", ".join([f"{r['customer_party']}: ₹{r['bal']:,.0f}" for r in ugh_rows]) or "કંઈ બાકી નથી"
 
-        cursor.execute("SELECT memo_no, party_name, carats, date FROM jangad_memo WHERE status='out_on_memo' ORDER BY id DESC LIMIT 6")
+        cursor.execute("SELECT memo_no, party_name, lot_no, carats, est_rate, total_val, date FROM jangad_memo WHERE status='out_on_memo' ORDER BY id DESC LIMIT 6")
         memos = cursor.fetchall()
-        memo_txt = ", ".join([f"{m['memo_no']} {m['party_name']} ({m['carats']}ct, {m['date']})" for m in memos]) or "કંઈ બાકી નથી"
+        memo_txt = ", ".join([f"{m['memo_no']} {m['party_name']} lot:{m['lot_no']} ({m['carats']}ct @ ₹{m['est_rate']:,.0f}/ct = ₹{m['total_val']:,.0f}, {m['date']})" for m in memos]) or "કંઈ બાકી નથી"
 
         cursor.execute("SELECT COALESCE(SUM(amount),0) as w, COALESCE(SUM(paid_amount),0) as p, COALESCE(SUM(balance),0) as b FROM karigar_entries")
         kar = cursor.fetchone()
@@ -1622,16 +1622,18 @@ def _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_
         rate = float(data.get("rate") or 0)
         party = data.get("party_name") or data.get("customer_party") or ""
         broker = data.get("broker_name") or ""
+        lot_mark = (data.get("lot_no") or data.get("packet_marking") or "").strip()
         if carats <= 0 or not party:
-            return "⚠️ જાંગડ મેમો માટે પાર્ટીનું નામ અને કેરેટ લખો. દા.ત. `kishorbhai ne 10 ct 25000 na bhave memo par aapyo`"
+            return "⚠️ જાંਗડ મેમો માટે પાર્ટીનું નામ અને કેરેટ લખો. દા.ત. `kishorbhai ne 10 ct 25000 na bhave memo par aapyo`"
         est_val = round(carats * rate, 2)
         memo_no = f"MEMO-{today_str.replace('-','')}-{datetime.now().strftime('%H%M')}"
         cursor.execute("""
-            INSERT INTO jangad_memo (memo_no, date, party_name, broker_name, carats, pcs, expected_rate, est_total_value, status, notes, created_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
-        """, (memo_no, today_str, party, broker, carats, int(data.get("pieces") or 0), rate, est_val, f"Telegram Memo: {raw_text}", user_name))
+            INSERT INTO jangad_memo (memo_no, date, party_name, broker_name, lot_no, carats, pcs, est_rate, total_val, status, notes, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'out_on_memo', ?, ?)
+        """, (memo_no, today_str, party, broker, lot_mark, carats, int(data.get("pieces") or 0), rate, est_val, f"Telegram Memo: {raw_text}", user_name))
         conn.commit()
-        return f"✅ *જાંગડ મેમો (Jangad Memo) નોંધાયો!*\n📄 Memo: `{memo_no}`\n👤 પાર્ટી: *{party}* | વજન: {carats:.2f} ct\n💰 અંદાજ ભાવ: ₹{rate:,.0f}/ct (કુલ: ₹{est_val:,.0f})"
+        lot_txt = f" | Lot: `{lot_mark}`" if lot_mark else ""
+        return f"✅ *જાંਗડ મેમો (Jangad Memo) નોંધાયો!*\n📄 Memo: `{memo_no}`\n👤 પાર્ટી: *{party}*{lot_txt} | વજન: {carats:.2f} ct\n💰 ભાવ: ₹{rate:,.0f}/ct (કુલ મળ: ₹{est_val:,.0f})"
 
     elif action == "add_asset":
         amount = float(data.get("amount") or 0)
@@ -2663,7 +2665,7 @@ Possible transaction actions (when intent == "transaction"):
 - "update_sale": edit/correct an existing polish diamond sale. Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct, terms_days.
 - "new_polish_purchase": buying ready polish diamonds from outside market (App 4). Fields: party_name, broker_name, carats, rate, discount_pct, pieces, terms_days (default 30).
 - "new_sale": selling polish diamonds to external market buyer/customer (App 4). Fields: customer_party, broker_name, carats, rate, discount_pct, dalali_pct (default 1.0), terms_days (default 30), packet_marking.
-- "memo_issue": issuing diamonds on Jangad/Approval memo to a party ("kishorbhai ne 10 ct 25000 bhav memo par aapyo"). Fields: party_name, broker_name, carats, rate, pieces.
+- "memo_issue": issuing diamonds on Jangad/Approval memo to a party ("kishorbhai ne 10 ct 25000 na bhave memo par aapyo", "6.52(sc) dineshkaka JP ne memo aapyo"). Fields: party_name, broker_name, carats, rate, pieces, lot_no (the bracket quality marking written right after the weight, e.g. "6.52(sc)" means carats 6.52 and lot/marking "sc"; weight ke bagal me bracket me jo likha ho vo LOT NUMBER / QUALITY MARKING hi he).
 - "add_asset": buying office/factory machinery or fixed asset ("250000 ni galaxy machine lidhi"). Fields: party_name (asset name), amount.
 - "sale_receipt": receiving payment/ugharani from polish customer (App 4 Aavak). Fields: party_name, amount, location ("surat_safe"|"navsari_safe").
 - "rough_payment": paying rough supplier (App 2 Javak). Fields: lot_no, party_name, amount, location.
