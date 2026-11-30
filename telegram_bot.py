@@ -2625,6 +2625,17 @@ Output STRICT JSON ONLY:
             )
             return
 
+    # 3.5 MEMO QUERY SHORTCUT: memo/jangad ke sawal ka jawab HAMESHA fixed /memo list se
+    # (lot number + bhav guaranteed), AI-composed answer nahi jo details chhod deta he
+    if any(k in text_lower for k in ["memo", "મેમો", "jangad", "જાંਗડ"]):
+        is_memo_del = any(k in text_lower for k in del_keywords) or bool(re.search(r"\bdel\b", text_lower))
+        is_memo_issue = any(k in text_lower for k in ["aapyo", "aapya", "aapvo", "nakho", "nakh", "issue", "karo", "kari", "kardo", "kar do", "kariye", "dijiye"])
+        memo_query_words = ["batavo", "batao", "batade", "bata ", "vigat", "વિગત", "dikha", "dikhao", "list", "show", "entry", "kitna", "kitni", "ketla", "ketli", "keto", "ketalu", "kon", "konse", "kaun", "kya", "su che", "shu che"]
+        if not is_memo_del and not is_memo_issue and any(k in text_lower for k in memo_query_words):
+            bot.send_chat_action(chat_id, 'typing')
+            send_memo_list(message)
+            return
+
     # 4. MASTER AI BRAIN (Memory-Connected + Anti-Oversmart + Live ERP Queries)
     bot.send_chat_action(chat_id, 'typing')
     hist_txt = get_chat_history(chat_id, 10)
@@ -2654,7 +2665,7 @@ CRITICAL ANTI-OVERSMART & DIAMOND TRADE RULES:
    - ONLY use `action: "update_rough_lot"` when fixing an *estimated* App 1 mistake (e.g. "sorry aa 55 chhadti che", "bhul thi 34 lakhyu", "sudharo")!
    - NEVER answer as `intent: "chat"` pretending a record was updated when no DB action is triggered!
 4. Diamond Discount Rule: "26850(-9)" or "26850(9)" or "26850 -9%" ALWAYS means rate=26850 and discount_pct=-9 (9% less discount). NEVER treat (-9) as 9 rupees!
-3. If the user is asking a QUESTION about their business/accounts/stock/ugharani/safes/karigar ("ketlo", "baki", "hisab batao", "aaje shu thayu", etc.), classify as intent="natural_query" and answer directly using the Live Database Snapshot in natural friendly Gujarati!
+3. If the user is asking a QUESTION about their business/accounts/stock/ugharani/safes/karigar ("ketlo", "baki", "hisab batao", "aaje shu thayu", etc.), classify as intent="natural_query" and answer directly using the Live Database Snapshot in natural friendly Gujarati! MEMO/JANGAD ANSWER RULE: every memo answer MUST include each memo's lot_no (lot number/quality marking), carats, est_rate per ct and total_val - NEVER omit lot number or bhav from a memo reply!
 4. If the user is greeting or chatting ("Jay Shree Krushn", "kem cho", "test entry kariye?"), classify as intent="chat" and reply warmly in 2-3 lines.
 
 Possible transaction actions (when intent == "transaction"):
