@@ -2337,6 +2337,10 @@ def get_app4_ughrani_due():
 # APP 4 JANGAD / MEMO ENDPOINTS
 # ==========================================
 
+@router.get("/api/health_version")
+def health_version():
+    return {"version": "erp-2026-11-30-0f62cef", "note": "memo lot+bhav bot shortcut included"}
+
 @router.get("/api/app4/memos")
 def get_app4_memos():
     conn = get_db()
