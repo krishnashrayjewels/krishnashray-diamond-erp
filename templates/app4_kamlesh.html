@@ -2868,7 +2868,7 @@
       document.getElementById('recSaleTot').textContent = `₹${tot.toLocaleString('en-IN')}`;
       document.getElementById('recSaleBal').textContent = `₹${bal.toLocaleString('en-IN')}`;
       document.getElementById('recSaleDate').value = new Date().toISOString().split('T')[0];
-      document.getElementById('recSaleAmount').value = bal;
+      document.getElementById('recSaleAmount').value = '';
       document.getElementById('recSaleNotes').value = '';
       document.getElementById('modalReceiveSale').classList.remove('hidden');
     }

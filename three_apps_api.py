@@ -1890,7 +1890,11 @@ def update_app2_account_entry(entry_id: int, req: App2AccountUpdate):
         req.partner_name or "", req.category or req.type, req.amount, req.notes,
         req.edited_by or "Shailesh Bhai", edit_time, entry_id
     ))
-    conn.commit()
+        cursor.execute("SELECT app_scope, ref_type, ref_id FROM rojmel WHERE id = ?", (entry_id,))
+    _r = cursor.fetchone()
+    if _r and dict(_r).get("ref_type") == "sale_receipt" and dict(_r).get("ref_id"):
+        _resync_sale_payments(cursor, int(dict(_r)["ref_id"]))
+conn.commit()
     conn.close()
     
     log_audit(req.edited_by or "Shailesh Bhai", "UPDATE", "rojmel", str(entry_id),
@@ -2111,7 +2115,7 @@ def receive_sale_payment(sale_id: int, req: SaleReceiveReq):
         raise HTTPException(status_code=404, detail="Sale record not found")
 
     d = dict(sale)
-    tot_amt = float(d.get("total_amount") or d.get("grand_total") or 0.0)
+    tot_amt = float(d.get("grand_total") or d.get("total_amount") or 0.0)
     old_paid = float(d.get("paid_amount") or 0.0)
     new_paid = round(old_paid + req.amount, 2)
     new_bal = round(max(0.0, tot_amt - new_paid), 2)
@@ -2147,6 +2151,39 @@ def receive_sale_payment(sale_id: int, req: SaleReceiveReq):
         "payment_status": pay_st,
         "aavak_id": rid
     }
+
+
+def _resync_sale_payments(cursor, sale_id):
+    cursor.execute("SELECT grand_total, total_amount FROM sales_records WHERE id = ?", (sale_id,))
+    row = cursor.fetchone()
+    if not row:
+        return None
+    s = dict(row)
+    tot_amt = float(s.get("grand_total") or s.get("total_amount") or 0.0)
+    cursor.execute("SELECT id, amount FROM rojmel WHERE app_scope='kamlesh' AND ref_type='sale_receipt' AND ref_id=? ORDER BY id", (sale_id,))
+    rows = [dict(r) for r in cursor.fetchall()]
+    paid = round(sum(float(r.get("amount") or 0.0) for r in rows), 2)
+    bal = round(max(0.0, tot_amt - paid), 2)
+    pay_st = "paid" if bal <= 1 else ("partial" if paid > 0 else "unpaid")
+    cursor.execute("UPDATE sales_records SET paid_amount=?, balance_amount=?, payment_status=? WHERE id=?", (paid, bal, pay_st, sale_id))
+    return {"paid_amount": paid, "balance_amount": bal, "payment_status": pay_st, "linked_aavaks": [int(r["id"]) for r in rows]}
+
+
+@router.post("/api/app4/sales/{sale_id}/resync_payments")
+def resync_sale_payments(sale_id: int, req: Optional[dict] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    if req and req.get("link_aavak_id"):
+        cursor.execute("UPDATE rojmel SET ref_type='sale_receipt', ref_id=? WHERE id=? AND app_scope='kamlesh'", (sale_id, int(req["link_aavak_id"])))
+    r = _resync_sale_payments(cursor, sale_id)
+    if r is None:
+        conn.rollback()
+        conn.close()
+        raise HTTPException(status_code=404, detail="Sale record not found")
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "RESYNC", "sales_record", str(sale_id), f"Sale payments resynced from linked aavaks: {r}")
+    return {"status": "success", **r}
 
 
 @router.get("/api/portfolio/unit_cost")
