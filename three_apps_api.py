@@ -1990,6 +1990,35 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
 # PARTIAL PAYMENT & TWO-WAY AUTO-SYNC APIS
 # ==========================================
 
+@router.post("/api/app4/purchases/{inv_id}/update")
+def update_app4_purchase(inv_id: int, req: dict = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id FROM kv_inventory WHERE id = ?", (inv_id,))
+    if not cursor.fetchone():
+        conn.close()
+        raise HTTPException(status_code=404, detail="Purchase not found")
+    allowed = {"terms_days": "terms_days", "less_pct": "less_pct", "notes": "notes"}
+    sets, vals = [], []
+    for k, col in allowed.items():
+        if req and k in req:
+            sets.append(f"{col} = ?")
+            vals.append(req[k])
+    if not sets:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Nothing to update")
+    sets.append("is_edited = 1")
+    sets.append("edited_by = ?")
+    sets.append("edited_at = ?")
+    vals.append("Kamlesh Dobariya")
+    vals.append(datetime.now().strftime("%Y-%m-%d %H:%M"))
+    cursor.execute(f"UPDATE kv_inventory SET {', '.join(sets)} WHERE id = ?", (*vals, inv_id))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "UPDATE", "kv_inventory", str(inv_id), f"Purchase updated: {req}")
+    return {"status": "success", "id": inv_id, "updated": req}
+
+
 @router.post("/api/app4/purchases/{inv_id}/pay")
 def pay_app4_purchase(inv_id: int, req: PurchasePayReq):
     if req.amount <= 0:
