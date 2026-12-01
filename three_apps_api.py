@@ -2376,7 +2376,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-11-30-0f62cef", "note": "memo lot+bhav bot shortcut included"}
+    return {"version": "erp-2026-12-01-69c106c", "note": "sale receive fix: grand_total due base + aavak-edit resync + no prefill"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
