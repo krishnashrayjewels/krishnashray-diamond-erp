@@ -1761,6 +1761,7 @@
         const paidAmt = Math.round(parseFloat(r.paid_amount) || 0);
         const balAmt = Math.round(r.balance_amount !== undefined ? parseFloat(r.balance_amount) : Math.max(0, pur50 - paidAmt));
         const isPurPaid = balAmt <= 1;
+        const rowBg = isPurPaid ? 'bg-emerald-900/25' : (paidAmt > 0 ? 'bg-amber-900/15' : '');
         const roundedPrice = Math.round(parseFloat(r.price) || (ct > 0 ? pur50 / ct : 0));
         const lessPct = parseFloat(r.less_pct) || 0;
         const lessAmt = Math.round(lessPct > 0 ? (pur50 * lessPct) / (100 - lessPct) : 0);
@@ -1815,7 +1816,7 @@
         }
 
         return `
-          <tr class="hover:bg-slate-800/40 transition">
+          <tr class="hover:bg-slate-800/40 transition ${rowBg}">
             <td class="font-bold text-white">${r.lot_no}</td>
             <td class="text-slate-400 whitespace-nowrap">${r.date || '-'}</td>
             <td class="text-cyan-400 font-semibold whitespace-nowrap">${ct.toFixed(2)} ct</td>
@@ -1930,6 +1931,8 @@
         const actRate = Math.round(parseFloat(s.actual_rate_per_carat || (origCt > 0 ? netInHand / origCt : ratePerCt)) || 0);
         const bal = Math.round(s.balance_amount !== undefined ? parseFloat(s.balance_amount) : gross);
         const isPaid = bal <= 1;
+        const paidAmt = Math.round(parseFloat(s.paid_amount) || 0);
+        const rowBg = isPaid ? 'bg-emerald-900/25' : (paidAmt > 0 ? 'bg-amber-900/15' : '');
 
         totOrigCt += origCt;
         totBilledCt += billedCt;
@@ -1951,7 +1954,7 @@
         ` : '';
 
         return `
-          <tr class="hover:bg-slate-800/40 transition">
+          <tr class="hover:bg-slate-800/40 transition ${rowBg}">
             <td class="whitespace-nowrap">${s.date || '-'}</td>
             <td class="font-bold text-white whitespace-nowrap">
               ${marking} ${editBadge}
@@ -1974,7 +1977,7 @@
               ${mobile ? `<span class="block text-[10px] text-cyan-400 font-normal font-mono">📱 ${mobile}</span>` : ''}
             </td>
             <td class="font-bold whitespace-nowrap ${isPaid ? 'text-emerald-400' : 'text-amber-400'}">
-              ${isPaid ? '✓ ચૂકવાઈ ગયું' : '₹' + bal.toLocaleString('en-IN')}
+              ${isPaid ? '✓ ચૂકવાઈ ગયું (જમા ₹' + paidAmt.toLocaleString('en-IN') + ')' : 'જમા: ₹' + paidAmt.toLocaleString('en-IN') + ' / બાકી: ₹' + bal.toLocaleString('en-IN')}
             </td>
             <td class="whitespace-nowrap">
               <div class="flex items-center gap-1">
