@@ -1364,7 +1364,9 @@ def get_app4_javak():
         d = dict(r)
         cat_lower = (d.get("category") or "").lower()
         typ = (d.get("type") or "").lower()
-        if "upad" in typ or "upad" in cat_lower:
+        if "vapris" in cat_lower:
+            cat_display = "Upad Vapris (upad me se kat)"
+        elif "upad" in typ or "upad" in cat_lower:
             cat_display = "Upad"
         elif "uchhina" in cat_lower:
             cat_display = "Uchhina"
@@ -1411,19 +1413,39 @@ def create_app4_javak(req: App4JavakCreate):
         cat_code = "payment_to_party"
         partner = ""
         
+    stored_amount = -abs(req.amount) if (typ == "upad" and "vapris" in cat_lower) else req.amount
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, partner_name, location, notes, app_scope, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'kamlesh', ?)
-    """, (req.date, month_year, typ, req.party_name, cat_code, req.amount, partner, req.location or 'surat_safe', req.notes or f"Javak: {req.category}", req.user_name))
+    """, (req.date, month_year, typ, req.party_name, cat_code, stored_amount, partner, req.location or 'surat_safe', req.notes or f"Javak: {req.category}", req.user_name))
     jid = cursor.lastrowid
     
     conn.commit()
     conn.close()
     
     log_audit(req.user_name, "CREATE", "app4_javak", str(jid),
-              f"App 4 Javak: ₹{req.amount} for {req.party_name} ({req.category})")
+              f"App 4 Javak: ₹{stored_amount} for {req.party_name} ({req.category})")
               
     return {"status": "success", "javak_id": jid}
+
+@router.delete("/api/app4/javak/{javak_id}")
+def delete_app4_javak(javak_id: int):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rojmel WHERE id = ?", (javak_id,))
+    row = cursor.fetchone()
+    if row is None:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Javak entry not found")
+    r = dict(row)
+    if (r.get("app_scope") or "kamlesh") != "kamlesh" or r.get("type") not in ("javak", "upad"):
+        conn.close()
+        raise HTTPException(status_code=400, detail="Only App 4 javak/upad entries can be deleted here")
+    cursor.execute("DELETE FROM rojmel WHERE id = ?", (javak_id,))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "DELETE", "app4_javak", str(javak_id), f"App 4 Javak deleted: {r.get('amount')} {r.get('party_name')} ({r.get('category')})")
+    return {"status": "success", "deleted_id": javak_id}
 
 # ==========================================
 # 6. MASTER CAPITAL ALLOCATION & ASSET BREAKDOWN
