@@ -1890,7 +1890,11 @@ def update_app2_account_entry(entry_id: int, req: App2AccountUpdate):
         req.partner_name or "", req.category or req.type, req.amount, req.notes,
         req.edited_by or "Shailesh Bhai", edit_time, entry_id
     ))
-conn.commit()
+    cursor.execute("SELECT app_scope, ref_type, ref_id FROM rojmel WHERE id = ?", (entry_id,))
+    _r = cursor.fetchone()
+    if _r and dict(_r).get("ref_type") == "sale_receipt" and dict(_r).get("ref_id"):
+        _resync_sale_payments(cursor, int(dict(_r)["ref_id"]))
+    conn.commit()
     conn.close()
     
     log_audit(req.edited_by or "Shailesh Bhai", "UPDATE", "rojmel", str(entry_id),
