@@ -2767,6 +2767,18 @@ class WipeTestDataRequest(BaseModel):
     confirm: str
     user_name: Optional[str] = "Fo (Assistant)"
 
+@router.post("/api/admin/clear_edited_badges")
+def clear_edited_badges():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE sales_records SET is_edited=0, edited_by=NULL, edited_at=NULL WHERE COALESCE(is_edited,0)=1")
+    s_cleared = cursor.rowcount
+    cursor.execute("UPDATE rojmel SET is_edited=0, edited_by=NULL, edited_at=NULL WHERE COALESCE(is_edited,0)=1")
+    r_cleared = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return {"status": "success", "sales_cleared": s_cleared, "rojmel_cleared": r_cleared}
+
 @router.post("/api/admin/wipe_test_data")
 def wipe_all_test_data(req: WipeTestDataRequest):
     if req.confirm != "WIPE-TEST-DATA-LIVE-START":
