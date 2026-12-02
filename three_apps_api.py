@@ -2113,6 +2113,9 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
     net_in_hand = round(grand_total - dalali_amount)
     actual_rate_per_ct = round(net_in_hand / orig_ct) if orig_ct > 0 else 0
     
+    paid_amt = float(old["paid_amount"] or 0.0)
+    new_bal = round(max(0.0, grand_total - paid_amt), 2)
+    pay_status = "paid" if new_bal <= 1 else ("partial" if paid_amt > 0 else "unpaid")
     edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
     
     cursor.execute('''
@@ -2120,7 +2123,7 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
     SET date = ?, lot_no = ?, original_carats = ?, billed_carats = ?,
         tip_kapat_carats = ?, pcs = ?, rate_per_carat = ?, rate_per_pc = ?,
         total_amount = ?, grand_total = ?, dalali_pct = ?, dalali_amount = ?, less_pct = ?, less_amount = ?,
-        net_in_hand_amount = ?, actual_rate_per_carat = ?, customer_party = ?,
+        net_in_hand_amount = ?, actual_rate_per_carat = ?, balance_amount = ?, payment_status = ?, customer_party = ?,
         customer_mobile = ?, customer_city = ?, packet_marking = ?,
         broker_name = ?, broker_mobile = ?, sale_type = ?, notes = ?, is_edited = 1,
         edited_by = ?, edited_at = ?
@@ -2128,6 +2131,7 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
     ''', (
         req.date, req.lot_no, orig_ct, billed_ct, tip_ct, pcs, rate_per_carat, rate_per_pc,
         total_amount, grand_total, dalali_pct, dalali_amount, less_pct, less_amount, net_in_hand, actual_rate_per_ct,
+        new_bal, pay_status,
         req.customer_party, req.customer_mobile or "", req.customer_city or "", req.packet_marking or "",
         req.broker_name or "", req.broker_mobile or "", req.sale_type or "cash_memo", req.notes or "",
         req.edited_by or "Kamlesh Dobariya", edit_time, sale_id
