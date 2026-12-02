@@ -1664,7 +1664,7 @@ def get_master_capital_breakdown():
     shailesh_upad = sum(r["amount"] for r in rojmel_records if (r.get("partner_name") == "Shailesh" or "shailesh" in (r.get("party_name") or "").lower()) and r["type"] in ["upad", "partner_upad"])
     partners_total_upad = kamlesh_upad + pappa_upad + shailesh_upad
     
-    # 7. Cash in Hand & Safes (રોકડ સિલક: નવસારી & સુરત સેફ - ૧૦૦% તાળો)
+    # 7. Cash on Hand & BoB Bank (રોકડ સિલક & બેંક - ૧૦૦% તાળો)
     def _is_aavak(r):
         return r["type"] in ("aavak", "uchhina_lidha") or r.get("category") in ("party_payment", "uchhina_aavak", "investment", "aavak", "safe_deposit", "safe_transfer_in", "kamlesh_payment")
 
@@ -1672,22 +1672,24 @@ def get_master_capital_breakdown():
         return (not _is_aavak(r)) and (r["type"] in ("javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya") or r.get("category") in ("safe_withdraw", "safe_transfer_out", "uchhina_javak", "rough_payment", "labour_charge", "payment_to_party"))
 
     def _row_loc(r):
-        loc = (r.get("location") or "").strip()
-        if loc in ("surat_safe", "navsari_safe"):
-            return loc
-        return "navsari_safe" if (r.get("app_scope") or "factory") == "factory" else "surat_safe"
+        loc = (r.get("location") or "").strip().lower()
+        if loc in ("bob_bank", "bank", "bob"):
+            return "bob_bank"
+        if loc in ("private_bank", "private"):
+            return "private_bank"
+        return "cash_haath"
 
     total_aavak = sum(r["amount"] for r in rojmel_records if _is_aavak(r))
     total_javak = sum(r["amount"] for r in rojmel_records if _is_javak(r))
     
     def calc_safe(loc_name):
-        av = sum(r["amount"] for r in rojmel_records if _row_loc(r) == loc_name and _is_aavak(r))
+        av = sum(r["amount"] for r in rojmel_records if _row_loc(r) == loc_name and _is_aavak(r) and r.get("category") != "kamlesh_payment")
         jv = sum(r["amount"] for r in rojmel_records if _row_loc(r) == loc_name and _is_javak(r))
         return round(av - jv, 2)
     
-    surat_safe = calc_safe("surat_safe")
-    navsari_safe = calc_safe("navsari_safe")
-    total_cash_in_hand = round(surat_safe + navsari_safe, 2)
+    cash_haath = calc_safe("cash_haath")
+    bob_bank = calc_safe("bob_bank")
+    total_cash_in_hand = round(cash_haath + bob_bank, 2)
     
     # 8. Total Bhandol (કુલ ભંડોળ / Total Gross Assets vs Net Owned Capital)
     total_bhandol = round(
@@ -1784,10 +1786,12 @@ def get_master_capital_breakdown():
                 "shailesh": round(shailesh_upad, 2)
             },
             "cash_and_safes": {
-                "title": "હાથ પર રોકડ & સેફ સિલક (Cash & Safes)",
+                "title": "રોકડ સિલક & બેંક (Cash on Hand & BoB Bank)",
                 "total": round(total_cash_in_hand, 2),
-                "surat_safe": surat_safe,
-                "navsari_safe": navsari_safe
+                "cash_haath": cash_haath,
+                "bob_bank": bob_bank,
+                "surat_safe": cash_haath,
+                "navsari_safe": bob_bank
             }
         },
         "financial_health": {

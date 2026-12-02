@@ -348,10 +348,14 @@ def get_live_erp_snapshot() -> str:
         def _is_jv(r):
             return (not _is_av(r)) and (r["type"] in ("javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya") or r["category"] in ("safe_withdraw", "safe_transfer_out", "uchhina_javak", "rough_payment", "labour_charge", "payment_to_party"))
         def _loc(r):
-            l = (r["location"] or "").strip()
-            return l if l in ("surat_safe", "navsari_safe") else ("navsari_safe" if (r["app_scope"] or "factory") == "factory" else "surat_safe")
-        surat_cash = sum(r["amount"] for r in roj if _loc(r) == "surat_safe" and _is_av(r)) - sum(r["amount"] for r in roj if _loc(r) == "surat_safe" and _is_jv(r))
-        navsari_cash = sum(r["amount"] for r in roj if _loc(r) == "navsari_safe" and _is_av(r)) - sum(r["amount"] for r in roj if _loc(r) == "navsari_safe" and _is_jv(r))
+            l = (r["location"] or "").strip().lower()
+            if l in ("bob_bank", "bank", "bob"):
+                return "bob_bank"
+            if l in ("private_bank", "private"):
+                return "private_bank"
+            return "cash_haath"
+        cash_haath = sum(r["amount"] for r in roj if _loc(r) == "cash_haath" and _is_av(r)) - sum(r["amount"] for r in roj if _loc(r) == "cash_haath" and _is_jv(r))
+        bob_bank = sum(r["amount"] for r in roj if _loc(r) == "bob_bank" and _is_av(r)) - sum(r["amount"] for r in roj if _loc(r) == "bob_bank" and _is_jv(r))
 
         cursor.execute("SELECT lot_no, lot_type, party_name, est_pcs, actual_pcs, current_stage FROM rough_lots WHERE COALESCE(sold_status,'available')!='sold' AND COALESCE(status,'in_process')!='transferred' ORDER BY id DESC LIMIT 10")
         wip_rows = cursor.fetchall()
@@ -375,7 +379,7 @@ def get_live_erp_snapshot() -> str:
             f"Top Market Ugharani Due: {ugh_txt} | "
             f"Active Memos Out: {memo_txt} | "
             f"Karigar Work ₹{kar['w']:,.0f}, Paid ₹{kar['p']:,.0f}, Pending ₹{kar['b']:,.0f} | "
-            f"Cash Safes: Surat Safe ₹{surat_cash:,.0f}, Navsari Safe ₹{navsari_cash:,.0f}"
+            f"Cash & Bank: Cash on Hand ₹{cash_haath:,.0f}, BoB Bank ₹{bob_bank:,.0f}"
         )
     except Exception as e:
         return f"(Snapshot unavailable: {e})"
@@ -1511,20 +1515,20 @@ def get_safe_balance(cursor, loc_name: str) -> float:
     cursor.execute("SELECT type, category, amount, location, app_scope FROM rojmel")
     av = 0.0
     jv = 0.0
+    norm_target = "bob_bank" if loc_name in ("bob_bank", "bank", "bob") else ("private_bank" if loc_name in ("private_bank", "private") else "cash_haath")
     for r in cursor.fetchall():
         r_type = r["type"]
         r_cat = r["category"] or ""
         amt = float(r["amount"] or 0.0)
-        loc = (r["location"] or "").strip()
-        if loc not in ("surat_safe", "navsari_safe"):
-            loc = "navsari_safe" if (r["app_scope"] or "factory") == "factory" else "surat_safe"
-        if loc != loc_name:
+        loc = (r["location"] or "").strip().lower()
+        norm_loc = "bob_bank" if loc in ("bob_bank", "bank", "bob") else ("private_bank" if loc in ("private_bank", "private") else "cash_haath")
+        if norm_loc != norm_target:
             continue
         is_av = r_type in ("aavak", "uchhina_lidha") or r_cat in (
             "party_payment", "uchhina_aavak", "investment", "aavak",
             "safe_deposit", "safe_transfer_in", "kamlesh_payment"
         )
-        if is_av:
+        if is_av and r_cat != "kamlesh_payment":
             av += amt
         elif r_type in ("javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya") or r_cat in (
             "safe_withdraw", "safe_transfer_out", "uchhina_javak", "rough_payment", "labour_charge", "payment_to_party"

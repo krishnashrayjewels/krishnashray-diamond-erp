@@ -287,18 +287,18 @@
           <div>
             <div class="flex items-center justify-between">
               <span class="font-bold text-slate-200 group-hover:text-blue-400 transition flex items-center gap-1.5">
-                <span>🏦 ૭. રોકડ સિલક & સેફ (Surat & Navsari)</span>
+                <span>💵 ૭. રોકડ સિલક & બેંક (Cash & BoB Bank)</span>
               </span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-blue-300">વિગત 🔍</span>
             </div>
             <p id="bucketCashTotal" class="text-xl font-black text-blue-400 mt-2">₹0</p>
             <div class="flex items-center gap-4 text-[11px] text-slate-400 mt-1">
-              <span id="bucketSuratSafe">સુરત સેફ (50%): ₹0</span>
+              <span id="bucketSuratSafe">💵 રોકડ (Cash): ₹0</span>
               <span>•</span>
-              <span id="bucketNavsariSafe">નવસારી સેફ (50%): ₹0</span>
+              <span id="bucketNavsariSafe">🏦 BoB Bank: ₹0</span>
             </div>
           </div>
-          <span class="text-[10px] text-blue-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">સેફ સિલક વિગત જુઓ →</span>
+          <span class="text-[10px] text-blue-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">રોકડ & બેંક વિગત જુઓ →</span>
         </div>
       </div>
     </section>
@@ -884,11 +884,11 @@
         const pu = b.partners_upad || {};
         document.getElementById('bucketUpadTotal').innerText = '₹' + Number(pu.total || 0).toLocaleString('en-IN');
 
-        // 7. Cash & Safes
+        // 7. Cash & BoB Bank
         const cs = b.cash_and_safes || {};
         document.getElementById('bucketCashTotal').innerText = '₹' + Number(cs.total || 0).toLocaleString('en-IN');
-        document.getElementById('bucketSuratSafe').innerText = `સુરત સેફ (50%): ₹${Number(cs.surat_safe || 0).toLocaleString('en-IN')}`;
-        document.getElementById('bucketNavsariSafe').innerText = `નવસારી સેફ (50%): ₹${Number(cs.navsari_safe || 0).toLocaleString('en-IN')}`;
+        document.getElementById('bucketSuratSafe').innerText = `💵 રોકડ (Cash): ₹${Number(cs.cash_haath ?? cs.surat_safe ?? 0).toLocaleString('en-IN')}`;
+        document.getElementById('bucketNavsariSafe').innerText = `🏦 BoB Bank: ₹${Number(cs.bob_bank ?? cs.navsari_safe ?? 0).toLocaleString('en-IN')}`;
 
       } catch (err) {
         console.error("Capital breakdown error:", err);
