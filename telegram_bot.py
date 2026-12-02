@@ -353,8 +353,20 @@ def get_live_erp_snapshot() -> str:
         surat_cash = sum(r["amount"] for r in roj if _loc(r) == "surat_safe" and _is_av(r)) - sum(r["amount"] for r in roj if _loc(r) == "surat_safe" and _is_jv(r))
         navsari_cash = sum(r["amount"] for r in roj if _loc(r) == "navsari_safe" and _is_av(r)) - sum(r["amount"] for r in roj if _loc(r) == "navsari_safe" and _is_jv(r))
 
+        cursor.execute("SELECT lot_no, lot_type, party_name, est_pcs, actual_pcs, current_stage FROM rough_lots WHERE COALESCE(sold_status,'available')!='sold' AND COALESCE(status,'in_process')!='transferred' ORDER BY id DESC LIMIT 10")
+        wip_rows = cursor.fetchall()
+        wip_txt = "; ".join([f"{w['lot_no']} ({w['lot_type'] or 'own_rough'}, {w['party_name']}, {w['actual_pcs'] or w['est_pcs']}pcs, stage:{w['current_stage'] or 'અંદાજ / રફ'})" for w in wip_rows]) or "None"
+
+        cur_m = today_str[:7]
+        cursor.execute("SELECT lot_type, COALESCE(actual_pcs, est_pcs, 0) as p FROM rough_lots WHERE strftime('%Y-%m', date) = ?", (cur_m,))
+        m_lots = cursor.fetchall()
+        jw_m_pcs = sum(int(x["p"] or 0) for x in m_lots if (x["lot_type"] or "own_rough") == "job_work")
+        own_m_pcs = sum(int(x["p"] or 0) for x in m_lots if (x["lot_type"] or "own_rough") == "own_rough")
+
         conn.close()
         return (
+            f"Running WIP Lots in Factory (Shailesh): [{wip_txt}] | "
+            f"Month({cur_m}) Targets: Job-Work {jw_m_pcs}/25000 pcs, Own-Rough {own_m_pcs}/35000 pcs | "
             f"Recent Rough Lots (newest first): [{lots_txt}] | "
             f"Recent Sales (newest first): [{sales_hist_txt}] | "
             f"Today({today_str}) Sales: {ts['c']} bills, ₹{ts['tot']:,.0f} (Received ₹{ts['rec']:,.0f}) | "
@@ -1569,7 +1581,60 @@ def check_safe_shortfall_and_prompt(chat_id: int, data: dict, raw_text: str):
     )
 
 def _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_name, today_str, month_year, location, loc_label) -> str:
-    if action == "app2_sell_to_kamlesh":
+    if action == "new_job_work_lot":
+        lot_no = data.get("lot_no") or f"JW-{datetime.now().strftime('%m%d-%H%M%S')}"
+        pcs = int(data.get("pieces") or 0)
+        carats = float(data.get("carats") or 0.0)
+        if pcs <= 0 and carats > 0:
+            pcs = int(round(carats * float(data.get("chhadti") or 50.0)))
+        if pcs <= 0:
+            return "⚠️ વેપારી મજૂરી લોટ માટે નંગ (Pieces) જણાવો. દા.ત. `Mahendra brothers na 5000 diamond 65 labour thi Jentibhai bhano dalal sathe`"
+        p_rate = float(data.get("rate") or data.get("party_labour_rate") or 65.0)
+        dalali_pc = 2.0 if p_rate > 65.0 else 1.5
+        party = data.get("party_name") or "Mahendra Brothers"
+        broker = data.get("broker_name") or "Jentibhai Bhano"
+        terms_days = int(data.get("terms_days") or 30)
+        due_date = (datetime.strptime(today_str, "%Y-%m-%d") + timedelta(days=terms_days)).strftime("%Y-%m-%d")
+        est_pol = round(carats * 0.30, 2) if carats > 0 else round(pcs / 50.0 * 0.30, 2)
+        cursor.execute("""
+            INSERT INTO rough_lots (
+                lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount,
+                est_pcs, est_polish_carat, est_yield_pct, est_labour_rate, est_total_labour, est_polish_cost_per_ct,
+                status, terms_days, due_date, paid_amount, balance_amount, payment_status, notes, created_by, sold_status, is_real_app2,
+                lot_type, current_stage, party_labour_rate, broker_dalali_per_pc, shailesh_rate_per_pc
+            ) VALUES (?, ?, ?, ?, ?, 0.0, 50.0, 0.0, ?, ?, 30.0, 40.0, ?, 0.0, 'in_process', ?, ?, 0.0, 0.0, 'unpaid', ?, ?, 'available', 1, 'job_work', 'ચઢતી / પ્લાનિંગ', ?, ?, 50.0)
+        """, (lot_no, today_str, party, broker, carats, pcs, est_pol, round(pcs * 40.0, 2), terms_days, due_date, f"Telegram Job-Work: {raw_text}", user_name, p_rate, dalali_pc))
+        conn.commit()
+        gross_est = round(pcs * p_rate, 2)
+        dalali_est = round(pcs * dalali_pc, 2)
+        kamlesh_net = round(gross_est - dalali_est - (pcs * 50.0), 2)
+        return (
+            f"✅ *વેપારી મજૂરી લોટ (Job-Work) ઉમેરાયો!*\n"
+            f"🤝 પાર્ટી: *{party}* | દલાલ: *{broker}*\n"
+            f"🔹 Lot: `{lot_no}` | નંગ: *{pcs:,} pcs*\n"
+            f"🔹 વેપારી મજૂરી દર: *₹{p_rate:g}/pc* ➡️ કુલ બિલ: *₹{gross_est:,.0f}*\n"
+            f"🔹 જેન્તીભાઈ દલાલી (*₹{dalali_pc:g}/pc*): ₹{dalali_est:,.0f}\n"
+            f"🏭 શૈલેષ મજૂરી (₹50/pc): ₹{pcs*50:,.0f} | 👑 તમારો ચોખ્ખો નફો: *₹{kamlesh_net:,.0f}*"
+        )
+
+    elif action == "update_lot_stage":
+        lot_q = (data.get("lot_no") or "").strip()
+        stage = (data.get("category") or data.get("process_type") or "તૈયાર (Ready)").strip()
+        target = None
+        if lot_q:
+            clean_q = re.sub(r'^(LOT|NO|#|-|\s)+', '', lot_q.upper()).strip() or lot_q.upper()
+            cursor.execute("SELECT * FROM rough_lots WHERE UPPER(lot_no) = UPPER(?) OR UPPER(lot_no) LIKE ? ORDER BY id DESC LIMIT 1", (lot_q, f"%{clean_q}%"))
+            target = cursor.fetchone()
+        if not target:
+            cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(sold_status,'available')!='sold' ORDER BY id DESC LIMIT 1")
+            target = cursor.fetchone()
+        if not target:
+            return "⚠️ સ્ટેજ અપડેટ કરવા માટે કોઈ ચાલુ લોટ મળ્યો નહીં."
+        cursor.execute("UPDATE rough_lots SET current_stage = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (stage, target["id"]))
+        conn.commit()
+        return f"✅ *લોટ `{target['lot_no']}` નો પ્રોસેસ સ્ટેજ અપડેટ થયો!*\n📍 હાલનું સ્ટેજ: *{stage}*"
+
+    elif action == "app2_sell_to_kamlesh":
         lot_q = (data.get("lot_no") or "").strip()
         target = None
         if lot_q:
@@ -1591,30 +1656,57 @@ def _execute_parsed_erp_action_inner(cursor, conn, action, data, raw_text, user_
 
         pcs = int(lot_dict.get("actual_pcs") or lot_dict.get("est_pcs") or 0)
         carats = float(lot_dict.get("actual_polish_carat") or lot_dict.get("est_polish_carat") or 0.0)
-        tot_rough = float(lot_dict.get("total_rough_amount") or 0.0)
-        if pcs <= 0 or carats <= 0:
+        l_type = lot_dict.get("lot_type") or "own_rough"
+        tot_rough = 0.0 if l_type == "job_work" else float(lot_dict.get("total_rough_amount") or 0.0)
+        if pcs <= 0 or (l_type != "job_work" and carats <= 0):
             return f"⚠️ લોટ `{lot_dict['lot_no']}` નું તૈયાર વજન/નંગ બાકી છે. પહેલાં App 2 રિઝલ્ટ નાખો."
 
         rough_share = round(tot_rough / pcs, 2) if pcs > 0 else 0.0
         total_cost = round(tot_rough + (pcs * 50.0), 2)
-        cursor.execute("UPDATE rough_lots SET sold_status='sold', status='transferred', updated_at=CURRENT_TIMESTAMP WHERE id=?", (lot_dict["id"],))
+        is_jw = (l_type == "job_work")
+        rem_pcs = 0 if is_jw else pcs
+        rem_ct = 0.0 if is_jw else carats
+        inv_st = "sold" if is_jw else "available"
+        inv_party = "Factory (Shailesh) - Job Work" if is_jw else "Factory (Shailesh)"
+        cursor.execute("UPDATE rough_lots SET sold_status='sold', status='transferred', current_stage='ટ્રાન્સફર (App 4)', updated_at=CURRENT_TIMESTAMP WHERE id=?", (lot_dict["id"],))
         cursor.execute("""
             INSERT INTO kv_inventory (
                 lot_id, lot_no, inward_date, month_year, total_pcs, polish_carat,
                 labour_cost_per_pc, rough_cost_share, total_cost,
                 sold_pcs, sold_carats, remaining_pcs, remaining_carat, status,
                 party_name, paid_amount, balance_amount, payment_status, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', 'Factory (Shailesh)', 0.0, ?, 'unpaid', ?)
-        """, (lot_dict["id"], lot_dict["lot_no"], today_str, month_year, pcs, carats, rough_share, total_cost, pcs, carats, total_cost, user_name))
+            ) VALUES (?, ?, ?, ?, ?, ?, 50.0, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, 'unpaid', ?)
+        """, (lot_dict["id"], lot_dict["lot_no"], today_str, month_year, pcs, carats, rough_share, total_cost, pcs if is_jw else 0, carats if is_jw else 0.0, rem_pcs, rem_ct, inv_st, inv_party, total_cost, user_name))
+
+        jw_txt = ""
+        if is_jw:
+            p_rate = float(lot_dict.get("party_labour_rate") or 65.0)
+            dalali_pc = 2.0 if p_rate > 65.0 else 1.5
+            gross_bill = round(pcs * p_rate, 2)
+            dalali_amt = round(pcs * dalali_pc, 2)
+            net_in_hand = round(gross_bill - dalali_amt, 2)
+            kamlesh_margin = round(net_in_hand - (pcs * 50.0), 2)
+            v_party = lot_dict.get("party_name") or "Mahendra Brothers"
+            v_broker = lot_dict.get("broker_name") or "Jentibhai Bhano"
+            inv_no = f"JW-{today_str.replace('-','')}-{lot_dict['id']}"
+            due_dt = (datetime.strptime(today_str, "%Y-%m-%d") + timedelta(days=int(lot_dict.get("terms_days") or 30))).strftime("%Y-%m-%d")
+            cursor.execute("""
+                INSERT INTO sales_records (
+                    sale_type, invoice_no, lot_no, date, month_year, customer_party, broker_name,
+                    carats, pcs, rate_per_pc, rate_per_carat, total_amount, grand_total, terms_days, due_date,
+                    paid_amount, balance_amount, payment_status, notes, created_by,
+                    dalali_amount, net_in_hand_amount, profit_loss, lot_type, broker_dalali_per_pc
+                ) VALUES ('job_work_bill', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, ?, ?, 0.0, ?, 'unpaid', ?, ?, ?, ?, ?, 'job_work', ?)
+            """, (inv_no, lot_dict["lot_no"], today_str, month_year, v_party, v_broker, carats, pcs, p_rate, gross_bill, gross_bill, int(lot_dict.get("terms_days") or 30), due_dt, gross_bill, f"Vepari Job-Work Bill ({pcs} pcs @ ₹{p_rate})", user_name, dalali_amt, net_in_hand, kamlesh_margin, dalali_pc))
+            jw_txt = f"\n🧾 *વેપારી બિલ ({v_party}):* ₹{gross_bill:,.0f} (દલાલી ₹{dalali_pc:g}/pc = ₹{dalali_amt:,.0f})\n👑 *તમારો ચોખ્ખો નફો:* ₹{kamlesh_margin:,.0f}"
+
         conn.commit()
         log_audit(user_name, "UPDATE", "app2_sell_to_kamlesh", str(lot_dict["id"]),
                   f"Telegram App 2 -> App 4 Transfer: Lot {lot_dict['lot_no']} ({pcs} pcs, {carats} ct, ₹{total_cost:,.0f})")
         return (
-            f"✅ *App 2 ➡️ App 4 ટ્રાન્સફર (Kamlesh Purchase) પૂર્ણ!*\n"
-            f"🔹 Lot: `{lot_dict['lot_no']}` (Factory Shailesh ➡️ Kamlesh Trading)\n"
-            f"🔹 તૈયાર માલ: *{carats:.2f} ct* | *{pcs:,} pcs* (@ ₹50 મજૂરી)\n"
-            f"💰 *App 4 ખરીદી કિંમત: ₹{total_cost:,.0f}*\n"
-            f"📦 હાજર પોલિશ સ્ટોકમાં ઓટો ઉમેરાઈ ગયું!"
+            f"✅ *App 2 ➡️ App 4 ટ્રાન્સફર ({'વેપારી મજૂરી' if is_jw else 'Kamlesh Purchase'}) પૂર્ણ!*\n"
+            f"🔹 Lot: `{lot_dict['lot_no']}`\n"
+            f"🔹 તૈયાર માલ: *{pcs:,} pcs* (@ ₹50 શૈલેષ મજૂરી = ₹{total_cost:,.0f}){jw_txt}"
         )
 
     elif action == "memo_issue":
@@ -2669,7 +2761,9 @@ CRITICAL ANTI-OVERSMART & DIAMOND TRADE RULES:
 4. If the user is greeting or chatting ("Jay Shree Krushn", "kem cho", "test entry kariye?"), classify as intent="chat" and reply warmly in 2-3 lines.
 
 Possible transaction actions (when intent == "transaction"):
-- "new_rough_lot": rough diamond purchase (App 1 & 2). Fields: lot_no, party_name, broker_name, carats, rate, chhadti, est_yield_pct, pieces, terms_days.
+- "new_rough_lot": own rough diamond purchase (App 1 & 2). Fields: lot_no, party_name, broker_name, carats, rate, chhadti, est_yield_pct, pieces, terms_days.
+- "new_job_work_lot": Vepari Job-Work diamond lot (no rough price, only pieces & labour rate, e.g. "Mahendra brothers na 5000 diamond 65 labour thi Jentibhai dalal"). Fields: lot_no, party_name, broker_name, pieces, rate (party labour rate per piece e.g. 65 or 70), carats (optional), terms_days.
+- "update_lot_stage": update WIP stage of a running lot ("lot 115 mathala par pahochyo", "lot 112 taliya chalu che"). Fields: lot_no, category (stage name e.g. "તળિયા", "આઠપેલ", "મથાળા", "ટેબલ / ફિનિશિંગ", "તૈયાર (Ready)").
 - "enter_rough_result": App 2 REAL/ACTUAL factory result when manufacturing finishes ("result aavi gayu", "actual weight 36% aavyu", "58 chhadti size thai che"). Fields: lot_no (if known, else null to target latest lot), party_name, est_yield_pct (actual yield %), actual_polish_carat (if direct ct given), chhadti (actual chhadti), pieces (actual pcs).
 - "app2_sell_to_kamlesh": Internal transfer of ready lot from App 2 (Factory) to App 4 (Kamlesh Purchase @ ₹50/pc), e.g. "lot 1128 sell karo", "app 4 ma kamlesh na purchase ma entry aave", "factory mathi kamlesh ne transfer karo". Fields: lot_no, party_name.
 - "update_rough_lot": edit/correct an existing App 1 rough lot estimate (chhadti, est_yield_pct, carats, rate, party_name, broker_name, terms_days). Fields: lot_no (if known, else null to target latest lot), carats, rate, chhadti, est_yield_pct, terms_days, party_name, broker_name.

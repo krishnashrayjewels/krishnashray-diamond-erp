@@ -81,8 +81,8 @@ class App4SaleUpdate(BaseModel):
 class App1RoughCreate(BaseModel):
     date: str
     lot_no: str
-    rough_carat: float
-    rate: float
+    rough_carat: Optional[float] = 0.0
+    rate: Optional[float] = 0.0
     chhadti: Optional[float] = 50.0
     pieces: Optional[int] = None
     est_polish_carat: Optional[float] = None
@@ -93,6 +93,9 @@ class App1RoughCreate(BaseModel):
     broker: Optional[str] = None
     notes: Optional[str] = ""
     is_real_app2: Optional[bool] = False
+    lot_type: Optional[str] = "own_rough"  # 'own_rough' or 'job_work'
+    party_labour_rate: Optional[float] = 0.0  # e.g. 65.0 or 70.0 for Mahendra Brothers
+    current_stage: Optional[str] = None
     user_name: Optional[str] = "Shailesh Bhai"
 
 class App2ResultInput(BaseModel):
@@ -312,10 +315,24 @@ def create_app1_lot(req: App1RoughCreate):
         conn.close()
         raise HTTPException(status_code=400, detail=f"Lot {req.lot_no} already exists!")
     
-    total_rough = round(req.rough_carat * req.rate, 2)
-    pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(req.rough_carat * req.chhadti))
-    est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(req.rough_carat * 0.30, 2)
-    est_yield_pct = round((est_polish_carat / req.rough_carat) * 100, 2) if req.rough_carat > 0 else 30.0
+    l_type = (req.lot_type or "own_rough").strip()
+    r_ct = float(req.rough_carat or 0.0)
+    r_rate = float(req.rate or 0.0)
+    p_lab_rate = float(req.party_labour_rate or 0.0)
+    if l_type == "job_work":
+        r_rate = 0.0
+        total_rough = 0.0
+        pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(r_ct * (req.chhadti or 50.0)))
+        dalali_per_pc = 2.0 if p_lab_rate > 65.0 else (1.5 if p_lab_rate > 0 else 0.0)
+        stage = req.current_stage or "ચઢતી / પ્લાનિંગ"
+    else:
+        total_rough = round(r_ct * r_rate, 2)
+        pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(r_ct * (req.chhadti or 50.0)))
+        dalali_per_pc = 0.0
+        stage = req.current_stage or "અંદાજ / રફ"
+
+    est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(r_ct * 0.30, 2)
+    est_yield_pct = round((est_polish_carat / r_ct) * 100, 2) if r_ct > 0 else 30.0
     
     terms_days = req.terms_days or 30
     try:
@@ -324,21 +341,24 @@ def create_app1_lot(req: App1RoughCreate):
     except Exception:
         due_date = req.date
         
-    final_party = req.party_name or req.supplier_party or "Market Rough"
-    final_broker = req.broker_name or req.broker or ""
+    final_party = req.party_name or req.supplier_party or ("Mahendra Brothers" if l_type == "job_work" else "Market Rough")
+    final_broker = req.broker_name or req.broker or ("Jentibhai Bhano" if l_type == "job_work" else "")
 
     cursor.execute('''
     INSERT INTO rough_lots (
         lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount,
         est_pcs, est_polish_carat, est_yield_pct, est_labour_rate, est_total_labour, est_polish_cost_per_ct,
-        status, terms_days, due_date, paid_amount, balance_amount, payment_status, notes, created_by, sold_status, is_real_app2
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 40.0, ?, ?, 'in_process', ?, ?, 0.0, ?, 'unpaid', ?, ?, 'available', ?)
+        status, terms_days, due_date, paid_amount, balance_amount, payment_status, notes, created_by, sold_status, is_real_app2,
+        lot_type, current_stage, party_labour_rate, broker_dalali_per_pc, shailesh_rate_per_pc
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 40.0, ?, ?, 'in_process', ?, ?, 0.0, ?, 'unpaid', ?, ?, 'available', ?, ?, ?, ?, ?, 50.0)
     ''', (
         req.lot_no, req.date, final_party, final_broker,
-        req.rough_carat, req.rate, req.chhadti, total_rough,
+        r_ct, r_rate, req.chhadti or 50.0, total_rough,
         pcs, est_polish_carat, est_yield_pct, round(pcs * 40.0, 2),
         round((total_rough + (pcs * 40.0)) / (est_polish_carat or 1), 2),
-        terms_days, due_date, total_rough, req.notes, req.user_name or "Shailesh Bhai", 1 if req.is_real_app2 else 0
+        terms_days, due_date, total_rough, req.notes, req.user_name or "Shailesh Bhai",
+        1 if (req.is_real_app2 or l_type == "job_work") else 0,
+        l_type, stage, p_lab_rate, dalali_per_pc
     ))
     
     lot_id = cursor.lastrowid
@@ -473,44 +493,145 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
     
     pcs = lot_dict["actual_pcs"] if lot_dict.get("actual_pcs") else lot_dict["est_pcs"]
     carats = lot_dict["actual_polish_carat"] if lot_dict.get("actual_polish_carat") else lot_dict["est_polish_carat"]
-    total_rough = lot_dict["total_rough_amount"]
+    l_type = lot_dict.get("lot_type") or "own_rough"
+    total_rough = 0.0 if l_type == "job_work" else float(lot_dict.get("total_rough_amount") or 0.0)
     rough_share = round(total_rough / pcs, 2) if pcs > 0 else 0
     total_cost = round(total_rough + (pcs * 50.0), 2)
     
     # 1. Update rough_lots sold_status & status
     cursor.execute('''
     UPDATE rough_lots
-    SET sold_status = 'sold', status = 'transferred', updated_at = CURRENT_TIMESTAMP
+    SET sold_status = 'sold', status = 'transferred', current_stage = 'ટ્રાન્સફર (App 4)', updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
     ''', (lot_id,))
     
     # 2. Inward automatically into Kamlesh's KV Inventory @ ₹50 labour costing
+    is_jw = (l_type == "job_work")
+    rem_pcs = 0 if is_jw else pcs
+    rem_ct = 0.0 if is_jw else carats
+    sold_pcs_val = pcs if is_jw else 0
+    sold_ct_val = carats if is_jw else 0.0
+    inv_status = "sold" if is_jw else "available"
+    inv_party = "Factory (Shailesh) - Job Work" if is_jw else "Factory (Shailesh)"
+
     cursor.execute("SELECT id FROM kv_inventory WHERE lot_id = ?", (lot_id,))
     existing_inv = cursor.fetchone()
     if existing_inv:
         cursor.execute('''
         UPDATE kv_inventory
         SET total_pcs = ?, polish_carat = ?, labour_cost_per_pc = 50.0, rough_cost_share = ?,
-            total_cost = ?, remaining_pcs = ?, remaining_carat = ?, status = 'available',
-            party_name = 'Factory (Shailesh)', balance_amount = ROUND(? - COALESCE(paid_amount, 0.0), 2)
+            total_cost = ?, sold_pcs = ?, sold_carats = ?, remaining_pcs = ?, remaining_carat = ?, status = ?,
+            party_name = ?, balance_amount = ROUND(? - COALESCE(paid_amount, 0.0), 2)
         WHERE id = ?
-        ''', (pcs, carats, rough_share, total_cost, pcs, carats, total_cost, existing_inv["id"]))
+        ''', (pcs, carats, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, existing_inv["id"]))
     else:
         cursor.execute('''
         INSERT INTO kv_inventory (
             lot_no, lot_id, inward_date, month_year, total_pcs, polish_carat,
             labour_cost_per_pc, rough_cost_share, total_cost, sold_pcs, sold_carats,
             remaining_pcs, remaining_carat, status, party_name, paid_amount, balance_amount, payment_status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', 'Factory (Shailesh)', 0.0, ?, 'unpaid', ?)
-        ''', (lot_no, lot_id, today_str, month_year, pcs, carats, rough_share, total_cost, pcs, carats, total_cost, user_name))
+        ) VALUES (?, ?, ?, ?, ?, ?, 50.0, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, 'unpaid', ?)
+        ''', (lot_no, lot_id, today_str, month_year, pcs, carats, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, user_name))
+
+    # 3. If Vepari Job-Work (e.g. Mahendra Brothers), auto-create Labour Bill in App 4 + Jentibhai Bhano Dalali!
+    jw_bill_info = None
+    if is_jw:
+        p_rate = float(lot_dict.get("party_labour_rate") or 65.0)
+        dalali_pc = 2.0 if p_rate > 65.0 else 1.5
+        gross_bill = round(pcs * p_rate, 2)
+        dalali_amt = round(pcs * dalali_pc, 2)
+        net_in_hand = round(gross_bill - dalali_amt, 2)
+        shailesh_lab = round(pcs * 50.0, 2)
+        kamlesh_margin = round(net_in_hand - shailesh_lab, 2)
+        v_party = lot_dict.get("party_name") or "Mahendra Brothers"
+        v_broker = lot_dict.get("broker_name") or "Jentibhai Bhano"
+        inv_no = f"JW-{today_str.replace('-','')}-{lot_id}"
+        due_dt = (datetime.strptime(today_str, "%Y-%m-%d") + timedelta(days=int(lot_dict.get("terms_days") or 30))).strftime("%Y-%m-%d")
+        cursor.execute('''
+        INSERT INTO sales_records (
+            sale_type, invoice_no, lot_no, date, month_year, customer_party, broker_name,
+            carats, pcs, rate_per_pc, rate_per_carat, total_amount, grand_total, terms_days, due_date,
+            paid_amount, balance_amount, payment_status, notes, created_by,
+            dalali_amount, net_in_hand_amount, profit_loss, lot_type, broker_dalali_per_pc
+        ) VALUES ('job_work_bill', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, ?, ?, 0.0, ?, 'unpaid', ?, ?, ?, ?, ?, 'job_work', ?)
+        ''', (
+            inv_no, lot_no, today_str, month_year, v_party, v_broker,
+            carats, pcs, p_rate, gross_bill, gross_bill, int(lot_dict.get("terms_days") or 30), due_dt,
+            gross_bill, f"Vepari Job-Work Bill ({pcs} pcs @ ₹{p_rate}/pc | Jentibhai Dalali ₹{dalali_pc}/pc = ₹{dalali_amt:,.0f})",
+            user_name, dalali_amt, net_in_hand, kamlesh_margin, dalali_pc
+        ))
+        jw_bill_info = {"invoice_no": inv_no, "gross_bill": gross_bill, "dalali_per_pc": dalali_pc, "dalali_amount": dalali_amt, "net_in_hand": net_in_hand, "kamlesh_margin": kamlesh_margin}
         
     conn.commit()
     conn.close()
     
     log_audit(user_name, "TRANSFER", "app2_sell_to_kamlesh", str(lot_id),
-              f"App 2: Lot {lot_no} Sold to Kamlesh @ ₹50 labour cost ({pcs} pcs, {carats} ct, Total Cost: ₹{total_cost})")
+              f"App 2: Lot {lot_no} ({l_type}) Sold to Kamlesh @ ₹50 labour cost ({pcs} pcs, {carats} ct, Total Cost: ₹{total_cost})")
     
-    return {"status": "success", "lot_no": lot_no, "sold_status": "sold", "total_pcs": pcs, "total_cost": total_cost}
+    return {"status": "success", "lot_no": lot_no, "lot_type": l_type, "sold_status": "sold", "total_pcs": pcs, "total_cost": total_cost, "job_work_bill": jw_bill_info}
+
+class LotStageUpdate(BaseModel):
+    current_stage: str
+    user_name: Optional[str] = "Shailesh Bhai"
+
+@router.post("/api/app2/lots/{lot_id}/stage")
+def update_lot_wip_stage(lot_id: int, req: LotStageUpdate):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE rough_lots SET current_stage = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (req.current_stage, lot_id))
+    conn.commit()
+    conn.close()
+    return {"status": "success", "lot_id": lot_id, "current_stage": req.current_stage}
+
+@router.get("/api/app2/wip_lots")
+def get_app2_wip_lots():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT * FROM rough_lots
+        WHERE COALESCE(sold_status, 'available') != 'sold' AND COALESCE(status, 'in_process') != 'transferred'
+        ORDER BY id DESC
+    """)
+    running = [dict(r) for r in cursor.fetchall()]
+
+    cursor.execute("SELECT lot_no, process_type, pcs, amount, paid_amount FROM karigar_entries WHERE COALESCE(lot_no, '') != ''")
+    k_rows = [dict(r) for r in cursor.fetchall()]
+
+    wip_list = []
+    for lot in running:
+        lno = (lot.get("lot_no") or "").strip().upper()
+        matched_k = [k for k in k_rows if (k.get("lot_no") or "").strip().upper() == lno]
+        k_work = round(sum(float(k.get("amount") or 0) for k in matched_k), 2)
+        k_paid = round(sum(float(k.get("paid_amount") or 0) for k in matched_k), 2)
+        stages = {}
+        for k in matched_k:
+            pt = k.get("process_type") or "Other"
+            stages[pt] = stages.get(pt, 0) + int(k.get("pcs") or 0)
+        lot["karigar_work_total"] = k_work
+        lot["karigar_paid_total"] = k_paid
+        lot["karigar_pending_total"] = round(k_work - k_paid, 2)
+        lot["stages_breakdown"] = stages
+        wip_list.append(lot)
+
+    # Monthly Production Target Progress (Current Month YYYY-MM)
+    cur_m = datetime.now().strftime("%Y-%m")
+    cursor.execute("SELECT lot_type, actual_pcs, est_pcs FROM rough_lots WHERE strftime('%Y-%m', date) = ?", (cur_m,))
+    m_rows = [dict(r) for r in cursor.fetchall()]
+    jw_pcs = sum(int(r.get("actual_pcs") or r.get("est_pcs") or 0) for r in m_rows if (r.get("lot_type") or "own_rough") == "job_work")
+    own_pcs = sum(int(r.get("actual_pcs") or r.get("est_pcs") or 0) for r in m_rows if (r.get("lot_type") or "own_rough") == "own_rough")
+    conn.close()
+    return {
+        "wip_lots": wip_list,
+        "targets": {
+            "month": cur_m,
+            "job_work_pcs": jw_pcs,
+            "job_work_target": 25000,
+            "own_rough_pcs": own_pcs,
+            "own_rough_target": 35000,
+            "total_pcs": jw_pcs + own_pcs,
+            "total_target": 60000,
+        }
+    }
 
 # Factory Account APIs (App 2 Account Section)
 @router.get("/api/app2/account/summary")
@@ -704,6 +825,13 @@ def create_app3_entry(req: App3KarigarEntry):
         req.notes or "", req.user_name or "Pappa (Senior)"
     ))
     entry_id = cursor.lastrowid
+
+    # Auto-update running lot's current_stage when karigar work is logged for that lot_no
+    if req.lot_no and req.process_type:
+        cursor.execute(
+            "UPDATE rough_lots SET current_stage = ?, updated_at = CURRENT_TIMESTAMP WHERE UPPER(lot_no) = UPPER(?) AND COALESCE(sold_status, 'available') != 'sold'",
+            (req.process_type, req.lot_no.strip())
+        )
     
     # Auto-sync paid amount into App 2 Factory Cashbook as Javak -> Labour Charge
     if req.paid_amount and req.paid_amount > 0:

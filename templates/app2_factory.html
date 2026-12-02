@@ -111,6 +111,34 @@
         </div>
       </div>
 
+      <!-- LIVE FACTORY WIP & MONTHLY PRODUCTION TARGET TRACKER -->
+      <div id="wipTrackerCard" class="glass-card rounded-2xl p-4 border border-cyan-500/30 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/20 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-cyan-300 flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-4 h-4"></i>
+              <span>શૈલેષભાઈ પાસે ચાલુ લોટ & માસિક ટાર્ગેટ (Live WIP Tracker)</span>
+            </h3>
+            <p class="text-[10px] text-slate-400">દરેક ચાલુ કપાન કયા સ્ટેજ પર પહોંચી, કેટલી મજૂરી ચૂકવાઈ અને મહિનાનો ટાર્ગેટ</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-[11px]">
+            <div class="bg-slate-950/90 border border-indigo-500/30 rounded-xl px-3 py-1.5">
+              <div class="text-slate-400 text-[10px]">🤝 વેપારી મજૂરી ટાર્ગેટ (25,000)</div>
+              <div id="targetJobWorkTxt" class="font-bold text-indigo-300 font-mono">0 / 25,000 pcs (0%)</div>
+              <div class="w-full bg-slate-800 h-1.5 rounded-full mt-1 overflow-hidden"><div id="targetJobWorkBar" class="bg-indigo-500 h-1.5 rounded-full" style="width:0%"></div></div>
+            </div>
+            <div class="bg-slate-950/90 border border-emerald-500/30 rounded-xl px-3 py-1.5">
+              <div class="text-slate-400 text-[10px]">💎 પોતાની રફ ટાર્ગેટ (35,000)</div>
+              <div id="targetOwnRoughTxt" class="font-bold text-emerald-300 font-mono">0 / 35,000 pcs (0%)</div>
+              <div class="w-full bg-slate-800 h-1.5 rounded-full mt-1 overflow-hidden"><div id="targetOwnRoughBar" class="bg-emerald-500 h-1.5 rounded-full" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div id="wipLotsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+          <div class="text-slate-500 italic text-[11px]">ચાલુ લોટ લોડ થઈ રહ્યા છે...</div>
+        </div>
+      </div>
+
       <!-- GOOGLE SHEET DATA TABLE (EXACTLY MATCHING NOTEBOOK BLUEPRINT) -->
       <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -555,6 +583,14 @@
       </div>
 
       <form onsubmit="submitAddLotApp2(event)" class="space-y-3 text-xs">
+        <div class="bg-slate-950/90 border border-indigo-500/30 rounded-xl p-2">
+          <label class="text-[11px] font-bold text-indigo-300 block mb-1">કામનો પ્રકાર (Lot Type)</label>
+          <select id="lotType2" onchange="onLot2TypeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-semibold">
+            <option value="own_rough">💎 પોતાની રફ ખરીદી (Own Rough)</option>
+            <option value="job_work">🤝 વેપારી મજૂરી કામ (Mahendra Brothers / Job-Work)</option>
+          </select>
+        </div>
+
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="text-[11px] font-semibold text-slate-300">Date (તારીખ)</label>
@@ -566,14 +602,25 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
+        <div id="ownRoughPriceRow2" class="grid grid-cols-2 gap-2">
           <div>
             <label class="text-[11px] font-semibold text-cyan-300">Carat (રફ વજન ct)</label>
-            <input type="number" step="0.01" id="lotCarat2" oninput="onLot2CaratChange()" required placeholder="100.00" class="w-full bg-slate-950 border border-cyan-600/60 rounded-xl p-2 text-white font-bold">
+            <input type="number" step="0.01" id="lotCarat2" oninput="onLot2CaratChange()" placeholder="100.00" class="w-full bg-slate-950 border border-cyan-600/60 rounded-xl p-2 text-white font-bold">
           </div>
           <div>
             <label class="text-[11px] font-semibold text-slate-300">Rate (ભાવ ₹/ct)</label>
-            <input type="number" step="1" id="lotRate2" oninput="calcLot2Costs()" required placeholder="2500" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+            <input type="number" step="1" id="lotRate2" oninput="calcLot2Costs()" placeholder="2500" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+          </div>
+        </div>
+
+        <div id="jobWorkRateRow2" class="hidden grid grid-cols-2 gap-2 bg-indigo-950/30 border border-indigo-500/30 rounded-xl p-2">
+          <div>
+            <label class="text-[11px] font-semibold text-indigo-300">વેપારી મજૂરી દર (₹ / નંગ)</label>
+            <input type="number" step="0.5" id="lotPartyLabRate2" value="65" oninput="calcLot2Costs()" placeholder="65 or 70" class="w-full bg-slate-950 border border-indigo-500/60 rounded-xl p-2 text-indigo-200 font-bold">
+          </div>
+          <div class="flex flex-col justify-center text-[10px] text-slate-300">
+            <span>દલાલી નિયમ (જેન્તીભાઈ ભાણો):</span>
+            <span id="jwDalaliRuleBadge2" class="font-bold text-amber-300">₹65 અંદર: ₹1.5/pc | 65 ઉપર: ₹2/pc</span>
           </div>
         </div>
 
@@ -1023,7 +1070,69 @@
     }
 
     async function loadAllApp2() {
-      await Promise.all([loadLots(), loadAccountSummary(), loadAccountEntries()]);
+      await Promise.all([loadLots(), loadWipAndTargets(), loadAccountSummary(), loadAccountEntries()]);
+    }
+
+    async function loadWipAndTargets() {
+      try {
+        const res = await fetch('/api/app2/wip_lots');
+        const data = await res.json();
+        const t = data.targets || {};
+        const jwPcs = t.job_work_pcs || 0, jwT = t.job_work_target || 25000;
+        const ownPcs = t.own_rough_pcs || 0, ownT = t.own_rough_target || 35000;
+        const jwPct = Math.min(100, Math.round((jwPcs / jwT) * 100));
+        const ownPct = Math.min(100, Math.round((ownPcs / ownT) * 100));
+        document.getElementById('targetJobWorkTxt').textContent = `${jwPcs.toLocaleString('en-IN')} / ${jwT.toLocaleString('en-IN')} pcs (${jwPct}%)`;
+        document.getElementById('targetJobWorkBar').style.width = `${jwPct}%`;
+        document.getElementById('targetOwnRoughTxt').textContent = `${ownPcs.toLocaleString('en-IN')} / ${ownT.toLocaleString('en-IN')} pcs (${ownPct}%)`;
+        document.getElementById('targetOwnRoughBar').style.width = `${ownPct}%`;
+
+        const grid = document.getElementById('wipLotsGrid');
+        const wip = data.wip_lots || [];
+        if (!wip.length) {
+          grid.innerHTML = `<div class="col-span-full text-slate-500 text-[11px] italic">હાલમાં કોઈ ચાલુ લોટ બાકી નથી (બધા લોટ ટ્રાન્સફર થઈ ગયા છે).</div>`;
+          return;
+        }
+        const stages = ['અંદાજ / રફ', 'ચઢતી / પ્લાનિંગ', 'તળિયા', 'આઠપેલ', 'મથાળા', 'ટેબલ / ફિનિશિંગ', 'તૈયાર (Ready)'];
+        grid.innerHTML = wip.map(w => {
+          const isJw = w.lot_type === 'job_work';
+          const badge = isJw
+            ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">🤝 વેપારી મજૂરી</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">💎 પોતાની રફ</span>`;
+          const curSt = w.current_stage || 'અંદાજ / રફ';
+          const opts = stages.map(s => `<option value="${s}" ${s === curSt ? 'selected' : ''}>${s}</option>`).join('');
+          const pcs = w.actual_pcs || w.est_pcs || 0;
+          return `
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-bold font-mono text-white">${w.lot_no}</span>
+                ${badge}
+              </div>
+              <div class="text-[11px] text-slate-300">${w.party_name || '-'} ${w.broker_name ? '• દલાલ: ' + w.broker_name : ''}</div>
+              <div class="flex justify-between text-[11px] font-mono">
+                <span class="text-amber-300">${pcs.toLocaleString('en-IN')} pcs</span>
+                <span class="text-cyan-300">ચૂકવેલ મજૂરી: ₹${Number(w.karigar_paid_total || 0).toLocaleString('en-IN')}</span>
+              </div>
+              <div class="flex items-center gap-1.5 pt-1 border-t border-slate-800/80">
+                <span class="text-[10px] text-slate-400">સ્ટેજ:</span>
+                <select onchange="updateLotStage(${w.id}, this.value)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-emerald-300 font-semibold">${opts}</select>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('WIP load error:', err);
+      }
+    }
+
+    async function updateLotStage(lotId, stage) {
+      try {
+        await fetch(`/api/app2/lots/${lotId}/stage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ current_stage: stage, user_name: 'Shailesh Bhai' })
+        });
+      } catch (e) { console.error(e); }
     }
 
     async function onRoughMonthChangeApp2() {
@@ -1373,19 +1482,34 @@
       document.getElementById('lotPreviewCost50_2').textContent = `₹${perCt50.toLocaleString('en-IN')} / ct (કુલ: ₹${cost50.toLocaleString('en-IN')})`;
     }
 
+    function onLot2TypeChange() {
+      const t = document.getElementById('lotType2').value;
+      const isJw = (t === 'job_work');
+      document.getElementById('ownRoughPriceRow2').classList.toggle('hidden', isJw);
+      document.getElementById('jobWorkRateRow2').classList.toggle('hidden', !isJw);
+      if (isJw) {
+        if (!document.getElementById('lotParty2').value) document.getElementById('lotParty2').value = 'Mahendra Brothers';
+        if (!document.getElementById('lotBroker2').value) document.getElementById('lotBroker2').value = 'Jentibhai Bhano';
+      }
+      calcLot2Costs();
+    }
+
     async function submitAddLotApp2(e) {
       e.preventDefault();
       const lotNo = document.getElementById('lotNo2').value.trim();
+      const lType = document.getElementById('lotType2').value;
       const payload = {
         date: document.getElementById('lotDate2').value,
         lot_no: lotNo,
+        lot_type: lType,
+        party_labour_rate: lType === 'job_work' ? (parseFloat(document.getElementById('lotPartyLabRate2').value) || 65) : 0,
         rough_carat: parseFloat(document.getElementById('lotCarat2').value) || 0,
-        rate: parseFloat(document.getElementById('lotRate2').value) || 0,
+        rate: lType === 'job_work' ? 0 : (parseFloat(document.getElementById('lotRate2').value) || 0),
         chhadti: parseFloat(document.getElementById('lotChhadti2').value) || 50,
-        pcs: parseInt(document.getElementById('lotPieces2').value) || 0,
+        pieces: parseInt(document.getElementById('lotPieces2').value) || 0,
         est_polish_carat: parseFloat(document.getElementById('lotEstPolish2').value) || 0,
         terms_days: parseInt(document.getElementById('lotTerms2').value) || 30,
-        party_name: document.getElementById('lotParty2').value.trim() || 'Market Rough',
+        party_name: document.getElementById('lotParty2').value.trim() || (lType === 'job_work' ? 'Mahendra Brothers' : 'Market Rough'),
         broker_name: document.getElementById('lotBroker2').value.trim(),
         supplier_party: document.getElementById('lotParty2').value.trim(),
         broker: document.getElementById('lotBroker2').value.trim(),
@@ -1399,10 +1523,10 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        if (!res.ok) throw new Error("રફ લોટ સેવ કરવામાં ભૂલ આવી.");
+        if (!res.ok) throw new Error("લોટ સેવ કરવામાં ભૂલ આવી.");
         closeModal('addLotModalApp2');
-        alert("✅ રફ લોટ " + lotNo + " સફળતાપૂર્વક સેવ થઈ ગયો!");
-        await loadLots();
+        alert("✅ લોટ " + lotNo + " સફળતાપૂર્વક સેવ થઈ ગયો!");
+        await Promise.all([loadLots(), loadWipAndTargets()]);
       } catch (err) {
         alert(err.message);
       }
