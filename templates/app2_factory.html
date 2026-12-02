@@ -150,6 +150,12 @@
             <p class="text-[10px] text-slate-400">તૈયાર માલનું રિઝલ્ટ નાખીને "Sell" દબાવતા સીધો માલ કમલેશભાઈને @ ₹૫૦ પડતરથી ટ્રાન્સફર થશે</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <!-- Lot Type Filter (Own Rough vs Mahendra Bros Job-Work) -->
+            <select id="app2LotTypeFilter" onchange="filterRoughTable()" class="bg-slate-900 border border-indigo-500/40 rounded-lg px-2.5 py-1 text-xs text-indigo-300 font-bold focus:outline-none">
+              <option value="all">બધા લોટ (All)</option>
+              <option value="own_rough">💎 પોતાની રફ (Personal)</option>
+              <option value="job_work">🤝 વેપારી મજૂરી (Mahendra Bros)</option>
+            </select>
             <!-- Month Selector -->
             <select id="app2RoughMonthSelect" onchange="onRoughMonthChangeApp2()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-emerald-400 font-bold focus:outline-none">
               <option value="all">બધા મહિના (All Months)</option>
@@ -1170,7 +1176,13 @@
 
     function filterRoughTable() {
       const q = (document.getElementById('roughSearch').value || '').toLowerCase().trim();
-      const filtered = app2Lots.filter(l => !q || (l.lot_no && l.lot_no.toLowerCase().includes(q)));
+      const tFilter = (document.getElementById('app2LotTypeFilter') ? document.getElementById('app2LotTypeFilter').value : 'all');
+      const filtered = app2Lots.filter(l => {
+        const matchQ = !q || (l.lot_no && l.lot_no.toLowerCase().includes(q)) || (l.party_name && l.party_name.toLowerCase().includes(q));
+        const lType = l.lot_type || 'own_rough';
+        const matchT = (tFilter === 'all') || (lType === tFilter);
+        return matchQ && matchT;
+      });
       renderRoughTable(filtered);
     }
 

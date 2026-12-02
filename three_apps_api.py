@@ -266,9 +266,9 @@ def get_app1_lots(month: Optional[str] = None):
     conn = get_db()
     cursor = conn.cursor()
     if month and month != "all":
-        cursor.execute("SELECT * FROM rough_lots WHERE strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
     else:
-        cursor.execute("SELECT * FROM rough_lots ORDER BY id DESC")
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' ORDER BY id DESC")
     rows = cursor.fetchall()
     
     cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
@@ -379,9 +379,9 @@ def get_app2_lots(month: Optional[str] = None):
     conn = get_db()
     cursor = conn.cursor()
     if month and month != "all":
-        cursor.execute("SELECT * FROM rough_lots WHERE strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
     else:
-        cursor.execute("SELECT * FROM rough_lots ORDER BY id DESC")
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' ORDER BY id DESC")
     rows = cursor.fetchall()
     
     cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
@@ -1621,8 +1621,8 @@ def get_master_capital_breakdown():
     asset_rows = [dict(r) for r in cursor.fetchall()]
     fixed_assets_total = sum(a["amount"] for a in asset_rows)
     
-    # 2. REAL Rough Stock on Hand from App 2 ONLY (EXCLUDES App 1 Virtual/Assumed Lots!)
-    cursor.execute("SELECT * FROM rough_lots WHERE (COALESCE(is_real_app2, 0) = 1 OR actual_polish_carat > 0 OR status = 'ready') AND sold_status != 'sold' AND (status != 'transferred' OR status IS NULL)")
+    # 2. REAL Rough Stock on Hand from App 2 ONLY (EXCLUDES App 1 Virtual/Assumed Lots AND excludes Vepari Job-Work!)
+    cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' AND (COALESCE(is_real_app2, 0) = 1 OR actual_polish_carat > 0 OR status = 'ready') AND sold_status != 'sold' AND (status != 'transferred' OR status IS NULL)")
     rough_rows = [dict(r) for r in cursor.fetchall()]
     rough_on_hand_amount = sum(r.get("total_rough_amount") or 0.0 for r in rough_rows)
     rough_on_hand_carats = sum(r.get("rough_carat") or 0.0 for r in rough_rows)
@@ -1700,8 +1700,8 @@ def get_master_capital_breakdown():
         total_cash_in_hand, 2
     )
 
-    # 8b. Market Payables / Liabilities (ચૂકવવાનું બાકી દેવું: રફ પાર્ટી + બહારની ખરીદી + કારીગર બાકી)
-    cursor.execute("SELECT SUM(COALESCE(balance_amount, total_rough_amount)) as bal FROM rough_lots WHERE COALESCE(is_real_app2, 0) = 1 OR actual_polish_carat > 0 OR status IN ('ready', 'transferred')")
+    # 8b. Market Payables / Liabilities (ચૂકવવાનું બાકી દેવું: પોતાની રફ પાર્ટી + બહારની ખરીદી + કારીગર બાકી)
+    cursor.execute("SELECT SUM(COALESCE(balance_amount, total_rough_amount)) as bal FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' AND (COALESCE(is_real_app2, 0) = 1 OR actual_polish_carat > 0 OR status IN ('ready', 'transferred'))")
     rough_payable = round(float((cursor.fetchone()["bal"] or 0.0)), 2)
     cursor.execute("SELECT SUM(COALESCE(balance_amount, total_cost)) as bal FROM kv_inventory WHERE lot_id IS NULL AND LOWER(COALESCE(party_name, '')) NOT LIKE '%factory%' AND LOWER(COALESCE(party_name, '')) NOT LIKE '%shailesh%'")
     outside_polish_payable = round(float((cursor.fetchone()["bal"] or 0.0)), 2)
