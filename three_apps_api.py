@@ -2701,17 +2701,18 @@ def get_partner_profit(month: Optional[str] = None):
     sfilter = " AND strftime('%Y-%m', date) = ?" if month else ""
     kfilter = " AND strftime('%Y-%m', inward_date) = ?" if month else ""
 
-    cursor.execute(f"SELECT COALESCE(SUM(total_amount),0) AS gross, COALESCE(SUM(less_amount),0) AS less_total, COALESCE(SUM(grand_total),0) AS revenue, COALESCE(SUM(dalali_amount),0) AS dalali_total FROM sales_records WHERE 1=1{sfilter}", margs)
+    # Pre-Diwali settled profit = ₹8,85,530 (from 30 Nov baseline).
+    # Only count post-Diwali (date >= '2026-11-15') sales/COGS/kharcha so pre-Diwali sales without purchase rows don't inflate profit!
+    post_cutoff = "2026-11-15"
+    cursor.execute(f"SELECT COALESCE(SUM(total_amount),0) AS gross, COALESCE(SUM(less_amount),0) AS less_total, COALESCE(SUM(grand_total),0) AS revenue, COALESCE(SUM(dalali_amount),0) AS dalali_total FROM sales_records WHERE date >= ?{sfilter}", (post_cutoff, *margs))
     s = dict(cursor.fetchone())
 
-    cursor.execute(f"SELECT COALESCE(SUM(total_cost),0) AS c FROM kv_inventory WHERE 1=1{kfilter}", margs)
-    kv_total = cursor.fetchone()["c"] or 0
+    cursor.execute(f"SELECT COALESCE(SUM(total_cost),0) AS c, COALESCE(SUM(total_cost * CASE WHEN total_pcs > 0 THEN CAST(sold_pcs AS REAL)/total_pcs ELSE 0 END),0) AS cogs FROM kv_inventory WHERE inward_date >= ?{kfilter}", (post_cutoff, *margs))
+    krow = dict(cursor.fetchone())
+    kv_total = krow["c"] or 0
+    sold_cogs = krow["cogs"] or 0
 
-    cursor.execute(f"SELECT COALESCE(SUM(k.total_cost),0) AS kc, COALESCE(SUM(rl.total_rough_amount),0) AS rc FROM kv_inventory k JOIN rough_lots rl ON k.lot_id = rl.id WHERE 1=1" + (" AND strftime('%Y-%m', k.inward_date) = ?" if month else ""), margs)
-    frow = cursor.fetchone()
-    factory_income = round((frow["kc"] or 0) - (frow["rc"] or 0), 2)
-
-    cursor.execute(f"SELECT COALESCE(SUM(amount),0) AS c FROM rojmel WHERE COALESCE(app_scope,'factory')='factory' AND (type IN ('kharcho','kharch','manager_pagar') OR category LIKE '%kharch%' OR category LIKE '%pagar%'){sfilter}", margs)
+    cursor.execute(f"SELECT COALESCE(SUM(amount),0) AS c FROM rojmel WHERE date >= ? AND (type IN ('kharcho','kharch','manager_pagar') OR category LIKE '%kharch%' OR category LIKE '%pagar%'){sfilter}", (post_cutoff, *margs))
     factory_kharcha = cursor.fetchone()["c"] or 0
 
     cursor.execute(f"SELECT partner_name, party_name, amount FROM rojmel WHERE type IN ('upad','partner_upad'){sfilter}", margs)
@@ -2732,16 +2733,19 @@ def get_partner_profit(month: Optional[str] = None):
     cursor.execute(f"SELECT COALESCE(SUM(total_cost * CASE WHEN total_pcs > 0 THEN CAST(remaining_pcs AS REAL)/total_pcs ELSE 0 END),0) AS uchhina FROM kv_inventory WHERE 1=1{kfilter}", margs)
     uchhina_stock = cursor.fetchone()["uchhina"] or 0
 
-    # TOTAL PROFIT = sales (less katke) - dalali - purchase cost - kharcha
-    # (uchhina ka cost bhi purchase cost me kata he, to profit sirf bikne wali cheez ka he)
-    total_profit = round((s["revenue"] or 0) - (s["dalali_total"] or 0) - kv_total - factory_kharcha, 2)
+    pre_diwali_profit = 0.0 if (month and month < "2026-11") else 885530.0
+    post_profit = round((s["revenue"] or 0) - (s["dalali_total"] or 0) - sold_cogs - factory_kharcha, 2)
+    total_profit = round(pre_diwali_profit + post_profit, 2)
     SHARE = round(total_profit / 3.0, 2)  # teeno equal partner 33.33%
 
     conn.close()
     return {
         "month": month or "all_time",
         "sales": s,
+        "pre_diwali_profit": pre_diwali_profit,
+        "post_diwali_profit": post_profit,
         "purchase_cost_total": kv_total,
+        "sold_cogs": round(sold_cogs, 2),
         "factory_kharcha": factory_kharcha,
         "uchhina_stock_at_cost": round(uchhina_stock, 2),
         "total_profit": total_profit,
@@ -2751,7 +2755,7 @@ def get_partner_profit(month: Optional[str] = None):
             "pappa": {"share_pct": 33.33, "profit_share": SHARE, "upad": pappa_upad, "profit_after_upad": round(SHARE - pappa_upad, 2)}
         },
         "total_profit_all_partners": total_profit,
-        "split_note": "Teeno equal partner 33.33/33.33/33.33. Total profit = sales (LESS katke) - dalali - purchase cost - factory kharcha; uchhina ka cost bhi kata he (sirf bika hua mal profit banata he). Har partner ka UPAD uske apne section me se kat ke display hota he."
+        "split_note": "Pre-Diwali Settled Profit (₹8,85,530) + Post-Diwali Real Profit (Sales - Dalali - Sold COGS - Kharcha). Unsold stock cost bad nathi thay. Teeno equal 33.33% partner share, upad apne-apne hisse me se kat."
     }
 
 
