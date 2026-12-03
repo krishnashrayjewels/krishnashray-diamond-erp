@@ -2820,8 +2820,8 @@ def wipe_all_test_data(req: WipeTestDataRequest):
 
 APP5_DEFAULT_COMPANY = {
     "company_name": "KRISHNASHRAY JEWELS",
-    "address": "Rajeshwari Apt, Ground Floor, Limda Chowk, Jalalpore, Navsari-396445",
-    "gstin": "24AHIPG0232F1Z1",
+    "address": "FIRST FLOOR, OFFICE NO 8, KOHINOOR DIAMOND CENTER APT, LIMDACHOK, JALALPORE, NAVSARI, GUJARAT - 396445",
+    "gstin": "24AILPD6947Q1ZL",
     "state_name": "Gujarat",
     "state_code": "24",
     "phone": "",
@@ -2833,7 +2833,7 @@ APP5_DEFAULT_COMPANY = {
     "account_no": "07850200000363",
     "ifsc": "BARB0JALALP",
     "branch": "Jalalpore, Navsari",
-    "pan": "AHIPG0232F",
+    "pan": "AILPD6947Q",
     "declaration": "We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.",
 }
 
@@ -2914,16 +2914,49 @@ def _app5_int_words(n):
     return " ".join(out)
 
 
+def _app5_fmt_date(d):
+    if not d:
+        return ""
+    try:
+        from datetime import datetime as _dt
+        return _dt.strptime(str(d)[:10], "%Y-%m-%d").strftime("%d-%b-%y")
+    except Exception:
+        return d
+
+
 def _app5_amount_words(amount, currency_label="Rupees"):
-    neg = amount < 0
-    a = abs(round(amount or 0, 2))
-    whole = int(a)
-    paise = int(round((a - whole) * 100))
-    s = currency_label + " " + _app5_int_words(whole)
-    if paise:
-        s += " and Paise " + _app5_int_words(paise)
-    s += " Only"
-    return ("Minus " if neg else "") + s
+    def n2w(n):
+        ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+                "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"]
+        tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"]
+        def three(x):
+            w = []
+            if x >= 100:
+                w.append(ones[x // 100] + " Hundred")
+                x %= 100
+            if x >= 20:
+                w.append(tens[x // 10])
+                if x % 10:
+                    w.append(ones[x % 10])
+            elif x > 0:
+                w.append(ones[x])
+            return " ".join(w)
+        if n == 0:
+            return "Zero"
+        parts, scales = [], ["", "Thousand", "Million", "Billion"]
+        i = 0
+        while n > 0:
+            if n % 1000:
+                parts.append(three(n % 1000) + (" " + scales[i] if scales[i] else ""))
+            n //= 1000
+            i += 1
+        return " ".join(reversed(parts))
+    amt = round(float(amount or 0) + 1e-9, 2)
+    whole, frac = int(amt), int(round((amt - int(amt)) * 100))
+    s = n2w(whole) + " " + currency_label
+    if frac:
+        s += " and %s %s" % (n2w(frac), "Paises" if currency_label == "Rupees" else "Cents")
+    return s
 
 
 def _app5_num(v):
@@ -2970,6 +3003,8 @@ def _app5_compute(items, lut_used, igst_pct, cgst_pct, sgst_pct):
 
 
 def _app5_print_html(inv, company, copy_type="buyer"):
+    inv = dict(inv)
+    inv["invoice_date"] = _app5_fmt_date(inv.get("invoice_date"))
     t = inv.get("invoice_type", "gst")
     title = APP5_DOC_TITLES.get(t, "INVOICE")
     cur_label = inv.get("currency") or "INR"
@@ -3083,6 +3118,9 @@ Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFS Code : %s %s<br>Branch : %s
             company["bank_name"], company["account_no"], company["ifsc"], "", company.get("branch") or "",
             inv.get("notes") or company.get("declaration") or "", company["company_name"])
         body = body.replace("<th>Amount</th>", "<th>Amount" + show_cur + "</th>", 1)
+        if not (inv.get("buyer_gstin") or "").strip():
+            body = body.replace("GSTIN/UIN : <b></b><br>", "")
+            body = body.replace("State Name : </div>", "</div>")
         proforma_note = ""
         if t == "proforma":
             proforma_note = "<div class='c' style='margin-top:4px'>This is a PROFORMA INVOICE and not a tax invoice. Prices valid as per quoted terms.</div>"
@@ -3355,6 +3393,70 @@ def print_app5_invoice(inv_id: int, copy: Optional[str] = None):
     company = _app5_company_row()
     from fastapi.responses import HTMLResponse
     return HTMLResponse(_app5_print_html(inv, company, copy or inv.get("copy_type") or "buyer"))
+
+
+class App5InvoiceUpdate(BaseModel):
+    invoice_type: Optional[str] = None
+    invoice_no: Optional[str] = None
+    invoice_date: Optional[str] = None
+    copy_type: Optional[str] = None
+    buyer_name: Optional[str] = None
+    buyer_address: Optional[str] = None
+    buyer_gstin: Optional[str] = None
+    buyer_state: Optional[str] = None
+    consignee_name: Optional[str] = None
+    consignee_address: Optional[str] = None
+    currency: Optional[str] = None
+    exchange_rate: Optional[float] = None
+    port_loading: Optional[str] = None
+    port_discharge: Optional[str] = None
+    final_destination: Optional[str] = None
+    delivery_terms: Optional[str] = None
+    payment_terms: Optional[str] = None
+    country_origin: Optional[str] = None
+    marks_pkg: Optional[str] = None
+    no_kind_pkg: Optional[str] = None
+    buyer_order: Optional[str] = None
+    other_refs: Optional[str] = None
+    dispatch_doc: Optional[str] = None
+    delivery_note: Optional[str] = None
+    dispatched_through: Optional[str] = None
+    destination: Optional[str] = None
+    lut_used: Optional[bool] = None
+    igst_pct: Optional[float] = None
+    cgst_pct: Optional[float] = None
+    sgst_pct: Optional[float] = None
+    items: Optional[List[dict]] = None
+    notes: Optional[str] = None
+
+
+@router.patch("/api/app5/invoices/{inv_id}")
+def update_app5_invoice(inv_id: int, req: App5InvoiceUpdate):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM app5_invoices WHERE id=?", (inv_id,))
+    row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    lut = bool(req.lut_used) if req.lut_used is not None else bool(row["lut_used"])
+    ig = req.igst_pct if req.igst_pct is not None else (row["igst_pct"] or 0)
+    cg = req.cgst_pct if req.cgst_pct is not None else (row["cgst_pct"] or 0)
+    sg = req.sgst_pct if req.sgst_pct is not None else (row["sgst_pct"] or 0)
+    items = [dict(x) for x in req.items] if req.items is not None else json.loads(row["items_json"] or "[]")
+    tot = _app5_compute(items, lut, ig, cg, sg)
+    sets = {"items_json": json.dumps(items, ensure_ascii=False), "totals_json": json.dumps(tot),
+            "lut_used": 1 if lut else 0, "igst_pct": ig, "cgst_pct": cg, "sgst_pct": sg, "is_edited": 1}
+    for f in APP5_TEXT_FIELDS:
+        v = getattr(req, f, None)
+        if v is not None:
+            sets[f] = v
+    if req.exchange_rate is not None:
+        sets["exchange_rate"] = req.exchange_rate
+    q = ", ".join("%s=?" % k2 for k2 in sets)
+    cur.execute("UPDATE app5_invoices SET %s WHERE id=?" % q, list(sets.values()) + [inv_id])
+    conn.commit()
+    conn.close()
+    return {"status": "success", "invoice": _app5_invoice_get(inv_id)}
 
 
 @router.post("/api/app5/preview")
