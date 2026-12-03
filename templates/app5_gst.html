@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App 5 · GST & Export Documents — Krishnashray Jewels</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh;padding:14px}
+a{color:#93c5fd;text-decoration:none}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.top h1{font-size:20px;color:#fff}
+.badge{background:#1e3a8a;color:#bfdbfe;padding:4px 10px;border-radius:8px;font-size:12px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:14px}
+.card h2{font-size:15px;color:#fbbf24;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.f label{display:block;font-size:11px;color:#94a3b8;margin-bottom:3px}
+input,select,textarea{width:100%;background:#0f172a;border:1px solid #475569;color:#e2e8f0;border-radius:8px;padding:7px 9px;font-size:13px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#6366f1}
+textarea{min-height:52px;resize:vertical}
+button{background:#4f46e5;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer}
+button:hover{background:#6366f1}
+button.ghost{background:#334155;color:#e2e8f0}
+button.green{background:#059669}
+button:disabled{opacity:.5;cursor:not-allowed}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{background:#334155}
+.tabs button.on{background:#4f46e5}
+table.items{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+table.items th{background:#0f172a;color:#94a3b8;font-size:10px;padding:5px;border:1px solid #334155}
+table.items td{border:1px solid #334155;padding:3px}
+table.items input{border:none;border-radius:0;padding:5px;background:transparent;font-size:12px}
+.totline{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px}
+.totline b{color:#34d399}
+.hidden{display:none}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.saved table{width:100%;border-collapse:collapse;font-size:12px}
+.saved th{background:#0f172a;color:#94a3b8;font-size:10px;padding:6px;border:1px solid #334155;text-align:left}
+.saved td{border:1px solid #334155;padding:6px}
+.msg{font-size:12px;color:#fca5a5;margin-top:6px;min-height:16px}
+.ok{color:#34d399}
+.small{font-size:11px;color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="/portfolio">← Portfolio</a>
+  <h1>App 5 · GST & Export Documents</h1>
+  <span class="badge">GST Tax Invoice · Export Invoice (LUT) · Packing List · Proforma</span>
+</div>
+
+<div class="card">
+  <h2>Company Details (invoice pe chhapegi)</h2>
+  <div class="grid" id="companyGrid"></div>
+  <div class="row" style="margin-top:10px">
+    <button onclick="saveCompany()">Save Company Details</button>
+    <span id="companyMsg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="tabs" id="typeTabs">
+    <button class="on" data-t="gst">GST Tax Invoice</button>
+    <button data-t="export">Export Invoice</button>
+    <button data-t="packing">Packing List</button>
+    <button data-t="proforma">Proforma Invoice</button>
+  </div>
+
+  <div class="row" style="margin-bottom:8px">
+    <button class="ghost" onclick="openApp4Import()">⬇ App 4 ki sale se import</button>
+    <select id="salePick" class="hidden" style="max-width:420px" onchange="fillFromSale()"></select>
+  </div>
+
+  <div class="grid">
+    <div class="f"><label>Invoice No. (khali chhodo = auto)</label><input id="invoiceNo"></div>
+    <div class="f"><label>Date</label><input id="invoiceDate" type="date"></div>
+    <div class="f exp"><label>Copy / Ke liye</label>
+      <select id="copyType"><option value="customs">FOR CUSTOMS</option><option value="buyer">FOR BUYER</option><option value="bank">FOR BANK</option><option value="transporter">ORIGINAL FOR TRANSPORTER</option></select>
+    </div>
+    <div class="f gstf"><label>Buyer (Bill to)</label><input id="buyerName"></div>
+    <div class="f gstf"><label>Buyer Address</label><input id="buyerAddress"></div>
+    <div class="f gstf"><label>Buyer GSTIN/UIN</label><input id="buyerGstin"></div>
+    <div class="f gstf"><label>Buyer State</label><input id="buyerState" placeholder="Gujarat, Code 24"></div>
+    <div class="f expf"><label>Consignee (Export)</label><input id="consigneeName"></div>
+    <div class="f expf"><label>Consignee Address + Country</label><input id="consigneeAddress"></div>
+    <div class="f expf"><label>Currency</label>
+      <select id="currency"><option>USD</option><option>EUR</option><option>AED</option><option>INR</option></select>
+    </div>
+    <div class="f expf"><label>Exchange Rate (1 USD = ? INR)</label><input id="exchangeRate" type="number" step="0.01" value="88.00"></div>
+    <div class="f expf"><label>Port of Loading</label><input id="portLoading" placeholder="Ahmedabad Airport / SACHA"></div>
+    <div class="f expf"><label>Port of Discharge</label><input id="portDischarge"></div>
+    <div class="f expf"><label>Final Destination</label><input id="finalDestination"></div>
+    <div class="f"><label>Terms of Delivery</label><input id="deliveryTerms" placeholder="FOB / CIF"></div>
+    <div class="f"><label>Mode/Terms of Payment</label><input id="paymentTerms"></div>
+    <div class="f expf"><label>Marks & Numbers</label><input id="marksPkg"></div>
+    <div class="f expf"><label>No. & Kind of Packages</label><input id="noKindPkg"></div>
+    <div class="f"><label>Buyer's Order No.</label><input id="buyerOrder"></div>
+    <div class="f"><label>Reference No. & Date</label><input id="otherRefs"></div>
+    <div class="f gstf"><label>Dispatch Doc No.</label><input id="dispatchDoc"></div>
+    <div class="f gstf"><label>Delivery Note Date</label><input id="deliveryNote"></div>
+    <div class="f gstf"><label>Dispatched Through</label><input id="dispatchedThrough"></div>
+    <div class="f gstf"><label>Destination</label><input id="destination"></div>
+    <div class="f expf"><label>Export under LUT (0% IGST)</label>
+      <select id="lutUsed"><option value="1">YES — LUT (0% IGST)</option><option value="0">NO — IGST lagu</option></select>
+    </div>
+    <div class="f gstf" id="cgstBox"><label>CGST %</label><input id="cgstPct" type="number" step="0.001" value="0.125"></div>
+    <div class="f gstf" id="sgstBox"><label>SGST %</label><input id="sgstPct" type="number" step="0.001" value="0.125"></div>
+    <div class="f expf" id="igstBox"><label>IGST % (jab LUT nahi)</label><input id="igstPct" type="number" step="0.001" value="0.25"></div>
+    <div class="f" style="grid-column:1/-1"><label>Notes / Extra Declaration</label><textarea id="notes"></textarea></div>
+  </div>
+
+  <h2 style="margin-top:14px">Items</h2>
+  <table class="items" id="itemsTable">
+    <thead><tr>
+      <th style="width:34%">Description</th><th style="width:11%">HSN/SAC</th>
+      <th style="width:10%">Pieces</th><th style="width:10%">Carats</th>
+      <th style="width:9%">Rate</th><th style="width:7%">per</th>
+      <th style="width:8%">Less %</th><th style="width:11%">Amount</th><th></th>
+    </tr></thead>
+    <tbody id="itemsBody"></tbody>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <button class="ghost" onclick="addItem()">+ Item add karo</button>
+  </div>
+
+  <div class="totline">
+    <span>Taxable: <b id="tTaxable">0.00</b></span>
+    <span>CGST: <b id="tCgst">0.00</b></span>
+    <span>SGST: <b id="tSgst">0.00</b></span>
+    <span>IGST: <b id="tIgst">0.00</b></span>
+    <span>GRAND: <b id="tGrand">0.00</b> <span id="curLabel" class="small"></span></span>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <button onclick="saveInvoice(true)">Save + Print kholo</button>
+    <button class="ghost" onclick="previewInvoice()">Preview (save nahi hoga)</button>
+    <span id="invMsg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card saved">
+  <h2>Saved Documents</h2>
+  <div id="savedWrap"><table><thead><tr><th>ID</th><th>Type</th><th>No.</th><th>Date</th><th>Buyer / Consignee</th><th>Grand</th><th>Print</th></tr></thead><tbody id="savedBody"></tbody></table></div>
+</div>
+
+<script>
+let DOC = "gst", COMPANY = {}, SAVED = [], SALES = [];
+
+const F = id => document.getElementById(id);
+const CLS = {gst:["gstf"], export:["expf"], packing:["expf"], proforma:["gstf"]};
+
+function num(v){return (parseFloat(v)||0).toFixed(2)}
+
+async function api(u, opt){const r = await fetch(u, opt); if(!r.ok){throw new Error(await r.text())} return r;}
+
+async function loadCompany(){
+  const r = await fetch("/api/app5/company"); COMPANY = await r.json();
+  const fields = ["company_name","address","gstin","state_name","state_code","phone","email","iec","lut_no","lut_date","bank_name","account_no","ifsc","branch","pan","declaration"];
+  let h = "";
+  fields.forEach(f=>{
+    h += '<div class="f"><label>'+f.replace(/_/g," ")+'</label><input id="co_'+f+'" value="'+(COMPANY[f]||"")+'"></div>';
+  });
+  F("companyGrid").innerHTML = h;
+}
+
+async function saveCompany(){
+  const fields = ["company_name","address","gstin","state_name","state_code","phone","email","iec","lut_no","lut_date","bank_name","account_no","ifsc","branch","pan","declaration"];
+  const body = {};
+  fields.forEach(f=>{body[f] = F("co_"+f).value});
+  try{
+    await api("/api/app5/company",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    F("companyMsg").innerHTML = '<span class="ok">saved</span>';
+  }catch(e){F("companyMsg").innerText = "save fail: " + e.message}
+}
+
+function setDoc(t){
+  DOC = t;
+  document.querySelectorAll("#typeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
+  const exp = (t==="export"||t==="packing");
+  document.querySelectorAll(".expf").forEach(e=>e.classList.toggle("hidden",!exp));
+  document.querySelectorAll(".gstf").forEach(e=>e.classList.toggle("hidden",exp));
+  recalc();
+}
+
+function addItem(d){
+  d = d||{};
+  const tr = document.createElement("tr");
+  tr.innerHTML = '<td><input class="i-desc" value="'+(d.desc||"")+'" placeholder="NATURAL POLISHED DIAMONDS"></td>'+
+    '<td><input class="i-hsn" value="'+(d.hsn||"")+'" placeholder="7102 31 00"></td>'+
+    '<td><input class="i-qty" type="number" step="1" value="'+(d.qty||"")+'"></td>'+
+    '<td><input class="i-car" type="number" step="0.01" value="'+(d.carats||"")+'"></td>'+
+    '<td><input class="i-rate" type="number" step="0.01" value="'+(d.rate||"")+'"></td>'+
+    '<td><input class="i-per" value="'+(d.per||"")+'" placeholder="CTS/NOS"></td>'+
+    '<td><input class="i-less" type="number" step="0.01" value="'+(d.less_pct||"")+'"></td>'+
+    '<td class="i-amt r" style="text-align:right;padding:5px">0.00</td>'+
+    '<td><button class="ghost" style="padding:3px 8px" onclick="this.closest(\'tr\').remove();recalc()">✕</button></td>';
+  F("itemsBody").appendChild(tr);
+  tr.querySelectorAll("input").forEach(i=>i.addEventListener("input",recalc));
+}
+
+function collectItems(){
+  const out = [];
+  document.querySelectorAll("#itemsBody tr").forEach(tr=>{
+    const g = c => tr.querySelector("."+c).value;
+    const it = {desc:g("i-desc"),hsn:g("i-hsn"),qty:parseFloat(g("i-qty"))||0,carats:parseFloat(g("i-car"))||0,
+      rate:parseFloat(g("i-rate"))||0,per:g("i-per"),less_pct:parseFloat(g("i-less"))||0};
+    if(it.desc||it.rate) out.push(it);
+  });
+  return out;
+}
+
+function invBody(){
+  const items = collectItems();
+  const b = {
+    invoice_type: DOC, invoice_no: F("invoiceNo").value.trim(), invoice_date: F("invoiceDate").value,
+    copy_type: F("copyType").value,
+    buyer_name: F("buyerName").value, buyer_address: F("buyerAddress").value, buyer_gstin: F("buyerGstin").value, buyer_state: F("buyerState").value,
+    consignee_name: F("consigneeName").value, consignee_address: F("consigneeAddress").value,
+    currency: F("currency").value, exchange_rate: parseFloat(F("exchangeRate").value)||1,
+    port_loading: F("portLoading").value, port_discharge: F("portDischarge").value, final_destination: F("finalDestination").value,
+    delivery_terms: F("deliveryTerms").value, payment_terms: F("paymentTerms").value,
+    marks_pkg: F("marksPkg").value, no_kind_pkg: F("noKindPkg").value,
+    buyer_order: F("buyerOrder").value, other_refs: F("otherRefs").value,
+    dispatch_doc: F("dispatchDoc").value, delivery_note: F("deliveryNote").value,
+    dispatched_through: F("dispatchedThrough").value, destination: F("destination").value,
+    lut_used: F("lutUsed").value==="1",
+    igst_pct: parseFloat(F("igstPct").value)||0, cgst_pct: parseFloat(F("cgstPct").value)||0, sgst_pct: parseFloat(F("sgstPct").value)||0,
+    items: items, notes: F("notes").value
+  };
+  return b;
+}
+
+function recalc(){
+  const exp = (DOC==="export"||DOC==="packing");
+  document.getElementById("curLabel").innerText = exp ? F("currency").value : "₹";
+  let taxable=0;
+  document.querySelectorAll("#itemsBody tr").forEach(tr=>{
+    const rate=parseFloat(tr.querySelector(".i-rate").value)||0;
+    const base=rate*(parseFloat(tr.querySelector(".i-car").value)||parseFloat(tr.querySelector(".i-qty").value)||0);
+    const lp=parseFloat(tr.querySelector(".i-less").value)||0;
+    const amt=base-base*lp/100;
+    tr.querySelector(".i-amt").innerText=amt.toFixed(2);
+    taxable+=amt;
+  });
+  const cg=exp?0:taxable*(parseFloat(F("cgstPct").value)||0)/100;
+  const sg=exp?0:taxable*(parseFloat(F("sgstPct").value)||0)/100;
+  const ig=exp?(F("lutUsed").value==="1"?0:taxable*(parseFloat(F("igstPct").value)||0)/100):0;
+  F("tTaxable").innerText=taxable.toFixed(2);F("tCgst").innerText=cg.toFixed(2);
+  F("tSgst").innerText=sg.toFixed(2);F("tIgst").innerText=ig.toFixed(2);
+  F("tGrand").innerText=(taxable+cg+sg+ig).toFixed(2);
+}
+
+async function previewInvoice(){
+  try{
+    const r = await api("/api/app5/preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(invBody())});
+    const blob = await r.blob();
+    window.open(URL.createObjectURL(blob),"_blank");
+    F("invMsg").innerHTML='<span class="ok">preview khuli (save nahi hua)</span>';
+  }catch(e){F("invMsg").innerText="preview fail: "+e.message}
+}
+
+async function saveInvoice(openPrint){
+  try{
+    const r = await api("/api/app5/invoices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(invBody())});
+    const d = await r.json();
+    const inv = d.invoice;
+    F("invMsg").innerHTML='<span class="ok">SAVED: '+inv.invoice_no+' (id '+inv.id+') grand '+num(inv.totals_json?JSON.parse(inv.totals_json).grand:0)+'</span>';
+    loadSaved();
+    if(openPrint) window.open("/api/app5/invoices/"+inv.id+"/print","_blank");
+  }catch(e){F("invMsg").innerText="save fail: "+e.message}
+}
+
+async function loadSaved(){
+  const r = await fetch("/api/app5/invoices"); const d = await r.json(); SAVED = d.invoices||[];
+  let h="";
+  SAVED.forEach(v=>{
+    let grand="";try{grand=num(JSON.parse(v.totals_json).grand)}catch(e){}
+    h += "<tr><td>"+v.id+"</td><td>"+v.invoice_type+"</td><td><b>"+v.invoice_no+"</b></td><td>"+v.invoice_date+"</td><td>"+
+      (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td><a target='_blank' href='/api/app5/invoices/"+v.id+"/print'>print</a></td></tr>";
+  });
+  F("savedBody").innerHTML = h || "<tr><td colspan='7' class='small'>koi document saved nahi</td></tr>";
+}
+
+async function openApp4Import(){
+  const sel = F("salePick");
+  if(sel.classList.contains("hidden")){
+    const r = await fetch("/api/app4/sales"); const d = await r.json(); SALES = d.sales||d||[];
+    let h = "<option value=''>— sale chuno —</option>";
+    SALES.forEach(s=>{h += "<option value='"+s.id+"'>"+s.id+" | "+s.date+" | "+(s.customer_party||"")+" | grand "+num(s.grand_total)+"</option>"});
+    sel.innerHTML=h; sel.classList.remove("hidden");
+  } else { sel.classList.add("hidden"); }
+}
+
+function fillFromSale(){
+  const id = F("salePick").value; if(!id) return;
+  const s = SALES.find(x=>String(x.id)===id); if(!s) return;
+  F("buyerName").value = s.customer_party||"";
+  F("invoiceDate").value = s.date||"";
+  F("buyerGstin").value = ""; F("buyerState").value = "Gujarat, Code 24";
+  F("buyerOrder").value = "App4 Sale #"+s.id;
+  const body = F("itemsBody"); body.innerHTML="";
+  addItem({desc:"NATURAL POLISHED DIAMONDS", hsn:"7102 31 00", carats:s.carats||s.billed_carats||"", rate:s.rate_per_carat||s.rate||"", per:"CTS"});
+  if(s.broker_name) F("otherRefs").value = "Broker: "+s.broker_name;
+  recalc();
+}
+
+document.querySelectorAll("#typeTabs button").forEach(b=>b.addEventListener("click",()=>setDoc(b.dataset.t)));
+["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("input",recalc));
+["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("change",recalc));
+loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); });
+</script>
+</body>
+</html>

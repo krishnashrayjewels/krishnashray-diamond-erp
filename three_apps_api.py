@@ -2809,3 +2809,527 @@ def wipe_all_test_data(req: WipeTestDataRequest):
     log_audit(req.user_name or "Fo (Assistant)", "WIPE", "all_test_data", "-",
               f"GO-LIVE WIPE: all test data deleted. {deleted}")
     return {"status": "success", "message": "All test data wiped. App is clean for live use.", "deleted": deleted}
+
+# =========================================
+# APP 5: GST & EXPORT DOCUMENTS (added Dec 3 2026)
+# Formats: Krishnashray Jewels GST Tax Invoice (Tally-style, per
+# "INVOICE KRISHNASHRAY JEWELS 4 (2).pdf" on Drive) + GJEPC export
+# documents (export invoice buyer/customs copies, with/without LUT,
+# packing list, proforma). Read-only reuse of App 4 sales.
+# =========================================
+
+APP5_DEFAULT_COMPANY = {
+    "company_name": "KRISHNASHRAY JEWELS",
+    "address": "Rajeshwari Apt, Ground Floor, Limda Chowk, Jalalpore, Navsari-396445",
+    "gstin": "24AHIPG0232F1Z1",
+    "state_name": "Gujarat",
+    "state_code": "24",
+    "phone": "",
+    "email": "krishnashrayjewels@gmail.com",
+    "iec": "",
+    "lut_no": "",
+    "lut_date": "",
+    "bank_name": "BANK OF BARODA",
+    "account_no": "07850200000363",
+    "ifsc": "BARB0JALALP",
+    "branch": "Jalalpore, Navsari",
+    "pan": "AHIPG0232F",
+    "declaration": "We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.",
+}
+
+APP5_DOC_TITLES = {"gst": "TAX INVOICE", "export": "EXPORT INVOICE", "packing": "PACKING LIST", "proforma": "PROFORMA INVOICE"}
+APP5_NO_PREFIX = {"gst": "GJ/25-26/", "export": "EXP/25-26/", "packing": "PL/25-26/", "proforma": "PR/25-26/"}
+
+
+def _app5_ensure_tables():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute('''CREATE TABLE IF NOT EXISTS app5_company (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        company_name TEXT, address TEXT, gstin TEXT, state_name TEXT, state_code TEXT,
+        phone TEXT, email TEXT, iec TEXT, lut_no TEXT, lut_date TEXT,
+        bank_name TEXT, account_no TEXT, ifsc TEXT, branch TEXT, pan TEXT,
+        declaration TEXT, updated_at TEXT)''')
+    cur.execute('''CREATE TABLE IF NOT EXISTS app5_invoices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        invoice_type TEXT, invoice_no TEXT, invoice_date TEXT, copy_type TEXT,
+        buyer_name TEXT, buyer_address TEXT, buyer_gstin TEXT, buyer_state TEXT,
+        consignee_name TEXT, consignee_address TEXT,
+        currency TEXT, exchange_rate REAL,
+        port_loading TEXT, port_discharge TEXT, final_destination TEXT,
+        delivery_terms TEXT, payment_terms TEXT, country_origin TEXT,
+        marks_pkg TEXT, no_kind_pkg TEXT,
+        buyer_order TEXT, other_refs TEXT, dispatch_doc TEXT, delivery_note TEXT,
+        dispatched_through TEXT, destination TEXT,
+        lut_used INTEGER DEFAULT 0,
+        igst_pct REAL DEFAULT 0, cgst_pct REAL DEFAULT 0, sgst_pct REAL DEFAULT 0,
+        items_json TEXT, totals_json TEXT, notes TEXT,
+        created_by TEXT, created_at TEXT, is_edited INTEGER DEFAULT 0)''')
+    conn.commit()
+    conn.close()
+
+
+def _app5_company_row():
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM app5_company LIMIT 1")
+    row = cur.fetchone()
+    if row:
+        out = dict(row)
+    else:
+        out = dict(APP5_DEFAULT_COMPANY)
+        cur.execute('''INSERT INTO app5_company
+            (company_name,address,gstin,state_name,state_code,phone,email,iec,lut_no,lut_date,
+             bank_name,account_no,ifsc,branch,pan,declaration,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+            (out["company_name"], out["address"], out["gstin"], out["state_name"], out["state_code"],
+             out["phone"], out["email"], out["iec"], out["lut_no"], out["lut_date"],
+             out["bank_name"], out["account_no"], out["ifsc"], out["branch"], out["pan"],
+             out["declaration"], datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+        conn.commit()
+    conn.close()
+    return out
+
+
+_W_ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+           "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"]
+_W_TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"]
+
+
+def _app5_int_words(n):
+    if n == 0:
+        return "Zero"
+    out = []
+    for val, name in [(10**9, "Billion"), (10**6, "Million"), (10**3, "Thousand"), (100, "Hundred")]:
+        if n >= val:
+            out.append(_app5_int_words(n // val) + " " + name)
+            n %= val
+    if n > 0:
+        if n < 20:
+            out.append(_W_ONES[n])
+        else:
+            t, o = n // 10, n % 10
+            out.append(_W_TENS[t] + ((" " + _W_ONES[o]) if o else ""))
+    return " ".join(out)
+
+
+def _app5_amount_words(amount, currency_label="Rupees"):
+    neg = amount < 0
+    a = abs(round(amount or 0, 2))
+    whole = int(a)
+    paise = int(round((a - whole) * 100))
+    s = currency_label + " " + _app5_int_words(whole)
+    if paise:
+        s += " and Paise " + _app5_int_words(paise)
+    if currency_label in ("Rupees", "INR"):
+        s += " Only"
+    return ("Minus " if neg else "") + s
+
+
+def _app5_num(v):
+    try:
+        f = float(v or 0)
+        return f"{f:,.2f}"
+    except Exception:
+        return "0.00"
+
+
+def _app5_compute(items, lut_used, igst_pct, cgst_pct, sgst_pct):
+    taxable = 0.0
+    for it in items:
+        base = float(it.get("rate") or 0) * float(it.get("qty") or it.get("carats") or 0)
+        lp = float(it.get("less_pct") or 0)
+        amt = base - (base * lp / 100.0)
+        it["amount"] = round(amt, 2)
+        taxable += amt
+    taxable = round(taxable, 2)
+    cg = round(taxable * (cgst_pct or 0) / 100.0, 2)
+    sg = round(taxable * (sgst_pct or 0) / 100.0, 2)
+    ig = 0.0 if lut_used else round(taxable * (igst_pct or 0) / 100.0, 2)
+    grand = round(taxable + cg + sg + ig, 2)
+    return {"taxable": taxable, "cgst": cg, "sgst": sg, "igst": ig, "grand": grand,
+            "total_tax": round(cg + sg + ig, 2)}
+
+
+def _app5_print_html(inv, company, copy_type="buyer"):
+    t = inv.get("invoice_type", "gst")
+    title = APP5_DOC_TITLES.get(t, "INVOICE")
+    cur_label = inv.get("currency") or "INR"
+    fx = float(inv.get("exchange_rate") or 1.0)
+    items = json.loads(inv.get("items_json") or "[]")
+    tot = json.loads(inv.get("totals_json") or "{}")
+    grand = float(tot.get("grand") or 0)
+    taxable = float(tot.get("taxable") or 0)
+    copy_note = ""
+    copy_label = ""
+    if t == "export":
+        cmap = {"customs": "FOR CUSTOMS", "buyer": "FOR BUYER", "bank": "FOR BANK", "transporter": "ORIGINAL FOR TRANSPORTER"}
+        copy_label = cmap.get(copy_type, "FOR CUSTOMS")
+        copy_note = "<tr><td colspan='%d' style='border:none;text-align:right;font-weight:bold;'>%s</td></tr>" % (0, copy_label)
+    css = """
+@page { size: A4; margin: 10mm; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color:#000; margin:0; }
+.doc { max-width: 190mm; margin: 0 auto; }
+table { width: 100%; border-collapse: collapse; }
+td, th { border: 1px solid #000; padding: 3px 5px; vertical-align: top; }
+th { background: #efefef; text-align: center; font-size: 10px; }
+.nb td, .nb th { border: none; padding: 1px 3px; }
+.r { text-align: right; } .c { text-align: center; }
+.big { font-size: 15px; font-weight: bold; letter-spacing: 1px; }
+.small { font-size: 9px; }
+.toolbar { position: fixed; top: 6px; right: 6px; }
+.toolbar button { padding: 6px 14px; font-size: 13px; cursor: pointer; }
+@media print { .toolbar { display: none; } }
+"""
+    rows_html = ""
+    for i, it in enumerate(items, 1):
+        per = it.get("per") or ("CTS" if it.get("carats") else "NOS")
+        qty = _app5_num(it.get("carats") or it.get("qty"))
+        rows_html += ("<tr><td class='c'>%d</td><td>%s</td><td class='c'>%s</td><td class='r'>%s</td>"
+                      "<td class='c'>%s</td><td class='c'>%s</td><td class='r'>%s</td></tr>") % (
+            i, (it.get("desc") or "").replace("<", "&lt;"), (it.get("hsn") or ""), qty,
+            _app5_num(it.get("rate")), per, _app5_num(it.get("amount")))
+    rows_html += "<tr><td colspan='6' class='r'><b>Total</b></td><td class='r'><b>%s</b></td></tr>" % _app5_num(taxable)
+
+    if t in ("gst", "proforma"):
+        words = _app5_amount_words(grand, "Rupees")
+        tax_words = _app5_amount_words(tot.get("total_tax") or 0, "Rupees")
+        cg, sg = float(tot.get("cgst") or 0), float(tot.get("sgst") or 0)
+        cgst_pct, sgst_pct = float(inv.get("cgst_pct") or 0), float(inv.get("sgst_pct") or 0)
+        tax_rows = ("<tr><th rowspan='2'>HSN/SAC</th><th rowspan='2'>Taxable<br>Value</th>"
+                    "<th colspan='2'>Central Tax</th><th colspan='2'>State Tax</th><th rowspan='2'>Total</th></tr>"
+                    "<tr><th>Rate</th><th>Amount</th><th>Rate</th><th>Amount</th></tr>")
+        for it in items:
+            tax_rows += ("<tr><td class='c'>%s</td><td class='r'>%s</td><td class='c'>%s%%</td><td class='r'>%s</td>"
+                         "<td class='c'>%s%%</td><td class='r'>%s</td><td class='r'>%s</td></tr>") % (
+                (it.get("hsn") or ""), _app5_num(it.get("amount")), cgst_pct, _app5_num((it.get("amount") or 0) * cgst_pct / 100),
+                sgst_pct, _app5_num((it.get("amount") or 0) * sgst_pct / 100), _app5_num((it.get("amount") or 0) * (cgst_pct + sgst_pct) / 100))
+        tax_rows += ("<tr><th colspan='2' class='r'>Total</th><th class='c'>%s%%</th><th class='r'>%s</th>"
+                     "<th class='c'>%s%%</th><th class='r'>%s</th><th class='r'>%s</th></tr>") % (
+            cgst_pct, _app5_num(cg), sgst_pct, _app5_num(sg), _app5_num(cg + sg))
+        body = """
+<table class='nb'><tr>
+<td style='width:55%%'><div class='big'>%s</div>%s<br>
+GSTIN/UIN : <b>%s</b><br>State Name : %s, Code : %s<br>
+Contact : %s<br>E-Mail : %s
+<div style='margin-top:6px'><b>Buyer (Bill to)</b><br><b>%s</b><br>%s<br>
+GSTIN/UIN : <b>%s</b><br>State Name : %s</div></td>
+<td style='width:45%%'><div class='c big'>%s</div>
+<table class='nb'><tr><td>Invoice No.<br><b>%s</b></td><td>Dated<br><b>%s</b></td></tr>
+<tr><td>Dispatch Doc No.<br>%s</td><td>Delivery Note Date<br>%s</td></tr>
+<tr><td>Buyer's Order No.<br>%s</td><td>Reference No. &amp; Date<br>%s</td></tr>
+<tr><td>Dispatched through<br>%s</td><td>Destination<br>%s</td></tr>
+<tr><td>Terms of Delivery<br>%s</td><td>Mode/Terms of Payment<br>%s</td></tr>
+<tr><td colspan='2'>Other References<br>%s</td></tr></table></td>
+</tr></table>
+<table><tr><th>Sl<br>No.</th><th>Description of Goods</th><th>HSN/SAC</th><th>Quantity</th><th>Rate</th><th>per</th><th>Amount</th></tr>
+%s</table>
+<table class='nb'><tr><td><b>Amount Chargeable (in words)</b><br>%s</td></tr></table>
+<table><tr>%s</tr></table>
+<table class='nb'><tr><td><b>Tax Amount (in words) :</b> %s</td></tr></table>
+<table class='nb'><tr>
+<td style='width:55%%'><b>Company's Bank Details</b><br>
+Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFS Code : %s %s<br>Branch : %s
+<div style='margin-top:5px'><b>Declaration</b><br>%s</div></td>
+<td style='width:45%%' class='r'><div style='margin-top:40px'>for <b>%s</b><br><br><br>
+<b>Authorised Signatory</b></div><div class='r small'>E. &amp; O.E</div></td>
+</tr></table>
+""" % (company["company_name"], company["address"], company["gstin"], company["state_name"], company["state_code"],
+            company.get("phone") or "-", company.get("email") or "-",
+            inv.get("buyer_name") or "", inv.get("buyer_address") or "", inv.get("buyer_gstin") or "", inv.get("buyer_state") or "",
+            title, inv.get("invoice_no") or "", inv.get("invoice_date") or "",
+            inv.get("dispatch_doc") or "", inv.get("delivery_note") or "", inv.get("buyer_order") or "", inv.get("other_refs") or "",
+            inv.get("dispatched_through") or "", inv.get("destination") or "", inv.get("delivery_terms") or "", inv.get("payment_terms") or "",
+            inv.get("other_refs") or "",
+            rows_html, words, tax_rows, tax_words,
+            company["bank_name"], company["account_no"], company["ifsc"], "", company.get("branch") or "",
+            inv.get("notes") or company.get("declaration") or "", company["company_name"])
+        proforma_note = ""
+        if t == "proforma":
+            proforma_note = "<div class='c' style='margin-top:4px'>This is a PROFORMA INVOICE and not a tax invoice. Prices valid as per quoted terms.</div>"
+        html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>%s %s</title><style>%s</style></head><body><div class='toolbar'><button onclick='window.print()'>Print / Save PDF</button></div><div class='doc'>%s%s</div></body></html>" % (title, inv.get("invoice_no") or "", css, body, proforma_note)
+        return html
+
+    # export / packing
+    if t == "export":
+        lut_block = ("<table class='nb'><tr><td><b>Declaration (Export under LUT):</b><br>"
+                     "We declare that this invoice has been prepared without any deduction on account of IGST under "
+                     "Letter of Undertaking No. %s dated %s. Supply is meant for export under LUT without payment of IGST."
+                     "</td></tr></table>" % (company.get("lut_no") or "________", company.get("lut_date") or "________")
+                     ) if inv.get("lut_used") else (
+            "<table class='nb'><tr><td><b>IGST @ %s%% :</b> %s %s (INR %s)</td></tr></table>" % (
+                inv.get("igst_pct") or 0, cur_label, _app5_num(tot.get("igst") or 0), _app5_num((tot.get("igst") or 0) * fx)))
+        ex_rows = ""
+        for i, it in enumerate(items, 1):
+            inr_amt = float(it.get("amount") or 0) * fx
+            ex_rows += ("<tr><td class='c'>%d</td><td>%s</td><td class='c'>%s</td><td class='c'>%s</td>"
+                        "<td>%s</td><td class='r'>%s</td><td class='r'>%s %s</td><td class='r'>INR %s</td></tr>") % (
+                i, inv.get("marks_pkg") or "", inv.get("no_kind_pkg") or "", (it.get("hsn") or "7102 31 00"),
+                (it.get("desc") or "").replace("<", "&lt;"), _app5_num(it.get("carats") or it.get("qty")),
+                cur_label, _app5_num(it.get("rate")), _app5_num(inr_amt))
+        ex_rows += "<tr><th colspan='5' class='r'>Total (FOB)</th><th class='r'>%s</th><th class='r'>%s %s</th><th class='r'>INR %s</th></tr>" % (
+            _app5_num(taxable), cur_label, _app5_num(taxable), _app5_num(taxable * fx))
+        exp_body = """
+<table class='nb'><tr><td class='c'><div class='big'>EXPORT INVOICE</div></td>
+<td class='r' style='width:30%%'><div style='border:1px solid #000;padding:6px 10px;font-weight:bold'>%s</div>
+<div class='small' style='margin-top:2px'>(Original for Recipient / Duplicate for Transporter / Triplicate for Supplier)</div></td></tr></table>
+<table class='nb'><tr>
+<td style='width:50%%'><b>Exporter</b><br><b>%s</b><br>%s<br>
+IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
+<td style='width:50%%'><b>Consignee</b><br><b>%s</b><br>%s</td>
+</tr></table>
+<table class='nb'><tr>
+<td>Invoice No. &amp; Date : <b>%s</b> dt. <b>%s</b></td><td>Buyer's Order No. : %s</td><td>Other Reference : %s</td>
+</tr><tr>
+<td>Port of Loading : %s</td><td>Port of Discharge : %s</td><td>Final Destination : %s</td>
+</tr><tr>
+<td>Country of Origin : %s</td><td>Terms of Delivery : %s</td><td>Payment Terms : %s</td>
+</tr><tr>
+<td>Currency : %s &nbsp; Exchange Rate : 1 %s = INR %s</td><td colspan='2'>Marks &amp; Numbers : %s</td>
+</tr></table>
+<table><tr><th>Sl</th><th>Marks &amp; Nos.</th><th>No. &amp; Kind of Pkgs</th><th>HSN</th><th>Description of Goods</th><th>Carats</th><th>Rate</th><th>Amount</th><th>Amount (INR)</th></tr>
+%s</table>
+%s
+<table class='nb'><tr><td><b>Declaration:</b><br>We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct. The diamonds referred to above are of Indian origin. %s</div></td>
+<td class='r' style='width:35%%'><div style='margin-top:40px'>for <b>%s</b><br><br><b>Authorised Signatory</b></div></td>
+</tr></table>
+""" % (copy_label, company["company_name"], company["address"], company.get("iec") or "________", company["gstin"], company.get("pan") or "",
+            inv.get("consignee_name") or inv.get("buyer_name") or "", inv.get("consignee_address") or inv.get("buyer_address") or "",
+            inv.get("invoice_no") or "", inv.get("invoice_date") or "", inv.get("buyer_order") or "", inv.get("other_refs") or "",
+            inv.get("port_loading") or "", inv.get("port_discharge") or "", inv.get("final_destination") or "",
+            inv.get("country_origin") or "INDIA", inv.get("delivery_terms") or "", inv.get("payment_terms") or "",
+            cur_label, cur_label, _app5_num(fx), inv.get("marks_pkg") or "",
+            ex_rows, lut_block, inv.get("notes") or "", company["company_name"])
+        return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Export Invoice %s</title><style>%s</style></head>"
+                "<body><div class='toolbar'><button onclick='window.print()'>Print / Save PDF</button></div><div class='doc'>%s</div></body></html>") % (
+            inv.get("invoice_no") or "", css, exp_body)
+
+    # packing list
+    pk_rows = ""
+    tc = tp = tn = tg = 0.0
+    for i, it in enumerate(items, 1):
+        c = float(it.get("carats") or 0); p = float(it.get("qty") or 0)
+        tn += float(it.get("net_wt") or 0); tg += float(it.get("gross_wt") or 0)
+        tc += c; tp += p
+        pk_rows += ("<tr><td class='c'>%s</td><td>%s</td><td class='r'>%s</td><td class='r'>%s</td>"
+                    "<td class='r'>%s</td><td class='r'>%s</td></tr>") % (
+            (it.get("pkg_no") or i), (it.get("desc") or "").replace("<", "&lt;"),
+            ("%g" % p) if p else "", "%g" % c if c else "",
+            _app5_num(it.get("net_wt")), _app5_num(it.get("gross_wt")))
+    pk_rows += ("<tr><th colspan='2' class='r'>Total</th><th class='r'>%g</th><th class='r'>%g</th>"
+                "<th class='r'>%s</th><th class='r'>%s</th></tr>") % (tp, tc, _app5_num(tn), _app5_num(tg))
+    pk_body = """
+<table class='nb'><tr><td class='c'><div class='big'>PACKING LIST</div></td></tr></table>
+<table class='nb'><tr>
+<td style='width:50%%'><b>Exporter</b><br><b>%s</b><br>%s</td>
+<td style='width:50%%'><b>Consignee</b><br><b>%s</b><br>%s</td>
+</tr></table>
+<table class='nb'><tr>
+<td>Invoice No. &amp; Date : <b>%s</b> dt. <b>%s</b></td><td>Buyer's Order No. : %s</td>
+</tr><tr>
+<td>Port of Loading : %s</td><td>Port of Discharge : %s</td><td>Final Destination : %s</td>
+</tr><tr><td>Marks &amp; Numbers : %s</td><td colspan='2'>No. &amp; Kind of Packages : %s</td></tr></table>
+<table><tr><th>Pkg No.</th><th>Description of Goods</th><th>Pieces</th><th>Carats</th><th>Net Wt</th><th>Gross Wt</th></tr>
+%s</table>
+<table class='nb'><tr><td>E. &amp; O.E. — %s</td>
+<td class='r' style='width:35%%'><div style='margin-top:40px'>for <b>%s</b><br><br><b>Authorised Signatory</b></div></td></tr></table>
+""" % (company["company_name"], company["address"],
+            inv.get("consignee_name") or inv.get("buyer_name") or "", inv.get("consignee_address") or inv.get("buyer_address") or "",
+            inv.get("invoice_no") or "", inv.get("invoice_date") or "", inv.get("buyer_order") or "",
+            inv.get("port_loading") or "", inv.get("port_discharge") or "", inv.get("final_destination") or "",
+            inv.get("marks_pkg") or "", inv.get("no_kind_pkg") or "",
+            pk_rows, inv.get("notes") or "", company["company_name"])
+    return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Packing List %s</title><style>%s</style></head>"
+            "<body><div class='toolbar'><button onclick='window.print()'>Print / Save PDF</button></div><div class='doc'>%s</div></body></html>") % (
+        inv.get("invoice_no") or "", css, pk_body)
+
+
+class App5CompanyUpdate(BaseModel):
+    company_name: Optional[str] = None
+    address: Optional[str] = None
+    gstin: Optional[str] = None
+    state_name: Optional[str] = None
+    state_code: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    iec: Optional[str] = None
+    lut_no: Optional[str] = None
+    lut_date: Optional[str] = None
+    bank_name: Optional[str] = None
+    account_no: Optional[str] = None
+    ifsc: Optional[str] = None
+    branch: Optional[str] = None
+    pan: Optional[str] = None
+    declaration: Optional[str] = None
+
+
+class App5InvoiceCreate(BaseModel):
+    invoice_type: str
+    invoice_no: Optional[str] = ""
+    invoice_date: str
+    copy_type: Optional[str] = "buyer"
+    buyer_name: Optional[str] = ""
+    buyer_address: Optional[str] = ""
+    buyer_gstin: Optional[str] = ""
+    buyer_state: Optional[str] = ""
+    consignee_name: Optional[str] = ""
+    consignee_address: Optional[str] = ""
+    currency: Optional[str] = "INR"
+    exchange_rate: Optional[float] = 1.0
+    port_loading: Optional[str] = ""
+    port_discharge: Optional[str] = ""
+    final_destination: Optional[str] = ""
+    delivery_terms: Optional[str] = ""
+    payment_terms: Optional[str] = ""
+    country_origin: Optional[str] = "INDIA"
+    marks_pkg: Optional[str] = ""
+    no_kind_pkg: Optional[str] = ""
+    buyer_order: Optional[str] = ""
+    other_refs: Optional[str] = ""
+    dispatch_doc: Optional[str] = ""
+    delivery_note: Optional[str] = ""
+    dispatched_through: Optional[str] = ""
+    destination: Optional[str] = ""
+    lut_used: Optional[bool] = False
+    igst_pct: Optional[float] = 0.0
+    cgst_pct: Optional[float] = 0.0
+    sgst_pct: Optional[float] = 0.0
+    items: List[dict] = []
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+
+APP5_TEXT_FIELDS = ["invoice_no", "invoice_date", "buyer_name", "buyer_address", "buyer_gstin", "buyer_state",
+                    "consignee_name", "consignee_address", "currency", "port_loading", "port_discharge",
+                    "final_destination", "delivery_terms", "payment_terms", "country_origin", "marks_pkg",
+                    "no_kind_pkg", "buyer_order", "other_refs", "dispatch_doc", "delivery_note",
+                    "dispatched_through", "destination", "notes", "copy_type"]
+
+
+def _app5_invoice_from_req(req: App5InvoiceCreate):
+    company = _app5_company_row()
+    items = [dict(x) for x in (req.items or [])]
+    lut = bool(req.lut_used)
+    tot = _app5_compute(items, lut, req.igst_pct, req.cgst_pct, req.sgst_pct)
+    conn = get_db()
+    cur = conn.cursor()
+    _app5_ensure_tables()
+    invoice_no = (req.invoice_no or "").strip()
+    if not invoice_no:
+        prefix = APP5_NO_PREFIX.get(req.invoice_type, "INV/")
+        cur.execute("SELECT COUNT(*) c FROM app5_invoices WHERE invoice_type=?", (req.invoice_type,))
+        invoice_no = prefix + "%03d" % (cur.fetchone()["c"] + 1)
+    cols = {"invoice_type": req.invoice_type, "invoice_no": invoice_no, "invoice_date": req.invoice_date,
+            "copy_type": req.copy_type, "lut_used": 1 if lut else 0,
+            "igst_pct": req.igst_pct or 0, "cgst_pct": req.cgst_pct or 0, "sgst_pct": req.sgst_pct or 0,
+            "exchange_rate": req.exchange_rate or 1.0,
+            "items_json": json.dumps(items, ensure_ascii=False), "totals_json": json.dumps(tot),
+            "created_by": req.user_name or "Kamlesh Dobariya",
+            "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+    for f in APP5_TEXT_FIELDS:
+        if f in ("invoice_no", "invoice_date"):
+            continue
+        cols[f] = getattr(req, f) if getattr(req, f) is not None else ""
+    keys = ", ".join(cols.keys())
+    qs = ", ".join(["?"] * len(cols))
+    cur.execute("INSERT INTO app5_invoices (%s) VALUES (%s)" % (keys, qs), tuple(cols.values()))
+    inv_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+    log_audit(req.user_name or "Kamlesh Dobariya", "CREATE", "app5_invoice", str(inv_id),
+              "App5 %s %s for %s, grand %s" % (req.invoice_type, invoice_no, req.buyer_name, tot["grand"]))
+    return _app5_invoice_get(inv_id)
+
+
+def _app5_invoice_get(inv_id):
+    conn = get_db()
+    cur = conn.cursor()
+    _app5_ensure_tables()
+    cur.execute("SELECT * FROM app5_invoices WHERE id=?", (inv_id,))
+    row = cur.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+@router.get("/api/app5/company")
+def get_app5_company():
+    return _app5_company_row()
+
+
+@router.post("/api/app5/company")
+def update_app5_company(req: App5CompanyUpdate):
+    _app5_ensure_tables()
+    _app5_company_row()
+    conn = get_db()
+    cur = conn.cursor()
+    sets, vals = [], []
+    for f in req.__fields__:
+        v = getattr(req, f)
+        if v is not None:
+            sets.append(f + "=?")
+            vals.append(v)
+    if sets:
+        sets.append("updated_at=?")
+        vals.append(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        cur.execute("UPDATE app5_company SET %s WHERE id=(SELECT MIN(id) FROM app5_company)" % ", ".join(sets), tuple(vals))
+        conn.commit()
+    conn.close()
+    return {"status": "success", "company": _app5_company_row()}
+
+
+@router.post("/api/app5/invoices")
+def create_app5_invoice(req: App5InvoiceCreate):
+    inv = _app5_invoice_from_req(req)
+    return {"status": "success", "invoice": inv}
+
+
+@router.get("/api/app5/invoices")
+def get_app5_invoices():
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM app5_invoices ORDER BY id DESC")
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return {"invoices": rows}
+
+
+@router.get("/api/app5/invoices/{inv_id}")
+def get_app5_invoice_one(inv_id: int):
+    inv = _app5_invoice_get(inv_id)
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    return inv
+
+
+@router.get("/api/app5/invoices/{inv_id}/print")
+def print_app5_invoice(inv_id: int, copy: Optional[str] = None):
+    inv = _app5_invoice_get(inv_id)
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    company = _app5_company_row()
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(_app5_print_html(inv, company, copy or inv.get("copy_type") or "buyer"))
+
+
+@router.post("/api/app5/preview")
+def preview_app5_invoice(req: App5InvoiceCreate):
+    company = _app5_company_row()
+    items = [dict(x) for x in (req.items or [])]
+    tot = _app5_compute(items, bool(req.lut_used), req.igst_pct, req.cgst_pct, req.sgst_pct)
+    fake = {"invoice_type": req.invoice_type, "invoice_no": req.invoice_no or "PREVIEW",
+            "invoice_date": req.invoice_date, "copy_type": req.copy_type or "buyer",
+            "buyer_name": req.buyer_name, "buyer_address": req.buyer_address, "buyer_gstin": req.buyer_gstin,
+            "buyer_state": req.buyer_state, "consignee_name": req.consignee_name, "consignee_address": req.consignee_address,
+            "currency": req.currency, "exchange_rate": req.exchange_rate, "port_loading": req.port_loading,
+            "port_discharge": req.port_discharge, "final_destination": req.final_destination,
+            "delivery_terms": req.delivery_terms, "payment_terms": req.payment_terms,
+            "country_origin": req.country_origin, "marks_pkg": req.marks_pkg, "no_kind_pkg": req.no_kind_pkg,
+            "buyer_order": req.buyer_order, "other_refs": req.other_refs, "dispatch_doc": req.dispatch_doc,
+            "delivery_note": req.delivery_note, "dispatched_through": req.dispatched_through,
+            "destination": req.destination, "lut_used": req.lut_used,
+            "igst_pct": req.igst_pct, "cgst_pct": req.cgst_pct, "sgst_pct": req.sgst_pct,
+            "items_json": json.dumps(items, ensure_ascii=False), "totals_json": json.dumps(tot), "notes": req.notes}
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(_app5_print_html(fake, company, req.copy_type or "buyer"))

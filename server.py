@@ -1516,6 +1516,14 @@ def serve_app4():
             return f.read()
     return "<h1>App 4 Loading...</h1>"
 
+@app.get("/app5", response_class=HTMLResponse)
+def serve_app5():
+    fpath = os.path.join(os.path.dirname(__file__), "templates", "app5_gst.html")
+    if os.path.exists(fpath):
+        with open(fpath, "r", encoding="utf-8") as f:
+            return f.read()
+    return "<h1>App 5 Loading...</h1>"
+
 @app.get("/portfolio", response_class=HTMLResponse)
 def serve_portfolio():
     fpath = os.path.join(os.path.dirname(__file__), "templates", "portfolio.html")
