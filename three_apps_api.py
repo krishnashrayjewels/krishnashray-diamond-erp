@@ -2922,8 +2922,7 @@ def _app5_amount_words(amount, currency_label="Rupees"):
     s = currency_label + " " + _app5_int_words(whole)
     if paise:
         s += " and Paise " + _app5_int_words(paise)
-    if currency_label in ("Rupees", "INR"):
-        s += " Only"
+    s += " Only"
     return ("Minus " if neg else "") + s
 
 
@@ -3011,22 +3010,42 @@ th { background: #efefef; text-align: center; font-size: 10px; }
     rows_html += "<tr><td colspan='6' class='r'><b>Total</b></td><td class='r'><b>%s</b></td></tr>" % _app5_inr(taxable)
 
     if t in ("gst", "proforma"):
-        words = _app5_amount_words(grand, "Rupees")
-        tax_words = _app5_amount_words(tot.get("total_tax") or 0, "Rupees")
+        cur = (inv.get("currency") or "INR").upper()
+        cur_words = {"USD": "US Dollars", "EUR": "Euros", "AED": "Dirhams", "GBP": "Pounds"}.get(cur, "Rupees")
+        show_cur = "" if cur in ("INR",) else " (%s)" % cur
+        words = _app5_amount_words(grand, cur_words)
         cg, sg = float(tot.get("cgst") or 0), float(tot.get("sgst") or 0)
+        igv = float(tot.get("igst") or 0)
         cgst_pct, sgst_pct = float(inv.get("cgst_pct") or 0), float(inv.get("sgst_pct") or 0)
-        tax_rows = ("<tr><th rowspan='2'>HSN/SAC</th><th rowspan='2'>Taxable<br>Value</th>"
-                    "<th colspan='2'>Central Tax</th><th colspan='2'>State Tax</th><th rowspan='2'>Total</th></tr>"
-                    "<tr><th>Rate</th><th>Amount</th><th>Rate</th><th>Amount</th></tr>")
-        for it in items:
-            tax_rows += ("<tr><td class='c'>%s</td><td class='r'>%s</td><td class='c'>%s%%</td><td class='r'>%s</td>"
-                         "<td class='c'>%s%%</td><td class='r'>%s</td><td class='r'>%s</td></tr>") % (
-                (it.get("hsn") or ""), _app5_num(it.get("amount")), cgst_pct, _app5_inr((it.get("amount") or 0) * cgst_pct / 100),
-                sgst_pct, _app5_inr((it.get("amount") or 0) * sgst_pct / 100), _app5_inr((it.get("amount") or 0) * (cgst_pct + sgst_pct) / 100))
-        tax_rows += ("<tr><th colspan='2' class='r'>Total</th><th class='c'>%s%%</th><th class='r'>%s</th>"
-                     "<th class='c'>%s%%</th><th class='r'>%s</th><th class='r'>%s</th></tr>") % (
-            cgst_pct, _app5_inr(cg), sgst_pct, _app5_inr(sg), _app5_inr(cg + sg))
-        tax_rows += ("<tr><th colspan='6' class='r'>Grand Total (Taxable + Taxes)</th><th class='r'>%s</th></tr>") % _app5_inr(grand)
+        igst_pct = float(inv.get("igst_pct") or 0)
+        tax_block = ""
+        if float(tot.get("total_tax") or 0) > 0:
+            if igst_pct and not cgst_pct and not sgst_pct:
+                tax_rows = ("<tr><th>HSN/SAC</th><th>Taxable Value</th><th>IGST Rate</th><th>IGST Amount</th><th>Total</th></tr>")
+                for it in items:
+                    a = float(it.get("amount") or 0)
+                    tax_rows += ("<tr><td class='c'>%s</td><td class='r'>%s</td><td class='c'>%s%%</td><td class='r'>%s</td>"
+                                 "<td class='r'>%s</td></tr>") % (
+                        (it.get("hsn") or ""), _app5_inr(a), igst_pct, _app5_inr(a * igst_pct / 100), _app5_inr(a + a * igst_pct / 100))
+                tax_rows += ("<tr><th class='r'>Total</th><th class='r'>%s</th><th class='c'>%s%%</th><th class='r'>%s</th>"
+                             "<th class='r'>%s</th></tr>") % (_app5_inr(taxable), igst_pct, _app5_inr(igv), _app5_inr(grand))
+            else:
+                tax_rows = ("<tr><th rowspan='2'>HSN/SAC</th><th rowspan='2'>Taxable<br>Value</th>"
+                            "<th colspan='2'>Central Tax</th><th colspan='2'>State Tax</th><th rowspan='2'>Total</th></tr>"
+                            "<tr><th>Rate</th><th>Amount</th><th>Rate</th><th>Amount</th></tr>")
+                for it in items:
+                    a = float(it.get("amount") or 0)
+                    tax_rows += ("<tr><td class='c'>%s</td><td class='r'>%s</td><td class='c'>%s%%</td><td class='r'>%s</td>"
+                                 "<td class='c'>%s%%</td><td class='r'>%s</td><td class='r'>%s</td></tr>") % (
+                        (it.get("hsn") or ""), _app5_inr(a), cgst_pct, _app5_inr(a * cgst_pct / 100),
+                        sgst_pct, _app5_inr(a * sgst_pct / 100), _app5_inr(a * (cgst_pct + sgst_pct) / 100))
+                tax_rows += ("<tr><th colspan='2' class='r'>Total</th><th class='c'>%s%%</th><th class='r'>%s</th>"
+                             "<th class='c'>%s%%</th><th class='r'>%s</th><th class='r'>%s</th></tr>") % (
+                    cgst_pct, _app5_inr(cg), sgst_pct, _app5_inr(sg), _app5_inr(cg + sg))
+            tax_rows += ("<tr><th colspan='6' class='r'>Grand Total (Taxable + Taxes)</th><th class='r'>%s</th></tr>") % _app5_inr(grand)
+            tax_words = _app5_amount_words(float(tot.get("total_tax") or 0), cur_words)
+            tax_block = ("<table>%s</table><table class='nb'><tr><td><b>Tax Amount (in words) :</b> %s</td></tr></table>"
+                         % (tax_rows, tax_words))
         body = """
 <table class='nb'><tr>
 <td style='width:55%%'><div class='big'>%s</div>%s<br>
@@ -3045,8 +3064,7 @@ GSTIN/UIN : <b>%s</b><br>State Name : %s</div></td>
 <table><tr><th>Sl<br>No.</th><th>Description of Goods</th><th>HSN/SAC</th><th>Quantity</th><th>Rate</th><th>per</th><th>Amount</th></tr>
 %s</table>
 <table class='nb'><tr><td><b>Amount Chargeable (in words)</b><br>%s</td></tr></table>
-<table><tr>%s</tr></table>
-<table class='nb'><tr><td><b>Tax Amount (in words) :</b> %s</td></tr></table>
+%s
 <table class='nb'><tr>
 <td style='width:55%%'><b>Company's Bank Details</b><br>
 Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFS Code : %s %s<br>Branch : %s
@@ -3061,9 +3079,10 @@ Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFS Code : %s %s<br>Branch : %s
             inv.get("dispatch_doc") or "", inv.get("delivery_note") or "", inv.get("buyer_order") or "", inv.get("other_refs") or "",
             inv.get("dispatched_through") or "", inv.get("destination") or "", inv.get("delivery_terms") or "", inv.get("payment_terms") or "",
             inv.get("other_refs") or "",
-            rows_html, words, tax_rows, tax_words,
+            rows_html, words, tax_block,
             company["bank_name"], company["account_no"], company["ifsc"], "", company.get("branch") or "",
             inv.get("notes") or company.get("declaration") or "", company["company_name"])
+        body = body.replace("<th>Amount</th>", "<th>Amount" + show_cur + "</th>", 1)
         proforma_note = ""
         if t == "proforma":
             proforma_note = "<div class='c' style='margin-top:4px'>This is a PROFORMA INVOICE and not a tax invoice. Prices valid as per quoted terms.</div>"
