@@ -2935,6 +2935,24 @@ def _app5_num(v):
         return "0.00"
 
 
+def _app5_inr(v):
+    f = float(v or 0)
+    neg = f < 0
+    s = "{:,.2f}".format(abs(round(f, 2)))
+    whole, _, frac = s.partition(".")
+    whole = whole.replace(",", "")
+    if len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            groups.insert(0, head)
+        whole = ",".join(groups + [tail])
+    return ("-" if neg else "") + whole + "." + frac
+
+
 def _app5_compute(items, lut_used, igst_pct, cgst_pct, sgst_pct):
     taxable = 0.0
     for it in items:
@@ -2989,8 +3007,8 @@ th { background: #efefef; text-align: center; font-size: 10px; }
         rows_html += ("<tr><td class='c'>%d</td><td>%s</td><td class='c'>%s</td><td class='r'>%s</td>"
                       "<td class='c'>%s</td><td class='c'>%s</td><td class='r'>%s</td></tr>") % (
             i, (it.get("desc") or "").replace("<", "&lt;"), (it.get("hsn") or ""), qty,
-            _app5_num(it.get("rate")), per, _app5_num(it.get("amount")))
-    rows_html += "<tr><td colspan='6' class='r'><b>Total</b></td><td class='r'><b>%s</b></td></tr>" % _app5_num(taxable)
+            _app5_num(it.get("rate")), per, _app5_inr(it.get("amount")))
+    rows_html += "<tr><td colspan='6' class='r'><b>Total</b></td><td class='r'><b>%s</b></td></tr>" % _app5_inr(taxable)
 
     if t in ("gst", "proforma"):
         words = _app5_amount_words(grand, "Rupees")
@@ -3003,11 +3021,12 @@ th { background: #efefef; text-align: center; font-size: 10px; }
         for it in items:
             tax_rows += ("<tr><td class='c'>%s</td><td class='r'>%s</td><td class='c'>%s%%</td><td class='r'>%s</td>"
                          "<td class='c'>%s%%</td><td class='r'>%s</td><td class='r'>%s</td></tr>") % (
-                (it.get("hsn") or ""), _app5_num(it.get("amount")), cgst_pct, _app5_num((it.get("amount") or 0) * cgst_pct / 100),
-                sgst_pct, _app5_num((it.get("amount") or 0) * sgst_pct / 100), _app5_num((it.get("amount") or 0) * (cgst_pct + sgst_pct) / 100))
+                (it.get("hsn") or ""), _app5_num(it.get("amount")), cgst_pct, _app5_inr((it.get("amount") or 0) * cgst_pct / 100),
+                sgst_pct, _app5_inr((it.get("amount") or 0) * sgst_pct / 100), _app5_inr((it.get("amount") or 0) * (cgst_pct + sgst_pct) / 100))
         tax_rows += ("<tr><th colspan='2' class='r'>Total</th><th class='c'>%s%%</th><th class='r'>%s</th>"
                      "<th class='c'>%s%%</th><th class='r'>%s</th><th class='r'>%s</th></tr>") % (
-            cgst_pct, _app5_num(cg), sgst_pct, _app5_num(sg), _app5_num(cg + sg))
+            cgst_pct, _app5_inr(cg), sgst_pct, _app5_inr(sg), _app5_inr(cg + sg))
+        tax_rows += ("<tr><th colspan='6' class='r'>Grand Total (Taxable + Taxes)</th><th class='r'>%s</th></tr>") % _app5_inr(grand)
         body = """
 <table class='nb'><tr>
 <td style='width:55%%'><div class='big'>%s</div>%s<br>
@@ -3059,17 +3078,21 @@ Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFS Code : %s %s<br>Branch : %s
                      "</td></tr></table>" % (company.get("lut_no") or "________", company.get("lut_date") or "________")
                      ) if inv.get("lut_used") else (
             "<table class='nb'><tr><td><b>IGST @ %s%% :</b> %s %s (INR %s)</td></tr></table>" % (
-                inv.get("igst_pct") or 0, cur_label, _app5_num(tot.get("igst") or 0), _app5_num((tot.get("igst") or 0) * fx)))
+                inv.get("igst_pct") or 0, cur_label, _app5_num(tot.get("igst") or 0), _app5_inr((tot.get("igst") or 0) * fx)))
         ex_rows = ""
+        tc = 0.0
         for i, it in enumerate(items, 1):
-            inr_amt = float(it.get("amount") or 0) * fx
+            usd_amt = float(it.get("amount") or 0)
+            inr_amt = usd_amt * fx
+            c = float(it.get("carats") or it.get("qty") or 0)
+            tc += c
             ex_rows += ("<tr><td class='c'>%d</td><td>%s</td><td class='c'>%s</td><td class='c'>%s</td>"
-                        "<td>%s</td><td class='r'>%s</td><td class='r'>%s %s</td><td class='r'>INR %s</td></tr>") % (
+                        "<td>%s</td><td class='r'>%s</td><td class='r'>%s %s</td><td class='r'>%s %s</td><td class='r'>INR %s</td></tr>") % (
                 i, inv.get("marks_pkg") or "", inv.get("no_kind_pkg") or "", (it.get("hsn") or "7102 31 00"),
-                (it.get("desc") or "").replace("<", "&lt;"), _app5_num(it.get("carats") or it.get("qty")),
-                cur_label, _app5_num(it.get("rate")), _app5_num(inr_amt))
-        ex_rows += "<tr><th colspan='5' class='r'>Total (FOB)</th><th class='r'>%s</th><th class='r'>%s %s</th><th class='r'>INR %s</th></tr>" % (
-            _app5_num(taxable), cur_label, _app5_num(taxable), _app5_num(taxable * fx))
+                (it.get("desc") or "").replace("<", "&lt;"), _app5_num(c),
+                cur_label, _app5_num(it.get("rate")), cur_label, _app5_num(usd_amt), _app5_inr(inr_amt))
+        ex_rows += "<tr><th colspan='5' class='r'>Total (FOB)</th><th class='r'>%s ct</th><th></th><th class='r'>%s %s</th><th class='r'>INR %s</th></tr>" % (
+            ("%g" % tc), cur_label, _app5_num(taxable), _app5_inr(taxable * fx))
         exp_body = """
 <table class='nb'><tr><td class='c'><div class='big'>EXPORT INVOICE</div></td>
 <td class='r' style='width:30%%'><div style='border:1px solid #000;padding:6px 10px;font-weight:bold'>%s</div>
@@ -3100,7 +3123,9 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
             inv.get("port_loading") or "", inv.get("port_discharge") or "", inv.get("final_destination") or "",
             inv.get("country_origin") or "INDIA", inv.get("delivery_terms") or "", inv.get("payment_terms") or "",
             cur_label, cur_label, _app5_num(fx), inv.get("marks_pkg") or "",
-            ex_rows, lut_block, inv.get("notes") or "", company["company_name"])
+            ex_rows, ("<table class='nb'><tr><td><b>Amount (in words, INR):</b> " +
+                      _app5_amount_words(taxable * fx, "Rupees") + "</td></tr></table>" if taxable else "") + lut_block,
+            inv.get("notes") or "", company["company_name"])
         return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Export Invoice %s</title><style>%s</style></head>"
                 "<body><div class='toolbar'><button onclick='window.print()'>Print / Save PDF</button></div><div class='doc'>%s</div></body></html>") % (
             inv.get("invoice_no") or "", css, exp_body)
