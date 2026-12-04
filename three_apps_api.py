@@ -334,7 +334,7 @@ def create_app1_lot(req: App1RoughCreate):
     est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(r_ct * 0.30, 2)
     est_yield_pct = round((est_polish_carat / r_ct) * 100, 2) if r_ct > 0 else 30.0
     
-    terms_days = req.terms_days or 30
+    terms_days = req.terms_days if req.terms_days is not None else 30
     try:
         dt = datetime.strptime(req.date, "%Y-%m-%d")
         due_date = (dt + timedelta(days=terms_days)).strftime("%Y-%m-%d")
@@ -546,7 +546,8 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
         v_party = lot_dict.get("party_name") or "Mahendra Brothers"
         v_broker = lot_dict.get("broker_name") or "Jentibhai Bhano"
         inv_no = f"JW-{today_str.replace('-','')}-{lot_id}"
-        due_dt = (datetime.strptime(today_str, "%Y-%m-%d") + timedelta(days=int(lot_dict.get("terms_days") or 30))).strftime("%Y-%m-%d")
+        _td = lot_dict.get("terms_days")
+        due_dt = (datetime.strptime(today_str, "%Y-%m-%d") + timedelta(days=int(_td) if _td is not None else 30)).strftime("%Y-%m-%d")
         cursor.execute('''
         INSERT INTO sales_records (
             sale_type, invoice_no, lot_no, date, month_year, customer_party, broker_name,
@@ -1345,7 +1346,7 @@ def create_app4_sale(req: App4SaleCreate):
     
     try:
         s_date = datetime.strptime(req.date, "%Y-%m-%d")
-        due_date = (s_date + timedelta(days=req.terms_days or 30)).strftime("%Y-%m-%d")
+        due_date = (s_date + timedelta(days=req.terms_days if req.terms_days is not None else 30)).strftime("%Y-%m-%d")
     except Exception:
         due_date = req.date
         
@@ -1369,7 +1370,7 @@ def create_app4_sale(req: App4SaleCreate):
         req.sale_type or "cash_memo", f"SALE-{datetime.now().strftime('%m%d%H%M%S')}",
         req.lot_no or "PARCEL", req.inventory_id, req.date, month_year,
         req.customer_party, req.customer_city or "Surat", req.broker_name or "", req.broker_mobile or "", orig_ct, pcs, rate_per_pc, rate_per_carat,
-        total_amount, grand_total, req.terms_days or 30, due_date,
+        total_amount, grand_total, (req.terms_days if req.terms_days is not None else 30), due_date,
         grand_total, req.notes or f"Sale to {req.customer_party}", req.user_name,
         orig_ct, billed_ct, tip_ct, dalali_pct, dalali_amount, less_pct, less_amount,
         net_in_hand, actual_rate_per_ct, req.customer_mobile or "", req.packet_marking or (req.lot_no or "")
@@ -2007,7 +2008,7 @@ def update_app1_lot(lot_id: int, req: App1RoughUpdate):
     pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(req.rough_carat * req.chhadti))
     est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(req.rough_carat * 0.30, 2)
     
-    terms_days = req.terms_days or 30
+    terms_days = req.terms_days if req.terms_days is not None else 30
     try:
         dt = datetime.strptime(req.date, "%Y-%m-%d")
         due_date = (dt + timedelta(days=terms_days)).strftime("%Y-%m-%d")
