@@ -2216,7 +2216,7 @@ def pay_app4_purchase(inv_id: int, req: PurchasePayReq):
     # 2. Auto-write to App 2 Factory Aavak (Shailesh) if sync_to_factory is enabled
     factory_aavak_id = None
     is_factory = bool(d.get("lot_id") or "shailesh" in party.lower() or "factory" in party.lower())
-    if req.sync_to_factory and is_factory:
+    if is_factory:  # factory purchases ALWAYS sync to Shailesh rojmel (Kamlesh order Dec 4)
         fac_note = f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: Lot {lot_no} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)

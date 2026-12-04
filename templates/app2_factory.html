@@ -111,34 +111,6 @@
         </div>
       </div>
 
-      <!-- LIVE FACTORY WIP & MONTHLY PRODUCTION TARGET TRACKER -->
-      <div id="wipTrackerCard" class="glass-card rounded-2xl p-4 border border-cyan-500/30 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/20 space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-          <div>
-            <h3 class="text-sm font-bold text-cyan-300 flex items-center gap-1.5">
-              <i data-lucide="activity" class="w-4 h-4"></i>
-              <span>શૈલેષભાઈ પાસે ચાલુ લોટ & માસિક ટાર્ગેટ (Live WIP Tracker)</span>
-            </h3>
-            <p class="text-[10px] text-slate-400">દરેક ચાલુ કપાન કયા સ્ટેજ પર પહોંચી, કેટલી મજૂરી ચૂકવાઈ અને મહિનાનો ટાર્ગેટ</p>
-          </div>
-          <div class="grid grid-cols-2 gap-2 text-[11px]">
-            <div class="bg-slate-950/90 border border-indigo-500/30 rounded-xl px-3 py-1.5">
-              <div class="text-slate-400 text-[10px]">🤝 વેપારી મજૂરી ટાર્ગેટ (25,000)</div>
-              <div id="targetJobWorkTxt" class="font-bold text-indigo-300 font-mono">0 / 25,000 pcs (0%)</div>
-              <div class="w-full bg-slate-800 h-1.5 rounded-full mt-1 overflow-hidden"><div id="targetJobWorkBar" class="bg-indigo-500 h-1.5 rounded-full" style="width:0%"></div></div>
-            </div>
-            <div class="bg-slate-950/90 border border-emerald-500/30 rounded-xl px-3 py-1.5">
-              <div class="text-slate-400 text-[10px]">💎 પોતાની રફ ટાર્ગેટ (35,000)</div>
-              <div id="targetOwnRoughTxt" class="font-bold text-emerald-300 font-mono">0 / 35,000 pcs (0%)</div>
-              <div class="w-full bg-slate-800 h-1.5 rounded-full mt-1 overflow-hidden"><div id="targetOwnRoughBar" class="bg-emerald-500 h-1.5 rounded-full" style="width:0%"></div></div>
-            </div>
-          </div>
-        </div>
-        <div id="wipLotsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-          <div class="text-slate-500 italic text-[11px]">ચાલુ લોટ લોડ થઈ રહ્યા છે...</div>
-        </div>
-      </div>
-
       <!-- GOOGLE SHEET DATA TABLE (EXACTLY MATCHING NOTEBOOK BLUEPRINT) -->
       <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -158,8 +130,8 @@
             </select>
             <!-- Month Selector -->
             <select id="app2RoughMonthSelect" onchange="onRoughMonthChangeApp2()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-emerald-400 font-bold focus:outline-none">
-              <option value="all">બધા મહિના (All Months)</option>
-              <option value="2026-11" selected>2026-11 (નવેમ્બર)</option>
+              <option value="all" selected>બધા મહિના (All Months)</option>
+              <option value="2026-11">2026-11 (નવેમ્બર)</option>
               <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
               <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
               <option value="2027-02">2027-02 (ફેબ્રુઆરી)</option>
@@ -222,8 +194,8 @@
           <div class="flex items-center gap-2">
             <label class="text-[11px] text-slate-400 font-semibold">મહિનો પસંદ કરો:</label>
             <select id="app2AccountMonthSelect" onchange="onAccountMonthChangeApp2()" class="bg-slate-950 border border-slate-700 text-emerald-400 rounded-lg px-2.5 py-1 text-xs font-bold">
-              <option value="all">બધા રેકોર્ડ્સ (All Entries)</option>
-              <option value="2026-11" selected>2026-11 (નવેમ્બર)</option>
+              <option value="all" selected>બધા રેકોર્ડ્સ (All Entries)</option>
+              <option value="2026-11">2026-11 (નવેમ્બર)</option>
               <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
               <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
               <option value="2027-02">2027-02 (ફેબ્રુઆરી)</option>
@@ -1076,69 +1048,7 @@
     }
 
     async function loadAllApp2() {
-      await Promise.all([loadLots(), loadWipAndTargets(), loadAccountSummary(), loadAccountEntries()]);
-    }
-
-    async function loadWipAndTargets() {
-      try {
-        const res = await fetch('/api/app2/wip_lots');
-        const data = await res.json();
-        const t = data.targets || {};
-        const jwPcs = t.job_work_pcs || 0, jwT = t.job_work_target || 25000;
-        const ownPcs = t.own_rough_pcs || 0, ownT = t.own_rough_target || 35000;
-        const jwPct = Math.min(100, Math.round((jwPcs / jwT) * 100));
-        const ownPct = Math.min(100, Math.round((ownPcs / ownT) * 100));
-        document.getElementById('targetJobWorkTxt').textContent = `${jwPcs.toLocaleString('en-IN')} / ${jwT.toLocaleString('en-IN')} pcs (${jwPct}%)`;
-        document.getElementById('targetJobWorkBar').style.width = `${jwPct}%`;
-        document.getElementById('targetOwnRoughTxt').textContent = `${ownPcs.toLocaleString('en-IN')} / ${ownT.toLocaleString('en-IN')} pcs (${ownPct}%)`;
-        document.getElementById('targetOwnRoughBar').style.width = `${ownPct}%`;
-
-        const grid = document.getElementById('wipLotsGrid');
-        const wip = data.wip_lots || [];
-        if (!wip.length) {
-          grid.innerHTML = `<div class="col-span-full text-slate-500 text-[11px] italic">હાલમાં કોઈ ચાલુ લોટ બાકી નથી (બધા લોટ ટ્રાન્સફર થઈ ગયા છે).</div>`;
-          return;
-        }
-        const stages = ['અંદાજ / રફ', 'ચઢતી / પ્લાનિંગ', 'તળિયા', 'આઠપેલ', 'મથાળા', 'ટેબલ / ફિનિશિંગ', 'તૈયાર (Ready)'];
-        grid.innerHTML = wip.map(w => {
-          const isJw = w.lot_type === 'job_work';
-          const badge = isJw
-            ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">🤝 વેપારી મજૂરી</span>`
-            : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">💎 પોતાની રફ</span>`;
-          const curSt = w.current_stage || 'અંદાજ / રફ';
-          const opts = stages.map(s => `<option value="${s}" ${s === curSt ? 'selected' : ''}>${s}</option>`).join('');
-          const pcs = w.actual_pcs || w.est_pcs || 0;
-          return `
-            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="font-bold font-mono text-white">${w.lot_no}</span>
-                ${badge}
-              </div>
-              <div class="text-[11px] text-slate-300">${w.party_name || '-'} ${w.broker_name ? '• દલાલ: ' + w.broker_name : ''}</div>
-              <div class="flex justify-between text-[11px] font-mono">
-                <span class="text-amber-300">${pcs.toLocaleString('en-IN')} pcs</span>
-                <span class="text-cyan-300">ચૂકવેલ મજૂરી: ₹${Number(w.karigar_paid_total || 0).toLocaleString('en-IN')}</span>
-              </div>
-              <div class="flex items-center gap-1.5 pt-1 border-t border-slate-800/80">
-                <span class="text-[10px] text-slate-400">સ્ટેજ:</span>
-                <select onchange="updateLotStage(${w.id}, this.value)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-emerald-300 font-semibold">${opts}</select>
-              </div>
-            </div>
-          `;
-        }).join('');
-      } catch (err) {
-        console.error('WIP load error:', err);
-      }
-    }
-
-    async function updateLotStage(lotId, stage) {
-      try {
-        await fetch(`/api/app2/lots/${lotId}/stage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ current_stage: stage, user_name: 'Shailesh Bhai' })
-        });
-      } catch (e) { console.error(e); }
+      await Promise.all([loadLots(), loadAccountSummary(), loadAccountEntries()]);
     }
 
     async function onRoughMonthChangeApp2() {
@@ -1538,7 +1448,7 @@
         if (!res.ok) throw new Error("લોટ સેવ કરવામાં ભૂલ આવી.");
         closeModal('addLotModalApp2');
         alert("✅ લોટ " + lotNo + " સફળતાપૂર્વક સેવ થઈ ગયો!");
-        await Promise.all([loadLots(), loadWipAndTargets()]);
+        await loadLots();
       } catch (err) {
         alert(err.message);
       }

@@ -2831,7 +2831,7 @@
       document.getElementById('payPurDate').value = new Date().toISOString().split('T')[0];
       document.getElementById('payPurAmount').value = '';
       document.getElementById('payPurNotes').value = '';
-      document.getElementById('payPurSyncFactory').checked = Boolean(r.is_factory_parcel);
+      document.getElementById('payPurSyncFactory').checked = true;
       document.getElementById('modalPayPurchase').classList.remove('hidden');
     }
 
