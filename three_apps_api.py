@@ -721,6 +721,27 @@ def create_app2_account_entry(req: App2AccountEntry):
     
     return {"status": "success", "id": rid}
 
+
+@router.delete("/api/app2/account/entry/{entry_id}")
+def delete_app2_account_entry(entry_id: int):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rojmel WHERE id = ?", (entry_id,))
+    row = cursor.fetchone()
+    if row is None:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Account entry not found")
+    r = dict(row)
+    if (r.get("app_scope") or "factory") != "factory":
+        conn.close()
+        raise HTTPException(status_code=400, detail="Only App 2 factory account entries can be deleted here")
+    cursor.execute("DELETE FROM rojmel WHERE id = ?", (entry_id,))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "DELETE", "app2_account_entry", str(entry_id),
+              f"App 2 Account entry deleted: {r.get('type')} {r.get('amount')} {r.get('party_name')} ({r.get('category')})")
+    return {"status": "success", "deleted_id": entry_id}
+
 # ==========================================
 # 3. APP 3: KARIGAR & FACTORY UNIT API
 # ==========================================
