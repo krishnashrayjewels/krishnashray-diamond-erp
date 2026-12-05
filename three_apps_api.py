@@ -2674,6 +2674,27 @@ def update_app4_memo_rate(memo_id: int, req: App4MemoUpdateRateReq):
         f"Memo {m['memo_no']} bhav corrected: est_rate ₹{req.est_rate}/ct, total ₹{total_val}")
     return {"status": "success", "memo_id": memo_id, "memo_no": m["memo_no"], "carats": m["carats"], "est_rate": req.est_rate, "total_val": total_val}
 
+class App4MemoUpdateNotesReq(BaseModel):
+    notes: str
+
+@router.post("/api/app4/memos/{memo_id}/update_notes")
+def update_app4_memo_notes(memo_id: int, req: App4MemoUpdateNotesReq):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, memo_no, party_name FROM jangad_memo WHERE id = ?", (memo_id,))
+    m = cursor.fetchone()
+    if not m:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Memo not found")
+    cursor.execute("UPDATE jangad_memo SET notes = ? WHERE id = ?", (req.notes, memo_id))
+    conn.commit()
+    conn.close()
+    log_audit(
+        "Kamlesh Dobariya", "UPDATE", "jangad_memo", str(memo_id),
+        f"Memo {m['memo_no']} notes corrected: {req.notes[:100]}"
+    )
+    return {"status": "success", "memo_id": memo_id, "memo_no": m["memo_no"]}
+
 @router.post("/api/app4/memos/{memo_id}/return")
 def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
     conn = get_db()
