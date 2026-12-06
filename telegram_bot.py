@@ -864,6 +864,75 @@ def send_polish_ugharani(message):
     text += f"💰 *કુલ પોલિશ ઉઘરાણી બાકી:* *₹{total_bal:,.0f}* ({len(rows)} પાર્ટીઓ)"
     bot.reply_to(message, text, parse_mode="Markdown")
 
+# --- PARTY-WISE UGHARANI DUE LIST (date-wise, earliest due first, clear parties last) ---
+def send_party_due_list(message):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT customer_party,
+               COALESCE(SUM(COALESCE(balance_amount, COALESCE(total_amount, grand_total, 0) - COALESCE(paid_amount, 0))), 0) AS bal,
+               MIN(CASE WHEN COALESCE(balance_amount, COALESCE(total_amount, grand_total, 0) - COALESCE(paid_amount, 0)) > 1
+                        THEN COALESCE(due_date, date) END) AS next_due
+        FROM sales_records
+        GROUP BY customer_party
+        ORDER BY bal DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+
+    today_dt = datetime.strptime(datetime.now().strftime("%Y-%m-%d"), "%Y-%m-%d")
+
+    def _fmt_date(d):
+        try:
+            return datetime.strptime(d, "%Y-%m-%d").strftime("%d-%m-%Y")
+        except Exception:
+            return d or "-"
+
+    def _days_tag(d):
+        try:
+            dd = (datetime.strptime(d, "%Y-%m-%d") - today_dt).days
+        except Exception:
+            return ""
+        if dd < 0:
+            return f"🔴 *{abs(dd)} દિવસ લેટ*"
+        if dd == 0:
+            return "🟡 *આજે પાકે છે*"
+        return f"🟢 *{dd} દિવસ બાકી*"
+
+    due_parties, clear_parties = [], []
+    total_bal = 0.0
+    for r in rows:
+        party = (r["customer_party"] or "Unknown").strip()
+        bal = float(r["bal"] or 0)
+        if bal > 1:
+            total_bal += bal
+            due_parties.append((party, bal, r["next_due"]))
+        else:
+            clear_parties.append(party)
+
+    # earliest due first; missing date goes last within the due group
+    due_parties.sort(key=lambda x: (x[2] is None, x[2] or "9999-99-99"))
+
+    text = f"📋 *ઉઘરાણી ડ્યુ લિસ્ટ (તારીખ પ્રમાણે - પહેલા ડ્યુ એ પહેલા):*\n"
+    text += f"📅 તારીખ: {datetime.now().strftime('%d-%m-%Y')}\n"
+    text += f"────────────────────\n\n"
+
+    if not due_parties:
+        text += "✅ *હાલ કોઈની ઉઘરાણી બાકી નથી!*\n\n"
+    for i, (party, bal, due) in enumerate(due_parties, 1):
+        tag = _days_tag(due) if due else "⚠️ *તારીખ નોંધાઈ નથી*"
+        text += f"{i}. 👤 *{party}*\n"
+        text += f"   • બાકી: *₹{bal:,.0f}*\n"
+        text += f"   • મુદત: {_fmt_date(due)} ({tag})\n\n"
+
+    text += f"────────────────────\n"
+    text += f"💰 *કુલ ઉઘરાણી બાકી:* *₹{total_bal:,.0f}* ({len(due_parties)} પાર્ટી)\n"
+
+    if clear_parties:
+        text += f"\n✅ *બાકી શૂન્ય (ક્લિયર) પાર્ટી:* {', '.join(clear_parties)}"
+
+    bot.reply_to(message, text, parse_mode="Markdown")
+
 # --- COMMAND: /rough_ugharani (ROUGH SUPPLIER PAYABLES DUE) ---
 @bot.message_handler(commands=['rough_ugharani', 'rough_due', 'rough_balance'])
 def send_rough_ugharani(message):
@@ -2731,6 +2800,15 @@ Output STRICT JSON ONLY:
             bot.send_chat_action(chat_id, 'typing')
             send_memo_list(message)
             return
+
+    # 3.6 UGHARANI DUE QUESTION SHORTCUT: "koni ugharani due thay che?" ka jawab HAMESHA
+    # deterministic date-wise party list se (earliest due first, clear parties last) - AI se nahi
+    _ugh_q = any(k in text_lower for k in ["ugharani", "udharani", "ઉઘરાણી"])
+    _due_q = any(k in text_lower for k in ["koni", "કોની", "kaya", "કયા", "due", "મુદત", "pakde", "પાકે", "keto", "ketalu", "ketli", "kitna", "kitni", "list", "vigat", "વિગત", "batavo", "batao"])
+    if _ugh_q and _due_q and not re.search(r"\d{3,}", text):
+        bot.send_chat_action(chat_id, 'typing')
+        send_party_due_list(message)
+        return
 
     # 4. MASTER AI BRAIN (Memory-Connected + Anti-Oversmart + Live ERP Queries)
     bot.send_chat_action(chat_id, 'typing')
