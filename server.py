@@ -46,12 +46,22 @@ app.include_router(three_apps_router)
 import threading
 
 def _run_telegram_bot_daemon():
-    try:
-        import telegram_bot
-        print("🤖 [RENDER/CLOUD] Telegram Bot (@PA_Dost_Bot) background thread active...")
-        telegram_bot.bot.infinity_polling(timeout=60, long_polling_timeout=60)
-    except Exception as e:
-        print(f"⚠️ Telegram bot background notice: {e}")
+    # Dec 6 2026: supervisor loop so a crashed/dead polling thread never leaves
+    # the bot silent until the next deploy. Retries every 10s; exits cleanly
+    # when no token is configured (Online Dost must be accounting-only).
+    import time
+    while True:
+        try:
+            import telegram_bot
+            if not getattr(telegram_bot, "TELEGRAM_BOT_TOKEN", None):
+                print("⚠️ [RENDER/CLOUD] TELEGRAM_BOT_TOKEN missing; Telegram bot idle.", flush=True)
+                return
+            print("🤖 [RENDER/CLOUD] Telegram Bot (@PA_Dost_Bot) background thread active...", flush=True)
+            telegram_bot.bot.infinity_polling(timeout=60, long_polling_timeout=60)
+            print("⚠️ Telegram polling loop returned; restarting in 10s", flush=True)
+        except Exception as e:
+            print(f"⚠️ Telegram bot background notice: {e}; restarting in 10s", flush=True)
+        time.sleep(10)
 
 @app.on_event("startup")
 def on_app_startup():
