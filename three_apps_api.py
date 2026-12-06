@@ -2451,6 +2451,8 @@ def get_portfolio_unit_cost(month: Optional[str] = None):
     
     if pieces_for_calc == 0:
         insight = "આ મહિનામાં હજી કોઈ તૈયાર નંગ (Pieces) નોંધાયા નથી. App 2 માં રિયલ રિઝલ્ટ નાખતા જ હીરા દીઠ મજૂરી દેખાશે."
+    elif total_mfg_expense_incurred == 0:
+        insight = "ℹ️ આ મહિના કારીગર મજૂરી (App 3) અને ફેક્ટરી બિલ્સ/ખર્ચ (App 2) હજી કોઈ નોંધાયા નથી, એટલે પડતર ₹0 દેખાય છે. મજૂરી અને બિલ્સ નોંધતાં જ અસલ પડતર દેખાશે."
     elif cost_per_diamond <= 40:
         insight = f"🎉 શાબાશ દોસ્ત! આ મહિને ૧ હીરો તૈયાર કરવાનો કુલ ખર્ચ ₹{cost_per_diamond} / નંગ આવ્યો છે, જે તમારા ₹40 ના અંદાજ કરતાં ₹{round(40 - cost_per_diamond, 2)} બચતમાં છે!"
     elif cost_per_diamond <= 50:
