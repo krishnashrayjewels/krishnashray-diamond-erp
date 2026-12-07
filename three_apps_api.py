@@ -2587,7 +2587,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-07-16deb6c", "note": "dec7: fully-returned memo auto-deletes from list, follow-up auto-text simple, memo_no collision-proof"}
+    return {"version": "erp-2026-12-07-5166274", "note": "dec7 hotfix: memo list no longer 500s on returned-memo cleanup; only fully-returned memos delete, all else intact"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
