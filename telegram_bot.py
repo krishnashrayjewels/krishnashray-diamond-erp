@@ -828,11 +828,23 @@ def send_polish_ugharani(message):
         ORDER BY COALESCE(due_date, date) ASC, id ASC
     """)
     rows = cursor.fetchall()
+    cursor.execute("""
+        SELECT customer_party FROM sales_records
+        GROUP BY customer_party
+        HAVING COALESCE(SUM(COALESCE(balance_amount, COALESCE(total_amount, grand_total, 0) - COALESCE(paid_amount, 0))), 0) <= 1
+    """)
+    clear_parties = sorted(set((r["customer_party"] or "").strip() for r in cursor.fetchall() if (r["customer_party"] or "").strip()))
     conn.close()
 
     if not rows:
         bot.reply_to(message, "✅ *હાલ કોઈ પોલિશ ઉઘરાણી બાકી નથી!* બધા જ વેચાણ બિલ ક્લિયર છે.", parse_mode="Markdown")
         return
+
+    def _fmt_dmy(d):
+        try:
+            return datetime.strptime(d, "%Y-%m-%d").strftime("%d-%m-%Y")
+        except Exception:
+            return d or "-"
 
     total_bal = 0.0
     text = f"📋 *પોલિશ ડાયમંડ ઉઘરાણી લિસ્ટ (POLISH DUE):*\n"
@@ -858,10 +870,12 @@ def send_polish_ugharani(message):
         text += f"👤 *{party}*\n"
         text += f"   • બાકી લેવાના: *₹{bal:,.0f}* (બિલ: ₹{tot:,.0f})\n"
         text += f"   • લોટ: `{lot_marking}` ({cts:.2f} ct)\n"
-        text += f"   • મુદત: {due} ({status_tag})\n\n"
+        text += f"   • મુદત: {_fmt_dmy(due)} ({status_tag})\n\n"
 
     text += f"────────────────────\n"
     text += f"💰 *કુલ પોલિશ ઉઘરાણી બાકી:* *₹{total_bal:,.0f}* ({len(rows)} પાર્ટીઓ)"
+    if clear_parties:
+        text += f"\n\n✅ *બાકી શૂન્ય (ક્લિયર) પાર્ટી:* {', '.join(clear_parties)}"
     bot.reply_to(message, text, parse_mode="Markdown")
 
 # --- PARTY-WISE UGHARANI DUE LIST (date-wise, earliest due first, clear parties last) ---
@@ -2804,10 +2818,14 @@ Output STRICT JSON ONLY:
     # 3.6 UGHARANI DUE QUESTION SHORTCUT: "koni ugharani due thay che?" ka jawab HAMESHA
     # deterministic date-wise party list se (earliest due first, clear parties last) - AI se nahi
     _ugh_q = any(k in text_lower for k in ["ugharani", "udharani", "ઉઘરાણી"])
-    _due_q = any(k in text_lower for k in ["koni", "કોની", "kaya", "કયા", "due", "મુદત", "pakde", "પાકે", "keto", "ketalu", "ketli", "kitna", "kitni", "list", "vigat", "વિગત", "batavo", "batao"])
-    if _ugh_q and _due_q and not re.search(r"\d{3,}", text):
+    # Dec 7 Boss rule: ugharani question in ANY phrasing ("ketali", "kaho", "kitne din baki"...)
+    # gets the FULL per-sale-row date-wise report (due date + days remaining, EVERY entry
+    # separate - partial dues like Amitbhai's Rs 4,667 must never vanish into a party merge).
+    # A collapsed AI summary reply is forbidden here. Only payment/action wordings fall through.
+    _ugh_not_query = any(k in text_lower for k in ["aavi", "aavyu", "aavya", "aapya", "aapyo", "apiyo", "jama", "nakho", "kari", "kardo", "kar do", "kariye", "delete", "resync", "આવી", "આવ્યું", "આવ્યા", "જમા", "નાખો"])
+    if _ugh_q and not re.search(r"\d{3,}", text) and not _ugh_not_query:
         bot.send_chat_action(chat_id, 'typing')
-        send_party_due_list(message)
+        send_polish_ugharani(message)
         return
 
     # 4. MASTER AI BRAIN (Memory-Connected + Anti-Oversmart + Live ERP Queries)
