@@ -2679,7 +2679,8 @@
       
       // Kamlesh Dec 7: simple auto-text, no fancy wording
       const val = '₹' + Number(m.total_val || 0).toLocaleString('en-IN');
-      const msg = `Hello, ${recipient}\nAre pela mal jangad aapyo che (${m.date} na roj, ${m.memo_no}, ${m.pcs} pcs, ${m.carats} ct, ${val}) enu shu thayu... kam nu na hoy to kyo mane...`;
+      const pcsPart = (m.pcs && m.pcs > 0) ? m.pcs + ' pcs, ' : '';
+      const msg = `Hello, ${recipient}\nAre pela mal jangad aapyo che (${m.date} na roj, ${m.memo_no}, ${pcsPart}${m.carats} ct, ${val}) enu shu thayu... kam nu na hoy to kyo mane...`;
       
       let cleanPhone = (targetPhone || '').replace(/[^0-9]/g, '');
       if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;

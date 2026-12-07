@@ -2587,7 +2587,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-06-7e17b8c", "note": "dec6: portfolio insight no fake saving when labour+bills 0; ugharani date-wise answer; telegram supervisor"}
+    return {"version": "erp-2026-12-07-16deb6c", "note": "dec7: fully-returned memo auto-deletes from list, follow-up auto-text simple, memo_no collision-proof"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
