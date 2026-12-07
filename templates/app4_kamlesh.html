@@ -1912,7 +1912,7 @@
           </td>
         </tr>
         <tr class="py-2.5 bg-slate-950/90 border-t-2 border-cyan-500/40">
-          <td colspan="2" class="text-right pr-2 uppercase font-black text-xs text-white">📦 બેલેન્સ સ્ટોક (ખરીદી − ફાઇનલ સેલ):</td>
+          <td colspan="2" class="text-right pr-2 uppercase font-black text-xs text-white">📦 બેલેન્સ સ્ટોક (નવી ખરીદી − ફાઇનલ સેલ):</td>
           <td colspan="10" class="text-[12px] font-bold">
             <span class="text-cyan-300 font-black">₹${(app4BalSummary.balance_stock_value || 0).toLocaleString('en-IN')}</span>
             <span class="text-slate-400"> • </span>
@@ -2041,13 +2041,10 @@
           <td colspan="11" class="text-[11px] font-bold">− ₹${(app4BalSummary.app4_kharcha_total || 0).toLocaleString('en-IN')}</td>
         </tr>
         <tr class="py-2.5 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border-t-2 border-emerald-500/50">
-          <td colspan="2" class="text-right pr-2 uppercase font-black text-xs text-white">🏁 FINAL SELL AMOUNT (કુલ વેચાણ − ખર્ચો):</td>
+          <td colspan="2" class="text-right pr-2 uppercase font-black text-xs text-white">🏁 FINAL SELL AMOUNT (નવું વેચાણ − ખર્ચો):</td>
           <td colspan="11" class="font-black text-emerald-400 text-base">₹${(app4BalSummary.final_sell_amount || 0).toLocaleString('en-IN')}</td>
         </tr>
-        <tr class="py-1.5 bg-slate-950/70 border-t border-slate-800">
-          <td colspan="2" class="text-right pr-2 uppercase text-slate-400 text-[10px] font-semibold">લેબર ટ્રેકિંગ @ ₹70/pc:</td>
-          <td colspan="11" class="text-[11px] text-amber-300 font-semibold">${(app4BalSummary.total_pcs_sold || 0).toLocaleString('en-IN')} pcs વેચાયા • સરેરાશ ₹${(app4BalSummary.avg_sell_rate_pc || 0).toLocaleString('en-IN')}/pc • @70 મૂલ્ય ₹${(app4BalSummary.labour_value_70 || 0).toLocaleString('en-IN')}${(app4BalSummary.sells_below_70 || 0) > 0 ? ' • ⚠️ ₹70 થી નીચે: ' + app4BalSummary.sells_below_70 + ' સેલ' : ' • ✅ બધા સેલ ₹70+'}</td>
-        </tr>
+
       `;
     }
 

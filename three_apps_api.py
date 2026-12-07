@@ -1605,21 +1605,23 @@ def get_app4_sell_balance_summary():
     Purchase total - final sell = BALANCE STOCK (value + pcs/ct balance)."""
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT COALESCE(SUM(grand_total),0) AS gross, COALESCE(SUM(net_in_hand_amount),0) AS net, COALESCE(SUM(pcs),0) AS pcs, COALESCE(SUM(original_carats),0) AS ct FROM sales_records")
+    # Dec 7 Boss rule: ONLY the new-system sells/purchases count (purani udharani vigat ke sales purchase register me nahi hain).
+    APP4_NEW_CUTOFF = "2026-11-29"
+    cursor.execute("SELECT COALESCE(SUM(grand_total),0) AS gross, COALESCE(SUM(net_in_hand_amount),0) AS net, COALESCE(SUM(pcs),0) AS pcs, COALESCE(SUM(original_carats),0) AS ct FROM sales_records WHERE date >= ?", (APP4_NEW_CUTOFF,))
     s = cursor.fetchone()
     sell_gross = round(float(s["gross"] or 0.0))
     sell_net = round(float(s["net"] or 0.0))
     sold_pcs = int(s["pcs"] or 0)
     sold_ct = round(float(s["ct"] or 0.0), 2)
 
-    cursor.execute("SELECT COALESCE(SUM(total_cost),0) AS amt, COALESCE(SUM(total_pcs),0) AS pcs, COALESCE(SUM(polish_carat),0) AS ct FROM kv_inventory")
+    cursor.execute("SELECT COALESCE(SUM(total_cost),0) AS amt, COALESCE(SUM(total_pcs),0) AS pcs, COALESCE(SUM(polish_carat),0) AS ct FROM kv_inventory WHERE COALESCE(inward_date,'') >= ?", (APP4_NEW_CUTOFF,))
     p = cursor.fetchone()
     pur_total = round(float(p["amt"] or 0.0))
     pur_pcs = int(p["pcs"] or 0)
     pur_ct = round(float(p["ct"] or 0.0), 2)
 
     qmarks = ",".join("?" * len(APP4_EXPENSE_CATS))
-    cursor.execute(f"SELECT COALESCE(SUM(amount),0) AS k FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND (type='kharcho' OR category IN ({qmarks}))", APP4_EXPENSE_CATS)
+    cursor.execute(f"SELECT COALESCE(SUM(amount),0) AS k FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND date >= ? AND (type='kharcho' OR category IN ({qmarks}))", (APP4_NEW_CUTOFF, *APP4_EXPENSE_CATS))
     kharcha = round(float(cursor.fetchone()["k"] or 0.0))
 
     cursor.execute("SELECT COUNT(*) AS c FROM sales_records WHERE pcs > 0 AND rate_per_pc > 0 AND rate_per_pc < 70")
