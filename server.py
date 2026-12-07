@@ -45,29 +45,69 @@ app.include_router(three_apps_router)
 # --- START TELEGRAM BOT ON SERVER STARTUP (FOR RENDER & CLOUD) ---
 import threading
 
+# Dec 7 2026: visible bot state for /api/telegram_status - so a silent bot can be
+# diagnosed from outside (token missing / crash loop / webhook conflict) instead of
+# only via Render logs the ERP service has no dashboard access to.
+TELEGRAM_BOT_STATE = {"thread_started_at": None, "restarts": 0, "last_error": "", "last_loop_return": None}
+
 def _run_telegram_bot_daemon():
     # Dec 6 2026: supervisor loop so a crashed/dead polling thread never leaves
     # the bot silent until the next deploy. Retries every 10s; exits cleanly
     # when no token is configured (Online Dost must be accounting-only).
     import time
+    from datetime import datetime as _dt
+    TELEGRAM_BOT_STATE["thread_started_at"] = _dt.now().isoformat()
     while True:
         try:
             import telegram_bot
             if not getattr(telegram_bot, "TELEGRAM_BOT_TOKEN", None):
+                TELEGRAM_BOT_STATE["last_error"] = "token_missing_on_server"
                 print("⚠️ [RENDER/CLOUD] TELEGRAM_BOT_TOKEN missing; Telegram bot idle.", flush=True)
                 return
+            TELEGRAM_BOT_STATE["last_error"] = ""
             print("🤖 [RENDER/CLOUD] Telegram Bot (@PA_Dost_Bot) background thread active...", flush=True)
             telegram_bot.bot.infinity_polling(timeout=60, long_polling_timeout=60)
+            TELEGRAM_BOT_STATE["last_loop_return"] = _dt.now().isoformat()
+            TELEGRAM_BOT_STATE["restarts"] = TELEGRAM_BOT_STATE.get("restarts", 0) + 1
             print("⚠️ Telegram polling loop returned; restarting in 10s", flush=True)
         except Exception as e:
+            TELEGRAM_BOT_STATE["last_error"] = str(e)[:300]
+            TELEGRAM_BOT_STATE["restarts"] = TELEGRAM_BOT_STATE.get("restarts", 0) + 1
             print(f"⚠️ Telegram bot background notice: {e}; restarting in 10s", flush=True)
         time.sleep(10)
+
+@app.get("/api/telegram_status")
+def telegram_status():
+    import threading
+    st = dict(TELEGRAM_BOT_STATE)
+    st["token_present"] = bool(os.environ.get("TELEGRAM_BOT_TOKEN"))
+    st["thread_alive"] = any(getattr(t, "name", "") == "telegram-bot-daemon" for t in threading.enumerate())
+    probe = {}
+    if not st["token_present"]:
+        probe = {"get_me_ok": False, "note": "no token configured on this service"}
+    else:
+        try:
+            import telegram_bot as _tb
+            me = _tb.bot.get_me()
+            probe = {"get_me_ok": True, "bot_username": getattr(me, "username", "")}
+        except Exception as e:
+            probe = {"get_me_ok": False, "get_me_error": str(e)[:200]}
+        try:
+            import telegram_bot as _tb2
+            wi = _tb2.bot.get_webhook_info()
+            probe["webhook_url"] = getattr(wi, "url", "") or ""
+            probe["pending_updates"] = getattr(wi, "pending_update_count", 0)
+        except Exception as e:
+            probe["webhook_probe_ok"] = False
+            probe["webhook_error"] = str(e)[:200]
+    st["probe"] = probe
+    return st
 
 @app.on_event("startup")
 def on_app_startup():
     # Check if telegram bot is already running or should run
     if os.environ.get("RUN_TELEGRAM_BOT", "true").lower() in ["true", "1", "yes"]:
-        t = threading.Thread(target=_run_telegram_bot_daemon, daemon=True)
+        t = threading.Thread(target=_run_telegram_bot_daemon, daemon=True, name="telegram-bot-daemon")
         t.start()
 
 @app.on_event("shutdown")
