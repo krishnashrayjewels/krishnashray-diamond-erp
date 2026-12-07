@@ -1597,6 +1597,54 @@ def delete_app4_javak(javak_id: int):
     log_audit("Kamlesh Dobariya", "DELETE", "app4_javak", str(javak_id), f"App 4 Javak deleted: {r.get('amount')} {r.get('party_name')} ({r.get('category')})")
     return {"status": "success", "deleted_id": javak_id}
 
+APP4_EXPENSE_CATS = ("kharcho", "office_kharch", "manufacturing_kharch", "galaxy_bill", "laser_soing_bill", "light_bill", "saran_manjavanu", "new_saran", "new_dai", "nobel_saman", "mal_boil_saman", "other_expense")
+
+@router.get("/api/app4/sell_balance_summary")
+def get_app4_sell_balance_summary():
+    """Dec 7 Boss rule: Sell tab total - App 4 kharcho = FINAL SELL AMOUNT.
+    Purchase total - final sell = BALANCE STOCK (value + pcs/ct balance)."""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT COALESCE(SUM(grand_total),0) AS gross, COALESCE(SUM(net_in_hand_amount),0) AS net, COALESCE(SUM(pcs),0) AS pcs, COALESCE(SUM(original_carats),0) AS ct FROM sales_records")
+    s = cursor.fetchone()
+    sell_gross = round(float(s["gross"] or 0.0))
+    sell_net = round(float(s["net"] or 0.0))
+    sold_pcs = int(s["pcs"] or 0)
+    sold_ct = round(float(s["ct"] or 0.0), 2)
+
+    cursor.execute("SELECT COALESCE(SUM(total_cost),0) AS amt, COALESCE(SUM(total_pcs),0) AS pcs, COALESCE(SUM(polish_carat),0) AS ct FROM kv_inventory")
+    p = cursor.fetchone()
+    pur_total = round(float(p["amt"] or 0.0))
+    pur_pcs = int(p["pcs"] or 0)
+    pur_ct = round(float(p["ct"] or 0.0), 2)
+
+    qmarks = ",".join("?" * len(APP4_EXPENSE_CATS))
+    cursor.execute(f"SELECT COALESCE(SUM(amount),0) AS k FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND (type='kharcho' OR category IN ({qmarks}))", APP4_EXPENSE_CATS)
+    kharcha = round(float(cursor.fetchone()["k"] or 0.0))
+
+    cursor.execute("SELECT COUNT(*) AS c FROM sales_records WHERE pcs > 0 AND rate_per_pc > 0 AND rate_per_pc < 70")
+    below70 = int(cursor.fetchone()["c"] or 0)
+
+    final_sell = round(sell_gross - kharcha)
+    conn.close()
+    return {
+        "total_sell_gross": sell_gross,
+        "total_sell_net": sell_net,
+        "app4_kharcha_total": kharcha,
+        "final_sell_amount": final_sell,
+        "total_pcs_sold": sold_pcs,
+        "total_ct_sold": sold_ct,
+        "avg_sell_rate_pc": round(sell_gross / sold_pcs) if sold_pcs > 0 else 0,
+        "labour_value_70": sold_pcs * 70,
+        "sells_below_70": below70,
+        "total_purchase_amount": pur_total,
+        "total_purchase_pcs": pur_pcs,
+        "total_purchase_ct": pur_ct,
+        "balance_stock_value": round(pur_total - final_sell),
+        "stock_balance_pcs": pur_pcs - sold_pcs,
+        "stock_balance_ct": round(pur_ct - sold_ct, 2),
+    }
+
 # ==========================================
 # 6. MASTER CAPITAL ALLOCATION & ASSET BREAKDOWN
 # ==========================================
