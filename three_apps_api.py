@@ -2598,13 +2598,24 @@ def get_app4_memos():
     stale = [dict(r) for r in cursor.fetchall()]
     if stale:
         cursor.execute("DELETE FROM jangad_memo WHERE status = 'returned' AND returned_pcs >= COALESCE(pcs, 0) AND (COALESCE(carats, 0.0) = 0.0 OR returned_carats >= COALESCE(carats, 0.0))")
+        cursor.execute("SELECT * FROM jangad_memo ORDER BY id DESC")
+        rows = [dict(r) for r in cursor.fetchall()]
+        conn.commit()
+        conn.close()
+        # audit AFTER the main connection closes (log_audit opens its own connection;
+        # writing inside the open transaction 500s the whole memo list - fixed Dec 7)
         for s in stale:
-            log_audit("Kamlesh Dobariya", "DELETE", "jangad_memo", str(s["id"]),
-                f"Cleanup: fully-returned Memo {s['memo_no']} ({s['party_name']}, {s['returned_pcs']} pcs, {s['returned_carats']} ct) removed from memo list per Kamlesh Dec 7")
-    cursor.execute("SELECT * FROM jangad_memo ORDER BY id DESC")
-    rows = [dict(r) for r in cursor.fetchall()]
-    conn.commit()
-    conn.close()
+            try:
+                log_audit("Kamlesh Dobariya", "DELETE", "jangad_memo", str(s["id"]),
+                    f"Cleanup: fully-returned Memo {s['memo_no']} ({s['party_name']}, {s['returned_pcs']} pcs, {s['returned_carats']} ct) removed from memo list per Kamlesh Dec 7")
+            except Exception:
+                pass
+        stale_done = True
+    else:
+        cursor.execute("SELECT * FROM jangad_memo ORDER BY id DESC")
+        rows = [dict(r) for r in cursor.fetchall()]
+        conn.commit()
+        conn.close()
     
     today_dt = datetime.now()
     today_str = today_dt.strftime("%Y-%m-%d")
@@ -2734,10 +2745,13 @@ def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
         cursor.execute("DELETE FROM jangad_memo WHERE id = ?", (memo_id,))
         conn.commit()
         conn.close()
-        log_audit(
-            req.user_name or "Kamlesh Dobariya", "DELETE", "jangad_memo", str(memo_id),
-            f"Memo {m['memo_no']} FULLY returned by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct, return date {req.return_date}) - removed from memo list per Kamlesh Dec 7"
-        )
+        try:
+            log_audit(
+                req.user_name or "Kamlesh Dobariya", "DELETE", "jangad_memo", str(memo_id),
+                f"Memo {m['memo_no']} FULLY returned by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct, return date {req.return_date}) - removed from memo list per Kamlesh Dec 7"
+            )
+        except Exception:
+            pass
         return {"status": "success", "memo_deleted": True}
 
     # partial return: memo khullu rahe jethi baki mal no follow-up chalu rahe
@@ -2752,10 +2766,13 @@ def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
                        (req.returned_pcs, req.returned_carats, m["inventory_id"]))
     conn.commit()
     conn.close()
-    log_audit(
-        req.user_name or "Kamlesh Dobariya", "UPDATE", "jangad_memo", str(memo_id),
-        f"Memo {m['memo_no']} PARTIAL return by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct) - memo still open"
-    )
+    try:
+        log_audit(
+            req.user_name or "Kamlesh Dobariya", "UPDATE", "jangad_memo", str(memo_id),
+            f"Memo {m['memo_no']} PARTIAL return by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct) - memo still open"
+        )
+    except Exception:
+        pass
     return {"status": "success", "memo_deleted": False}
 
 @router.post("/api/app4/memos/{memo_id}/mark_sold")
