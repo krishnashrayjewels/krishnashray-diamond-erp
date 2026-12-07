@@ -103,9 +103,25 @@ def telegram_status():
     st["probe"] = probe
     return st
 
+def _self_ping_keep_alive():
+    # Dec 7 Boss order: the @PA_Dost_Bot (Online Dost) Telegram bot lives in THIS process,
+    # so the Render free instance must never spin down (it idles after ~15 min without
+    # inbound web traffic and the bot goes deaf). Self-ping the public URL every 9 minutes
+    # so Render always sees fresh traffic and the bot keeps polling without gaps.
+    import time, urllib.request
+    url = os.environ.get("SELF_PING_URL", "https://krishnashray-diamond-erp.onrender.com/api/health_version")
+    while True:
+        try:
+            urllib.request.urlopen(url, timeout=30).read(64)
+        except Exception:
+            pass
+        time.sleep(540)
+
 @app.on_event("startup")
 def on_app_startup():
     # Check if telegram bot is already running or should run
+    if os.environ.get("KEEP_ALIVE_PING", "true").lower() in ["true", "1", "yes"]:
+        threading.Thread(target=_self_ping_keep_alive, daemon=True, name="self-ping-keep-alive").start()
     if os.environ.get("RUN_TELEGRAM_BOT", "true").lower() in ["true", "1", "yes"]:
         t = threading.Thread(target=_run_telegram_bot_daemon, daemon=True, name="telegram-bot-daemon")
         t.start()
