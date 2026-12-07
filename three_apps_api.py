@@ -2593,8 +2593,17 @@ def health_version():
 def get_app4_memos():
     conn = get_db()
     cursor = conn.cursor()
+    # Kamlesh Dec 7: pehla return thai gela (full) memos list mathi saaf thai javan
+    cursor.execute("SELECT id, memo_no, party_name, returned_pcs, returned_carats FROM jangad_memo WHERE status = 'returned' AND returned_pcs >= COALESCE(pcs, 0) AND (COALESCE(carats, 0.0) = 0.0 OR returned_carats >= COALESCE(carats, 0.0))")
+    stale = [dict(r) for r in cursor.fetchall()]
+    if stale:
+        cursor.execute("DELETE FROM jangad_memo WHERE status = 'returned' AND returned_pcs >= COALESCE(pcs, 0) AND (COALESCE(carats, 0.0) = 0.0 OR returned_carats >= COALESCE(carats, 0.0))")
+        for s in stale:
+            log_audit("Kamlesh Dobariya", "DELETE", "jangad_memo", str(s["id"]),
+                f"Cleanup: fully-returned Memo {s['memo_no']} ({s['party_name']}, {s['returned_pcs']} pcs, {s['returned_carats']} ct) removed from memo list per Kamlesh Dec 7")
     cursor.execute("SELECT * FROM jangad_memo ORDER BY id DESC")
     rows = [dict(r) for r in cursor.fetchall()]
+    conn.commit()
     conn.close()
     
     today_dt = datetime.now()
@@ -2620,9 +2629,14 @@ def issue_app4_memo(req: App4MemoIssueReq):
     conn = get_db()
     cursor = conn.cursor()
     
-    cursor.execute("SELECT COUNT(*) as count FROM jangad_memo")
-    count = cursor.fetchone()["count"]
-    memo_no = f"MEMO-{count + 1:04d}"
+    cursor.execute("SELECT memo_no FROM jangad_memo")
+    max_no = 0
+    for r in cursor.fetchall():
+        try:
+            max_no = max(max_no, int(str(r["memo_no"]).split("-")[-1]))
+        except Exception:
+            pass
+    memo_no = f"MEMO-{max_no + 1:04d}"
     
     total_val = round(req.carats * req.est_rate, 2)
     
@@ -2708,25 +2722,41 @@ def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
         raise HTTPException(status_code=404, detail="Memo not found")
         
     m = dict(memo)
+    orig_pcs = m.get("pcs") or 0
+    orig_cts = m.get("carats") or 0.0
+    full_return = (req.returned_pcs >= orig_pcs) and (orig_cts == 0.0 or req.returned_carats >= orig_cts)
+
+    if full_return:
+        # Kamlesh Dec 7: mal puro return thai jay etle memo list mathi delete thai javu
+        if m.get("inventory_id"):
+            cursor.execute("UPDATE kv_inventory SET remaining_pcs = remaining_pcs + ?, remaining_carat = remaining_carat + ? WHERE id = ?",
+                           (req.returned_pcs, req.returned_carats, m["inventory_id"]))
+        cursor.execute("DELETE FROM jangad_memo WHERE id = ?", (memo_id,))
+        conn.commit()
+        conn.close()
+        log_audit(
+            req.user_name or "Kamlesh Dobariya", "DELETE", "jangad_memo", str(memo_id),
+            f"Memo {m['memo_no']} FULLY returned by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct, return date {req.return_date}) - removed from memo list per Kamlesh Dec 7"
+        )
+        return {"status": "success", "memo_deleted": True}
+
+    # partial return: memo khullu rahe jethi baki mal no follow-up chalu rahe
     cursor.execute("""
         UPDATE jangad_memo SET
-            returned_pcs = ?, returned_carats = ?, return_date = ?, status = 'returned',
+            returned_pcs = ?, returned_carats = ?, return_date = ?, status = 'out_on_memo',
             notes = COALESCE(notes, '') || '\n' || ?
         WHERE id = ?
-    """, (req.returned_pcs, req.returned_carats, req.return_date, req.notes or "Goods Returned to Stock", memo_id))
-    
+    """, (req.returned_pcs, req.returned_carats, req.return_date, req.notes or "Partial return", memo_id))
     if m.get("inventory_id"):
         cursor.execute("UPDATE kv_inventory SET remaining_pcs = remaining_pcs + ?, remaining_carat = remaining_carat + ? WHERE id = ?",
                        (req.returned_pcs, req.returned_carats, m["inventory_id"]))
-                       
     conn.commit()
     conn.close()
-    
     log_audit(
         req.user_name or "Kamlesh Dobariya", "UPDATE", "jangad_memo", str(memo_id),
-        f"Memo {m['memo_no']} returned by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct)"
+        f"Memo {m['memo_no']} PARTIAL return by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct) - memo still open"
     )
-    return {"status": "success"}
+    return {"status": "success", "memo_deleted": False}
 
 @router.post("/api/app4/memos/{memo_id}/mark_sold")
 def mark_app4_memo_sold(memo_id: int):

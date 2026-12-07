@@ -725,9 +725,26 @@ def return_memo(req: MemoReturnInput):
         raise HTTPException(status_code=404, detail="Memo not found")
         
     m = dict(memo)
+    orig_pcs = m.get("pcs") or 0
+    orig_cts = m.get("carats") or 0.0
+    full_return = (req.returned_pcs >= orig_pcs) and (orig_cts == 0.0 or req.returned_carats >= orig_cts)
+
+    if full_return:
+        if m.get("inventory_id"):
+            cursor.execute("UPDATE kv_inventory SET remaining_pcs = remaining_pcs + ?, remaining_carat = remaining_carat + ? WHERE id = ?",
+                           (req.returned_pcs, req.returned_carats, m["inventory_id"]))
+        cursor.execute("DELETE FROM jangad_memo WHERE id = ?", (req.memo_id,))
+        conn.commit()
+        conn.close()
+        log_audit(
+            req.user_name, "DELETE", "jangad_memo", str(req.memo_id),
+            f"Memo {m['memo_no']} FULLY returned by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct) - removed from memo list per Kamlesh Dec 7"
+        )
+        return {"status": "success", "memo_deleted": True}
+
     cursor.execute('''
     UPDATE jangad_memo SET
-        returned_pcs = ?, returned_carats = ?, return_date = ?, status = 'returned',
+        returned_pcs = ?, returned_carats = ?, return_date = ?, status = 'out_on_memo',
         notes = COALESCE(notes, '') || '\n' || ?
     WHERE id = ?
     ''', (req.returned_pcs, req.returned_carats, req.return_date, req.notes or "Returned", req.memo_id))

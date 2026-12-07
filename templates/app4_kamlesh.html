@@ -2552,7 +2552,7 @@
         const d = await res.json();
         if (!res.ok) throw new Error(d.detail || 'મેમો પરત કરવામાં ભૂલ આવી.');
         closeModal('modalReturnMemo');
-        alert("✅ હીરા સ્ટોકમાં પરત જમા થઈ ગયા!");
+        alert(d.memo_deleted ? "✅ માલ પૂરો પરત થઈ ગયો - મેમો લિસ્ટમાંથી ડિલીટ થઈ ગયો!" : "✅ પાર્શિયલ રિટર્ન નોંધાયો - મેમો ઓપન રહેશે.");
         await loadMemos();
         await loadApp4Data();
       } catch (err) {
@@ -2675,9 +2675,11 @@
       const broker = m.broker_name || '';
       const party = m.party_name || '';
       const targetPhone = m.broker_mobile || m.party_mobile || '';
-      const recipient = broker ? `${broker}જી` : `${party}જી`;
+      const recipient = broker || party;
       
-      const msg = `જય શ્રી કૃષ્ણ ${recipient} 🙏 કૃષ્ણઆશ્રય જ્વેલ્સમાંથી કમલેશભાઈ ડોબરિયા (Mo. 9712991507). તારીખ ${m.date} ના રોજ જાંગડ પાવતી (${m.memo_no}) મુજબ ${party} માટે જોવા આપેલા હીરા (Lot: ${m.lot_no}, ${m.pcs} નંગ, ${m.carats} ct) નું શું અપડેટ છે? માલ પસંદ પડી ગયો છે કે પરત કરવાનો છે? જણાવવા વિનંતી.`;
+      // Kamlesh Dec 7: simple auto-text, no fancy wording
+      const val = '₹' + Number(m.total_val || 0).toLocaleString('en-IN');
+      const msg = `Hello, ${recipient}\nAre pela mal jangad aapyo che (${m.date} na roj, ${m.memo_no}, ${m.pcs} pcs, ${m.carats} ct, ${val}) enu shu thayu... kam nu na hoy to kyo mane...`;
       
       let cleanPhone = (targetPhone || '').replace(/[^0-9]/g, '');
       if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
