@@ -953,7 +953,7 @@ def get_master_portfolio_summary():
         rem_ct = float(r.get("remaining_carat") or 0.0)
         t_pcs = int(r.get("total_pcs") or 0)
         t_cost = float(r.get("total_cost") or 0.0)
-        t_val_70 = t_cost + (t_pcs * 20.0)
+        t_val_70 = t_cost + (t_pcs * 22.0)
         if p_ct > 0 and rem_ct > 0.01:
             ratio = min(1.0, rem_ct / p_ct)
             stock_cost_val += t_cost * ratio
@@ -1033,7 +1033,7 @@ def get_app4_summary():
         rem_ct = float(r.get("remaining_carat") or 0.0)
         t_pcs = int(r.get("total_pcs") or 0)
         t_cost = float(r.get("total_cost") or 0.0)
-        t_val_70 = t_cost + (t_pcs * 20.0)
+        t_val_70 = t_cost + (t_pcs * 22.0)
         if p_ct > 0 and rem_ct > 0.01:
             ratio = min(1.0, rem_ct / p_ct)
             stock_cost_50 += t_cost * ratio
@@ -1118,7 +1118,7 @@ def get_app4_purchases(month: Optional[str] = None):
         carats = d.get("polish_carat") or 0.0
         tot_cost = d.get("total_cost") or 0.0
         cost_50_per_ct = round(tot_cost / carats) if carats > 0 else 0
-        sell_70 = round(tot_cost + (pcs * 20.0))
+        sell_70 = round(tot_cost + (pcs * 22.0))
         cost_70_per_ct = round(sell_70 / carats) if carats > 0 else 0
 
         d["lot_no"] = d.get("lot_no") or f"LOT-{d['id']}"
@@ -1158,7 +1158,7 @@ def get_app4_purchases(month: Optional[str] = None):
                 p_ct = float(r.get("polish_carat") or 0.0)
                 rem_ct = float(r.get("remaining_carat") or 0.0)
                 t_cost = float(r.get("total_cost") or 0.0)
-                t_val70 = t_cost + ((r.get("total_pcs") or 0) * 20.0)
+                t_val70 = t_cost + ((r.get("total_pcs") or 0) * 22.0)
                 if p_ct > 0:
                     ratio = min(1.0, rem_ct / p_ct)
                     op_ct += rem_ct
@@ -1602,7 +1602,8 @@ APP4_EXPENSE_CATS = ("kharcho", "office_kharch", "manufacturing_kharch", "galaxy
 @router.get("/api/app4/sell_balance_summary")
 def get_app4_sell_balance_summary():
     """Dec 7 Boss rule: Sell tab total - App 4 kharcho = FINAL SELL AMOUNT.
-    Purchase total - final sell = BALANCE STOCK (value + pcs/ct balance)."""
+    Dec 7 late Boss rule: purchase value @72/pc (70 se badal ke 72, kharcha lage to bhi net 70+ rahe).
+    BALANCE STOCK = purchase value @72/pc - final sell; per-carat = balance value / balance ct."""
     conn = get_db()
     cursor = conn.cursor()
     # Dec 7 Boss rule: ONLY the new-system sells/purchases count (purani udharani vigat ke sales purchase register me nahi hain).
@@ -1628,6 +1629,11 @@ def get_app4_sell_balance_summary():
     below70 = int(cursor.fetchone()["c"] or 0)
 
     final_sell = round(sell_gross - kharcha)
+    # Dec 7 late Boss rule: purchase value @72/pc (70 se badal ke 72) — kharcha lage to bhi net 70/pc+ rahe.
+    purchase_value_72 = round(pur_pcs * 72.0)
+    stock_bal_ct = round(pur_ct - sold_ct, 2)
+    balance_val = round(purchase_value_72 - final_sell)
+    per_carat_val = round(balance_val / stock_bal_ct) if stock_bal_ct > 0 else 0
     conn.close()
     return {
         "total_sell_gross": sell_gross,
@@ -1642,9 +1648,11 @@ def get_app4_sell_balance_summary():
         "total_purchase_amount": pur_total,
         "total_purchase_pcs": pur_pcs,
         "total_purchase_ct": pur_ct,
-        "balance_stock_value": round(pur_total - final_sell),
+        "purchase_value_72": purchase_value_72,
+        "balance_stock_value": balance_val,
         "stock_balance_pcs": pur_pcs - sold_pcs,
-        "stock_balance_ct": round(pur_ct - sold_ct, 2),
+        "stock_balance_ct": stock_bal_ct,
+        "stock_value_per_carat": per_carat_val,
     }
 
 # ==========================================
@@ -1715,7 +1723,7 @@ def get_master_capital_breakdown():
         p_ct = float(r.get("polish_carat") or 0.0)
         rem_ct = float(r.get("remaining_carat") or 0.0)
         t_cost = float(r.get("total_cost") or 0.0)
-        t_val70 = t_cost + ((r.get("total_pcs") or 0) * 20.0)
+        t_val70 = t_cost + ((r.get("total_pcs") or 0) * 22.0)
         if p_ct > 0:
             ratio = min(1.0, rem_ct / p_ct)
             stock_cost_50 += t_cost * ratio
@@ -1893,7 +1901,7 @@ def get_app4_monthly_rollover(month: Optional[str] = None):
         p_ct = float(r.get("polish_carat") or 0.0)
         rem_ct = float(r.get("remaining_carat") or 0.0)
         t_cost = float(r.get("total_cost") or 0.0)
-        t_val_70 = t_cost + ((r.get("total_pcs") or 0) * 20.0)
+        t_val_70 = t_cost + ((r.get("total_pcs") or 0) * 22.0)
         if p_ct > 0:
             ratio = min(1.0, rem_ct / p_ct)
             op_cost_50 += t_cost * ratio
@@ -1941,7 +1949,7 @@ def get_app4_monthly_rollover(month: Optional[str] = None):
         p_ct = float(r.get("polish_carat") or 0.0)
         rem_ct = float(r.get("remaining_carat") or 0.0)
         t_cost = float(r.get("total_cost") or 0.0)
-        t_val_70 = t_cost + ((r.get("total_pcs") or 0) * 20.0)
+        t_val_70 = t_cost + ((r.get("total_pcs") or 0) * 22.0)
         if p_ct > 0:
             ratio = min(1.0, rem_ct / p_ct)
             cl_cost_50 += t_cost * ratio
