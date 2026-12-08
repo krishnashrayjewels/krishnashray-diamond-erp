@@ -1370,6 +1370,74 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- MODAL: EDIT / PARAT MEMO                   -->
+  <!-- ========================================== -->
+  <div id="modalEditMemo" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3 overflow-y-auto">
+    <div class="glass-card bg-slate-900 border border-sky-500/50 w-full max-w-md rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="pencil" class="w-4 h-4 text-sky-400"></i>
+          <span>મેમો સુધારો / પરત કરીને ફરી આપો (Edit Memo)</span>
+        </h3>
+        <button onclick="closeModal('modalEditMemo')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <form onsubmit="submitEditMemo(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editMemoId">
+        <div class="p-2.5 bg-slate-950 rounded-xl border border-slate-800 text-xs flex justify-between">
+          <span class="text-slate-400">મેમો નંબર:</span>
+          <span id="editMemoNoDisplay" class="font-bold text-white font-mono"></span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">પાર્ટીનું નામ</label>
+            <input type="text" id="editMemoPartyName" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">પાર્ટી મોબાઈલ</label>
+            <input type="tel" id="editMemoPartyMobile" placeholder="98250XXXXX" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-mono">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">દલાલનું નામ</label>
+            <input type="text" id="editMemoBrokerName" placeholder="જો હોય તો" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">દલાલ મોબાઈલ</label>
+            <input type="tel" id="editMemoBrokerMobile" placeholder="98250XXXXX" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-mono">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">નંગ (Pcs)</label>
+            <input type="number" id="editMemoPcs" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-mono">
+          </div>
+          <div>
+            <label class="block text-sky-400 mb-1 font-bold">કેરેટ (Carats)</label>
+            <input type="number" step="0.01" id="editMemoCarats" required oninput="calcEditMemoTotal()" class="w-full bg-slate-950 border border-sky-500/60 rounded-lg p-2 text-sky-300 font-bold font-mono">
+          </div>
+          <div>
+            <label class="block text-emerald-400 mb-1 font-bold">ભાવ (₹/ct)</label>
+            <input type="number" step="1" id="editMemoRate" required oninput="calcEditMemoTotal()" class="w-full bg-slate-950 border border-emerald-500/60 rounded-lg p-2 text-emerald-300 font-bold font-mono">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">કુલ રકમ</label>
+            <span id="editMemoTotalDisplay" class="block font-black text-emerald-400 text-sm pt-2">₹0</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
+          <input type="text" id="editMemoNotes" placeholder="દા.ત. પરત આવ્યો, ફરી નવા દલાલ પાસે મોકલ્યો" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="closeModal('modalEditMemo')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-bold">રદ કરો</button>
+          <button type="submit" class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl font-bold shadow-lg shadow-sky-950">મેમો સેવ કરો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- MODAL: RETURN JANGAD / MEMO                -->
   <!-- ========================================== -->
   <div id="modalReturnMemo" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3 overflow-y-auto">
@@ -2592,12 +2660,70 @@
       }
     }
 
+    // ==========================================
+    // EDIT / PARAT MEMO LOGIC (Kamlesh Dec 8)
+    // ==========================================
+    function openEditMemoModal(memoId) {
+      const m = (window.app4MemosCache || []).find(x => x.id === memoId);
+      if (!m) return;
+      document.getElementById('editMemoId').value = m.id;
+      document.getElementById('editMemoNoDisplay').innerText = m.memo_no;
+      document.getElementById('editMemoPartyName').value = m.party_name || '';
+      document.getElementById('editMemoPartyMobile').value = m.party_mobile || '';
+      document.getElementById('editMemoBrokerName').value = m.broker_name || '';
+      document.getElementById('editMemoBrokerMobile').value = m.broker_mobile || '';
+      document.getElementById('editMemoPcs').value = m.pcs || 0;
+      document.getElementById('editMemoCarats').value = m.carats || 0;
+      document.getElementById('editMemoRate').value = m.est_rate || 0;
+      document.getElementById('editMemoNotes').value = m.notes || '';
+      calcEditMemoTotal();
+      document.getElementById('modalEditMemo').classList.remove('hidden');
+    }
+
+    function calcEditMemoTotal() {
+      const cts = parseFloat(document.getElementById('editMemoCarats').value) || 0;
+      const rate = parseFloat(document.getElementById('editMemoRate').value) || 0;
+      document.getElementById('editMemoTotalDisplay').innerText = '₹' + Math.round(cts * rate).toLocaleString('en-IN');
+    }
+
+    async function submitEditMemo(e) {
+      e.preventDefault();
+      const id = document.getElementById('editMemoId').value;
+      const payload = {
+        party_name: document.getElementById('editMemoPartyName').value.trim(),
+        party_mobile: document.getElementById('editMemoPartyMobile').value.trim(),
+        broker_name: document.getElementById('editMemoBrokerName').value.trim(),
+        broker_mobile: document.getElementById('editMemoBrokerMobile').value.trim(),
+        pcs: parseInt(document.getElementById('editMemoPcs').value) || 0,
+        carats: parseFloat(document.getElementById('editMemoCarats').value) || 0,
+        est_rate: parseFloat(document.getElementById('editMemoRate').value) || 0,
+        notes: document.getElementById('editMemoNotes').value.trim(),
+        user_name: 'Kamlesh Dobariya'
+      };
+      try {
+        const res = await fetch(`/api/app4/memos/${id}/edit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || 'મેમો સુધારવામાં ભૂલ આવી.');
+        closeModal('modalEditMemo');
+        alert(`✅ મેમો ${d.memo_no} અપડેટ થઈ ગયો - ફરી "બહાર છે" થઈ ગયો!`);
+        await loadMemos();
+        await loadApp4Data();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
     async function loadMemos() {
       try {
         const res = await fetch('/api/app4/memos');
         if (!res.ok) return;
         const data = await res.json();
         const memos = data.memos || [];
+        window.app4MemosCache = memos;
         
         let outPcs = 0;
         let outCts = 0.0;
@@ -2677,6 +2803,7 @@
               <div class="flex items-center justify-end gap-1">
                 <button onclick='convertMemoToSale(${mJson})' class="px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 rounded text-[10px] font-bold whitespace-nowrap" title="આ માલ વેચાઈ ગયો હોય તો સીધું વેચાણ બનાવો">🛒 વેચાઈ ગયો</button>
                 <button onclick='openReturnMemoModal(${m.id}, "${m.memo_no}", "${m.party_name}", ${m.pcs}, ${m.carats})' class="px-2.5 py-1 bg-rose-600/30 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/50 rounded text-[10px] font-bold whitespace-nowrap" title="માલ સ્ટોકમાં પાછો જમા કરો">↩️ પરત</button>
+                <button onclick='openEditMemoModal(${m.id})' class="px-2.5 py-1 bg-sky-600/30 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/50 rounded text-[10px] font-bold whitespace-nowrap" title="પરત આવેલ માલ ફરી આપો - વજન/દલાલ/પાર્ટી બદલો (Edit)">✏️ સુધારો</button>
                 <button onclick='sendMemoFollowup(${mJson})' class="px-2 py-1 bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/50 rounded text-[10px] font-bold whitespace-nowrap" title="પાર્ટી/દલાલને WhatsApp તપાસ">💬 Follow-up</button>
               </div>
             `;

@@ -2881,8 +2881,12 @@ def get_app4_memos():
     # Kamlesh Dec 7: pehla return thai gela (full) memos list mathi saaf thai javan
     cursor.execute("SELECT id, memo_no, party_name, returned_pcs, returned_carats FROM jangad_memo WHERE status = 'returned' AND returned_pcs >= COALESCE(pcs, 0) AND (COALESCE(carats, 0.0) = 0.0 OR returned_carats >= COALESCE(carats, 0.0))")
     stale = [dict(r) for r in cursor.fetchall()]
-    if stale:
+    # Kamlesh Dec 8: vechai gaya (sold) memo bhi memo list mathi nikali javo - mal bik gayu che, e ni entry sell register ma already che
+    cursor.execute("SELECT id, memo_no, party_name, pcs, carats FROM jangad_memo WHERE status = 'sold'")
+    sold = [dict(r) for r in cursor.fetchall()]
+    if stale or sold:
         cursor.execute("DELETE FROM jangad_memo WHERE status = 'returned' AND returned_pcs >= COALESCE(pcs, 0) AND (COALESCE(carats, 0.0) = 0.0 OR returned_carats >= COALESCE(carats, 0.0))")
+        cursor.execute("DELETE FROM jangad_memo WHERE status = 'sold'")
         cursor.execute("SELECT * FROM jangad_memo ORDER BY id DESC")
         rows = [dict(r) for r in cursor.fetchall()]
         conn.commit()
@@ -2893,6 +2897,12 @@ def get_app4_memos():
             try:
                 log_audit("Kamlesh Dobariya", "DELETE", "jangad_memo", str(s["id"]),
                     f"Cleanup: fully-returned Memo {s['memo_no']} ({s['party_name']}, {s['returned_pcs']} pcs, {s['returned_carats']} ct) removed from memo list per Kamlesh Dec 7")
+            except Exception:
+                pass
+        for s in sold:
+            try:
+                log_audit("Kamlesh Dobariya", "DELETE", "jangad_memo", str(s["id"]),
+                    f"Cleanup: sold Memo {s['memo_no']} ({s['party_name']}, {s['pcs']} pcs, {s['carats']} ct) removed from memo list per Kamlesh Dec 8 - mal vechai gayu, sale already in sell register")
             except Exception:
                 pass
         stale_done = True
@@ -3006,6 +3016,77 @@ def update_app4_memo_notes(memo_id: int, req: App4MemoUpdateNotesReq):
         f"Memo {m['memo_no']} notes corrected: {req.notes[:100]}"
     )
     return {"status": "success", "memo_id": memo_id, "memo_no": m["memo_no"]}
+
+class App4MemoEditReq(BaseModel):
+    party_name: str
+    party_mobile: Optional[str] = ""
+    broker_name: Optional[str] = ""
+    broker_mobile: Optional[str] = ""
+    pcs: Optional[int] = 0
+    carats: float
+    est_rate: float
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+@router.post("/api/app4/memos/{memo_id}/edit")
+def edit_app4_memo(memo_id: int, req: App4MemoEditReq):
+    # Kamlesh Dec 8: parat aaya mal to edit karke naya weight ane naya dalal/party set kari ne dobara bahar pathvi jay
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM jangad_memo WHERE id = ?", (memo_id,))
+    m = cursor.fetchone()
+    if not m:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Memo not found")
+    m = dict(m)
+
+    def _r2(x):
+        try:
+            return round(float(x), 2)
+        except Exception:
+            return 0.0
+
+    changes = []
+    if (m.get("party_name") or "") != req.party_name:
+        changes.append(f"party '{m.get('party_name')}' -> '{req.party_name}'")
+    if (m.get("party_mobile") or "") != (req.party_mobile or ""):
+        changes.append("party mobile changed")
+    if (m.get("broker_name") or "") != (req.broker_name or ""):
+        changes.append(f"broker '{m.get('broker_name')}' -> '{req.broker_name or ''}'")
+    if (m.get("broker_mobile") or "") != (req.broker_mobile or ""):
+        changes.append("broker mobile changed")
+    if int(m.get("pcs") or 0) != int(req.pcs or 0):
+        changes.append(f"pcs {m.get('pcs')} -> {req.pcs}")
+    if _r2(m.get("carats") or 0) != _r2(req.carats):
+        changes.append(f"carats {m.get('carats')} -> {_r2(req.carats)}")
+    if _r2(m.get("est_rate") or 0) != _r2(req.est_rate):
+        changes.append(f"rate Rs.{m.get('est_rate')} -> Rs.{_r2(req.est_rate)}")
+
+    total_val = round(req.carats * req.est_rate, 2)
+    change_line = ", ".join(changes) if changes else "no field changes"
+    stamp = datetime.now().strftime("%d %b %Y")
+    old_notes = m.get("notes") or ""
+    new_notes = (req.notes or old_notes)
+    if changes:
+        new_notes = f"{new_notes}\n[Parat/Edit {stamp}: {change_line}]"
+
+    cursor.execute("""
+        UPDATE jangad_memo SET
+            party_name = ?, party_mobile = ?, broker_name = ?, broker_mobile = ?,
+            pcs = ?, carats = ?, est_rate = ?, total_val = ?,
+            returned_pcs = 0, returned_carats = 0.0, return_date = NULL,
+            status = 'out_on_memo', notes = ?
+        WHERE id = ?
+    """, (req.party_name, req.party_mobile or "", req.broker_name or "", req.broker_mobile or "",
+          int(req.pcs or 0), req.carats, req.est_rate, total_val, new_notes, memo_id))
+    conn.commit()
+    conn.close()
+
+    log_audit(
+        req.user_name or "Kamlesh Dobariya", "UPDATE", "jangad_memo", str(memo_id),
+        f"Memo {m['memo_no']} parat/edit karke dobara issue: {change_line}; naya total Rs.{total_val} ({int(req.pcs or 0)} pcs, {_r2(req.carats)} ct @ Rs.{req.est_rate})"
+    )
+    return {"status": "success", "memo_id": memo_id, "memo_no": m["memo_no"], "total_val": total_val}
 
 @router.post("/api/app4/memos/{memo_id}/return")
 def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
