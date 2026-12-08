@@ -1967,8 +1967,9 @@
         totBal += (isPaid ? 0 : bal);
 
         const partyName = s.party || s.customer_party || '-';
-        const brokerName = s.broker || s.broker_name || '';
-        const brokerMobile = s.broker_mobile || '';
+        let brokerName = (s.broker || s.broker_name || '').trim();
+        if (brokerName === '-' || brokerName === '—' || brokerName.toLowerCase() === 'na' || brokerName.toLowerCase() === 'n/a') brokerName = '';
+        const brokerMobile = (s.broker_mobile || '').trim();
         const mobile = s.customer_mobile || '';
         const city = s.customer_city || '';
         const marking = s.packet_marking || s.lot_no || '-';
