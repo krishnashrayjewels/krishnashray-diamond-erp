@@ -337,7 +337,7 @@
                 <th class="text-orange-400">દલાલી (₹)</th>
                 <th class="text-cyan-400 font-bold">ચોખ્ખી રકમ (Net)</th>
                 <th class="text-purple-300 font-bold">અસલ ભાવ/ct</th>
-                <th>પાર્ટી</th>
+                <th>દલાલ / પાર્ટી</th>
                 <th>બાકી રકમ</th>
                 <th>Action</th>
               </tr>
@@ -1967,6 +1967,8 @@
         totBal += (isPaid ? 0 : bal);
 
         const partyName = s.party || s.customer_party || '-';
+        const brokerName = s.broker || s.broker_name || '';
+        const brokerMobile = s.broker_mobile || '';
         const mobile = s.customer_mobile || '';
         const city = s.customer_city || '';
         const marking = s.packet_marking || s.lot_no || '-';
@@ -1995,8 +1997,8 @@
             <td class="text-orange-400 font-medium whitespace-nowrap">₹${dalali.toLocaleString('en-IN')} <span class="text-[10px] text-slate-400">(${dalaliPct}%)</span></td>
             <td class="text-cyan-400 font-bold whitespace-nowrap">₹${netInHand.toLocaleString('en-IN')}</td>
             <td class="text-purple-300 font-bold whitespace-nowrap">₹${actRate.toLocaleString('en-IN')}/ct</td>
-            <td class="font-bold text-slate-100 whitespace-nowrap">
-              ${partyName}
+            <td class="font-bold whitespace-nowrap">
+              ${brokerName ? `<span class="text-orange-300">🤝 ${brokerName}</span>${brokerMobile ? `<span class="block text-[10px] text-slate-400 font-normal font-mono">📞 ${brokerMobile}</span>` : ''}<span class="block text-[10px] text-slate-400 font-normal">પાર્ટી: ${partyName}</span>` : `<span class="text-slate-100">${partyName}</span><span class="block text-[10px] text-slate-500 font-normal">ડાયરેક્ટ (દલાલ વગર)</span>`}
               ${city ? `<span class="block text-[10px] text-slate-400 font-normal">📍 ${city}</span>` : ''}
               ${mobile ? `<span class="block text-[10px] text-cyan-400 font-normal font-mono">📱 ${mobile}</span>` : ''}
             </td>
