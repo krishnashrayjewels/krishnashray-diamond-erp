@@ -305,6 +305,24 @@
         </div>
       </div>
     </section>
+    <!-- HISAB AUDIT (Dec 8 Boss order) -->
+    <section class="space-y-3">
+      <div class="glass-card rounded-2xl p-5 border border-cyan-500/40 bg-gradient-to-br from-cyan-950/30 via-slate-900 to-slate-950 shadow-2xl">
+        <div class="flex items-center gap-2">
+          <span class="p-2 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+            <i data-lucide="search-check" class="w-6 h-6"></i>
+          </span>
+          <div>
+            <span class="text-xs uppercase font-bold text-cyan-400 tracking-wider">Hisab Audit &middot; Har Rupaye Ka Hisab</span>
+            <h2 class="text-xl sm:text-2xl font-black text-white">ઓડિટ — દરેક રૂપિયાનું હિસાબ</h2>
+          </div>
+          <button onclick="loadHisabAudit()" class="ml-auto px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 text-xs font-bold border border-cyan-500/40">ફરી ચેક કરો</button>
+        </div>
+        <p class="text-xs text-slate-400 mt-2">દરેક ડિપાર્ટમેન્ટનો બેલેન્સ = અંદરની એન્ટ્રીઓ + ઓપનિંગ. ફરક પડે તો લાલ ફ્લેગ — એક ક્લિકમાં લિખિત જાહેર કરો, કોઈ ડેટા ડિલીટ નહીં.</p>
+      </div>
+      <div id="auditCards" class="space-y-3"><div class="glass-card rounded-2xl p-4 text-slate-400 text-sm">ઓડિટ ચાલુ છે...</div></div>
+    </section>
+
 
     <!-- PARTNER PROFIT (BHAGIDARI) - UPAD KATKE -->
     <section class="space-y-3">
@@ -815,6 +833,7 @@
 
         // 2. Master Capital Allocation Breakdown (7 Buckets & Financial Health)
         await loadCapitalBreakdown();
+        loadHisabAudit();
         await loadUnitCost();
 
       } catch (err) {
@@ -898,7 +917,62 @@
       }
     }
 
-    function openBucketModal(bucketKey) {
+
+    async function loadHisabAudit() {
+      try {
+        const res = await fetch('/api/audit/balance_check');
+        if (!res.ok) return;
+        const data = await res.json();
+        const host = document.getElementById('auditCards');
+        const badge = s => s === 'ok'
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold whitespace-nowrap">✓ હિસાબ ટકે છે</span>'
+          : s === 'warn'
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold whitespace-nowrap">⚠ હિસાબ બાકી</span>'
+          : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-600/30 text-slate-300 font-bold whitespace-nowrap">ℹ જાણકારી</span>';
+        const card = d => `
+          <div class="glass-card rounded-2xl p-4 border border-slate-700 bg-slate-900 space-y-2">
+            <div class="flex items-center justify-between"><h3 class="font-black text-white text-sm">${d.title}</h3><span class="text-[10px] text-slate-500">${d.subtitle || ''}</span></div>
+            ${d.rows.map(r => `
+              <div class="flex items-start justify-between gap-3 border-b border-slate-800/60 pb-1.5">
+                <div class="min-w-0">
+                  <div class="text-xs text-slate-300 font-semibold">${r.label}</div>
+                  ${r.note ? `<div class="text-[10px] text-slate-500 leading-snug">${r.note}</div>` : ''}
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-sm font-black ${r.value < 0 ? 'text-rose-400' : 'text-amber-300'}">₹${Number(r.value).toLocaleString('en-IN')}</div>
+                  ${badge(r.status)}
+                </div>
+              </div>`).join('')}
+            ${(d.flags || []).map(f => {
+              const dec = (data.declared || []).find(x => x.item === f.item && x.department === d.id);
+              return dec
+                ? `<div class="rounded-lg bg-emerald-950/40 border border-emerald-600/30 p-2 text-[10px] text-emerald-300">✔ લિખિત જાહેર થયું: ${dec.note || f.item} (${dec.created_at})</div>`
+                : `<button onclick="declareGap('${d.id}','${encodeURIComponent(f.item)}',${f.amount || 0})" class="w-full mt-1 px-3 py-2 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold">✔ 1-Click: આ ફરક લિખિત જાહેર કરો (ડેટા ડિલીટ નહીં)</button>`;
+            }).join('')}
+          </div>`;
+        let html = card(data.app4) + card(data.shailesh) + card(data.talmel);
+        html += `<div class="glass-card rounded-2xl p-4 border border-slate-700 bg-slate-900">
+          <h3 class="font-black text-white text-sm mb-1">નામ વગર / શંકાસ્પદ એન્ટ્રી તપાસ</h3>
+          ${(data.suspicious && data.suspicious.length)
+            ? data.suspicious.map(s => `<div class="text-xs text-rose-300">• ${s}</div>`).join('')
+            : '<div class="text-xs text-emerald-300">✓ કોઈ એન્ટ્રી નામ વગર નથી, ડૂપ્લિકેટ પણ નથી — દરેક રૂપિયાની એન્ટ્રી નામસાથે છે.</div>'}
+        </div>`;
+        if (data.mistakes_fixed && data.mistakes_fixed.length) html += `<div class="glass-card rounded-2xl p-4 border border-emerald-600/40 bg-emerald-950/20">
+          <h3 class="font-black text-emerald-300 text-sm mb-1">આ વખતે શું સુધાર્યું (ડેટા ડિલીટ વગર)</h3>
+          ${data.mistakes_fixed.map(m => `<div class="text-xs text-emerald-200">• ${m}</div>`).join('')}
+        </div>`;
+        host.innerHTML = html;
+      } catch (err) { console.error('audit error', err); }
+    }
+    async function declareGap(dept, itemEnc, amt) {
+      try {
+        await fetch('/api/audit/declare_gap', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ department: dept, item: decodeURIComponent(itemEnc), gap_amount: amt, note: decodeURIComponent(itemEnc) }) });
+        loadHisabAudit();
+      } catch (e) { console.error(e); }
+    }
+
+    function openBucketModal(bucketKey) {    function openBucketModal(bucketKey) {
       if (!cachedBreakdown || !cachedBreakdown.buckets) return;
       const b = cachedBreakdown.buckets[bucketKey];
       if (!b) return;

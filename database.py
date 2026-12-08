@@ -314,6 +314,19 @@ def init_db():
     )
     ''')
     
+    # 15. Hisab Audit Records (Dec 8 Boss order - har gap ka likhit record, koi delete nahi)
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS audit_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT,
+        department TEXT,
+        item TEXT,
+        gap_amount REAL,
+        note TEXT,
+        declared_by TEXT DEFAULT 'Fo (per Kamlesh)'
+    )
+    ''')
+    
     # --- AUTO MIGRATION ---
     def add_col_if_missing(table, col, col_def):
         cursor.execute(f"PRAGMA table_info({table})")

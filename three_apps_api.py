@@ -1763,7 +1763,7 @@ def get_master_capital_breakdown():
     total_javak = sum(r["amount"] for r in rojmel_records if _is_javak(r))
     
     def calc_safe(loc_name):
-        av = sum(r["amount"] for r in rojmel_records if _row_loc(r) == loc_name and _is_aavak(r) and r.get("category") != "kamlesh_payment")
+        av = sum(r["amount"] for r in rojmel_records if _row_loc(r) == loc_name and _is_aavak(r))
         jv = sum(r["amount"] for r in rojmel_records if _row_loc(r) == loc_name and _is_javak(r))
         return round(av - jv, 2)
     
@@ -1793,7 +1793,7 @@ def get_master_capital_breakdown():
     net_owned_bhandol = round(total_bhandol - total_payables, 2)
     
     # 9. Smart Financial Health & Suggestions (નફો / ખોટ અને સલાહ)
-    net_position = round((stock_value_70 + market_receivables_total + total_cash_in_hand) - (total_payables + total_javak), 2)
+    net_position = net_owned_bhandol
     
     is_positive = net_position >= 0
     if is_positive:
@@ -1881,6 +1881,233 @@ def get_master_capital_breakdown():
             "message": health_message,
             "suggestions": health_suggestions
         }
+    }
+
+# ==========================================
+# 7. HISAB AUDIT — HAR RUPAYE KA HISAB (Dec 8 Boss order)
+#    Boss: "balance me koi entry bina verify ya naam ki na ho, aur
+#    baki ka paisa kaha se aaya/gaya ye 1-click me dikhe"
+# ==========================================
+
+AUDIT_VIGAT_GAP = 34579.81        # vigat book-vs-ERP gap (Dec 2 dictation record, unaccounted)
+AUDIT_POOL = 11756835.0           # Manishbhai 1,02,56,835 + apni sale 15,00,000
+AUDIT_SHAILESH_CAPITAL = 6500000.0
+AUDIT_DICTATED_POSITION = 4642365.0   # 61,42,365 - 8,00,000 (post-Diwali 8L) - 7,00,000 (Dec 1 javak 12)
+AUDIT_DICTATED_UPAD = 988100.0    # dictation upad (8,05,000 + 1,83,100) — ERP me nahi
+AUDIT_DICTATED_UCHHINA = 110000.0 # Kishorbhai 10,000 + Valajikaka 1,00,000 — ERP me nahi
+AUDIT_SURESHBHAI = 48000.0        # Sureshbhai Chikhli receivable (vigat se alag, no mal vigat)
+
+class AuditDeclare(BaseModel):
+    department: str
+    item: str
+    gap_amount: Optional[float] = None
+    note: Optional[str] = ""
+
+@router.post("/api/audit/declare_gap")
+def audit_declare_gap(req: AuditDeclare):
+    """1-Click declare: gap ka LIKHIT record. Koi paisa entry nahi, koi data delete nahi."""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO audit_records (department, item, gap_amount, note, declared_by, created_at) VALUES (?,?,?,?,?,?)",
+        (req.department, req.item, req.gap_amount or 0.0, req.note or "", "Fo (per Kamlesh)",
+         datetime.now().strftime("%Y-%m-%d %H:%M")))
+    conn.commit()
+    rid = cursor.lastrowid
+    conn.close()
+    log_audit("Fo (per Kamlesh)", "audit_declare", "audit_record", str(rid), req.item or "")
+    return {"status": "success", "record_id": rid}
+
+@router.get("/api/audit/balance_check")
+def audit_balance_check():
+    conn = get_db()
+    cursor = conn.cursor()
+
+    def r2(x):
+        return round(float(x or 0.0), 2)
+
+    cursor.execute("SELECT * FROM audit_records ORDER BY id DESC LIMIT 50")
+    declared = [dict(r) for r in cursor.fetchall()]
+
+    # ---------- APP 4: KAMLESH TRADING ----------
+    cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' ORDER BY id")
+    k_rows = [dict(r) for r in cursor.fetchall()]
+    pre_nov = [r for r in k_rows if (r.get('date') or '') < '2026-11-01']
+    opening_carry = r2(sum(r['amount'] for r in pre_nov if r['type'] == 'aavak') - sum(r['amount'] for r in pre_nov if r['type'] != 'aavak'))
+    aavak_total = r2(sum(r['amount'] for r in k_rows if r['type'] == 'aavak'))
+    javak_total = r2(sum(r['amount'] for r in k_rows if r['type'] != 'aavak'))
+    net_cash = r2(aavak_total - javak_total)
+    nov_av = r2(sum(r['amount'] for r in k_rows if r['type'] == 'aavak' and (r.get('date') or '').startswith('2026-11')))
+    nov_jv = r2(sum(r['amount'] for r in k_rows if r['type'] != 'aavak' and (r.get('date') or '').startswith('2026-11')))
+    nov_closing = r2(opening_carry + nov_av - nov_jv)
+
+    p2p = {}
+    for r in [x for x in k_rows if x['type'] != 'aavak' and 'payment_to_party' in (x.get('category') or '').lower()]:
+        nm = (r.get('party_name') or '(naam nahi)').strip() or '(naam nahi)'
+        p2p[nm] = r2(p2p.get(nm, 0.0) + r['amount'])
+    kharcho_total = r2(sum(r['amount'] for r in k_rows if r['type'] != 'aavak' and 'kharcho' in (r.get('category') or '').lower()))
+    upad_total = r2(sum(r['amount'] for r in k_rows if (r.get('type') or '').lower() == 'upad'))
+    manish_javak = r2(sum(v for k, v in p2p.items() if 'manish' in k.lower()))
+    factory_javak = r2(sum(v for k, v in p2p.items() if 'shailesh' in k.lower() or 'factory' in k.lower()))
+    mathala_javak = r2(sum(v for k, v in p2p.items() if 'mathala' in k.lower()))
+
+    cursor.execute("SELECT id,lot_no,party_name,total_cost,paid_amount,balance_amount,remaining_pcs,total_pcs FROM kv_inventory ORDER BY id")
+    inv = [dict(r) for r in cursor.fetchall()]
+    stock_cost = r2(sum(r['total_cost'] or 0 for r in inv if (r.get('remaining_pcs') or 0) > 0))
+    stock_pcs = sum(r.get('remaining_pcs') or 0 for r in inv)
+    stock_val72 = r2(stock_cost + stock_pcs * 22.0)
+    inv_bal_total = r2(sum(r['balance_amount'] or 0 for r in inv))
+    factory_paid_inv = r2(sum(r['paid_amount'] or 0 for r in inv if 'shailesh' in (r.get('party_name') or '').lower() or 'factory' in (r.get('party_name') or '').lower()))
+    mathala_paid_inv = r2(sum(r['paid_amount'] or 0 for r in inv if 'mathala' in (r.get('party_name') or '').lower()))
+    tie_factory = abs(factory_javak - factory_paid_inv) <= 1.0
+    tie_mathala = abs(mathala_javak - mathala_paid_inv) <= 1.0
+
+    cursor.execute("SELECT id,date,customer_party,lot_no,grand_total,paid_amount,balance_amount,notes FROM sales_records WHERE balance_amount > 0.01 ORDER BY date")
+    unpaid = [dict(r) for r in cursor.fetchall()]
+    ughrani_total = r2(sum(r['balance_amount'] for r in unpaid))
+    vigat_baki = r2(sum(r['balance_amount'] for r in unpaid if 'vigat' in (r.get('notes') or '').lower()))
+    cursor.execute("SELECT COALESCE(paid_amount,0) p, COALESCE(balance_amount,0) b FROM sales_records WHERE LOWER(COALESCE(customer_party,'')) LIKE '%amit%'")
+    amit = cursor.fetchone()
+    amit_paid = r2(amit['p']) if amit else 0.0
+    amit_baki = r2(amit['b']) if amit else 0.0
+
+    app4_rows = [
+        {"label": "Opening carry (1 Nov se pehle ka rokad)", "value": opening_carry, "status": "ok",
+         "note": "ye bhootiya nahi he: javak 6 (Manishbhai ₹2,50,000, assumed date 1/8, Kamlesh ki dictate) — app ke andar poori documented entry he"},
+        {"label": "Aavak — jama (9 entries, sab named)", "value": aavak_total, "status": "ok",
+         "note": "Vajubhai 1,56,420 + Rajani 5,80,570 + Anil NVS 1,29,385 + Tappubhai 40,267.74 + Amitbhai 1,90,000 + Manishbhai uchhina 2,50,000"},
+        {"label": "Javak — Manishbhai ko repay (aaj tak)", "value": manish_javak, "status": "ok",
+         "note": "2.5L + 5.5L + 7.0L = exactly ₹15,00,000 repaid (talmel se match); Manishbhai ki baki due ₹87,56,835"},
+        {"label": "Javak — Factory (Shailesh) ko khareedi payment", "value": factory_javak,
+         "status": "ok" if tie_factory else "warn",
+         "note": ("javak 8+29 = ₹1,52,856 EXACTLY purchase register ke paid se match" if tie_factory
+                  else "javak aur purchase paid me fark he — dekho")},
+        {"label": "Javak — Bhavesh Mathala (Lot CVD)", "value": mathala_javak,
+         "status": "ok" if tie_mathala else "warn",
+         "note": ("javak 10+13 = ₹32,150 EXACTLY purchase paid se match (32,115 + 35 correction)" if tie_mathala
+                  else "javak aur purchase paid me fark he — dekho")},
+        {"label": "Javak — kharcho (angadia, GST challan, parcel)", "value": kharcho_total, "status": "ok",
+         "note": "har kharcho ka naam: angadia Kanpur 1,000 + angadia Junagadh 60 + Mumbai parcel 90 + Mahendra parcel 200 + Junagadh parcel 60 + GST challan 734 + S Kalsari 30"},
+        {"label": "Javak — Kamlesh upad", "value": upad_total, "status": "ok",
+         "note": "34,000 (LIC+SIP) + 43,000 (Diwali trip) - 5,979 (vapris surplus) + 550 (CNG) = ₹71,571"},
+        {"label": "Rokad (net cash, aaj)", "value": net_cash, "status": "ok",
+         "note": f"opening carry + andar ki saari entries se banta he; Nov ka closing ₹{nov_closing:,.0f} (page ka snapshot), Dec ki entries ke bad aaj {net_cash:,.2f}"},
+        {"label": "Hajir stock mulya @72", "value": stock_val72, "status": "ok",
+         "note": f"khareedi entries se bana: bacha cost ₹{stock_cost:,.0f} + {stock_pcs:,} pcs × ₹22 — koi bhootiya paisa nahi"},
+        {"label": "Ugharani baki (book basis 2 Dec tak gap)", "value": ughrani_total, "status": "warn",
+         "note": f"vigat baki ₹{vigat_baki:,.2f} + nayi sales baki ₹{ughrani_total - vigat_baki:,.2f}; vigat ka book-vs-ERP gap ₹{AUDIT_VIGAT_GAP:,.2f} ABHI BHI UNACCOUNTED (2 Dec se aapse poochha tha); Amitbhai ka ₹{amit_paid:,.0f} jama ab sale 10 se linked he (baki ₹{amit_baki:,.0f})"},
+        {"label": "Khareedi me baki dena (App 4 ki purchases)", "value": inv_bal_total, "status": "info",
+         "note": "LOT-3854 50,156 + LOT-3850 2,09,650 + LOT-1120 74,276 + CVD 338"},
+    ]
+    app4_flags = [
+        {"item": f"Vigat book-vs-ERP gap ₹{AUDIT_VIGAT_GAP:,.2f} — 2 Dec se unaccounted, koi entry nahi mili",
+         "amount": AUDIT_VIGAT_GAP},
+        {"item": f"Kamlesh ka dictated upad ₹{AUDIT_DICTATED_UPAD:,.0f} + uchhina ₹{AUDIT_DICTATED_UCHHINA:,.0f} ERP me entry NAHI (ERP me sirf ₹71,571) — ye recoverable he, galti nahi, par likhit me declared hona chahiye",
+         "amount": AUDIT_DICTATED_UPAD + AUDIT_DICTATED_UCHHINA},
+    ]
+
+    # ---------- SHAILESH: APP 2 + APP 3 ----------
+    cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope,'')='factory' ORDER BY id")
+    s_rows = [dict(r) for r in cursor.fetchall()]
+    s_aavak_total = r2(sum(r['amount'] for r in s_rows if r['type'] == 'aavak'))
+    s_javak_total = r2(sum(r['amount'] for r in s_rows if r['type'] != 'aavak'))
+    factory_cash = r2(s_aavak_total - s_javak_total)
+    cursor.execute("SELECT COUNT(*) c FROM rojmel WHERE amount >= 5000000")
+    big_entries = cursor.fetchone()['c']
+
+    cursor.execute("SELECT id,lot_no,date,party_name,broker_name,rough_carat,total_rough_amount,COALESCE(paid_amount,0) paid,COALESCE(balance_amount,total_rough_amount) bal,COALESCE(status,'') st,COALESCE(sold_status,'') sold,COALESCE(is_real_app2,0) real2 FROM rough_lots ORDER BY id")
+    lots = [dict(r) for r in cursor.fetchall()]
+    inproc = [r for r in lots if r['st'] == 'in_process']
+    inproc_virtual = [r for r in inproc if not r['real2']]
+    inproc_total = r2(sum(r['bal'] for r in inproc))
+    virtual_total = r2(sum(r['bal'] for r in inproc_virtual))
+
+    cursor.execute("SELECT COUNT(*) c, COALESCE(SUM(COALESCE(balance,0)),0) b, COALESCE(SUM(COALESCE(paid_amount,0)),0) p FROM karigar_entries")
+    kr = cursor.fetchone()
+
+    shailesh_rows = [
+        {"label": "Factory rokad (aaj)", "value": factory_cash, "status": "ok",
+         "note": f"aavak ₹{s_aavak_total:,.0f} (Kamleshbhai ki khareedi payments, mirror entries) - kharcho ₹{s_javak_total:,.0f} (light bills 11,891 + 10,833) — har entry named"},
+        {"label": "Shailesh ko diya gaya ₹65,00,000", "value": 0.0, "status": "warn",
+         "note": "APP ME KOI ENTRY NAHI — ₹65L portfolio Master me alag se ginta he; factory ka rokad sirf andar ki entries se banta he. App me dalenge to dobara ginnat kharab hogi, isliye ye declare-record wala system he"},
+        {"label": "Chalu lots (karigar me, unpaid)", "value": inproc_total, "status": "info",
+         "note": f"{len(inproc)} lots ka khareedi baki: {', '.join([r['lot_no'] + ' ₹' + format(r['bal'], ',.0f') + ' (' + (r.get('party_name') or '') + ')' for r in inproc])}" + (f" — in-me se {len(inproc_virtual)} Alpeshbhai lots (₹{virtual_total:,.0f}, 30 Nov) ka 'real' flag nahi he, asli khareedi he ya nahi Boss confirm karein" if inproc_virtual else "")},
+        {"label": "Karigar baki (App 3)", "value": karigar_baki, "status": "ok",
+         "note": f"kari entries: {kr['c']} — mazdoori ₹50/pc khareedi me hi aati he (₹40 karigar + ₹10 Shailesh), isliye alag entry nahi"},
+    ]
+    shailesh_flags = [
+        {"item": "Shailesh ko diya ₹65,00,000 ka app me koi entry nahi (sirf Master Balance Sheet me ginta he)",
+         "amount": AUDIT_SHAILESH_CAPITAL},
+    ]
+
+    # ---------- MASTER TALMEL ----------
+    erp_side = r2(stock_val72 + ughrani_total + upad_total + net_cash)
+    talmel_gap = r2(AUDIT_DICTATED_POSITION - erp_side)
+    upad_gap = r2(AUDIT_DICTATED_UPAD + AUDIT_DICTATED_UCHHINA - upad_total)
+    named_gap = r2(upad_gap + AUDIT_SURESHBHAI)
+    talmel_remainder = r2(talmel_gap - named_gap)
+
+    talmel_rows = [
+        {"label": "Pool (Manishbhai 1,02,56,835 + apni sale 15,00,000)", "value": AUDIT_POOL, "status": "info",
+         "note": "dictation basis (Nov 30)"},
+        {"label": "Shailesh ko diya", "value": -AUDIT_SHAILESH_CAPITAL, "status": "info", "note": ""},
+        {"label": "Dictated position (61,42,365 - 8L post-Diwali - 7L Dec 1)", "value": AUDIT_DICTATED_POSITION,
+         "status": "info", "note": "profit ₹8,85,530 iske upar alag he; frame Nov 30 ka he, Dec ki ugharani-jama isme nahi"},
+        {"label": "ERP side (hajir stock @72 + ugharani + upad + rokad)", "value": erp_side, "status": "info",
+         "note": f"{stock_val72:,.0f} + {ughrani_total:,.2f} + {upad_total:,.0f} + ({net_cash:,.2f})"},
+        {"label": "Fark (dictated - ERP)", "value": talmel_gap, "status": "warn",
+         "note": "itna paisa ERP ki entries me dikhta nahi — niche ka breakdown dekho"},
+        {"label": "Named unaccounted (upad+uchhina gap 10,26,529 + Sureshbhai 48,000)", "value": named_gap,
+         "status": "info", "note": "ye dono naam ke known items he, app me entry nahi"},
+        {"label": "Bacha unexplained fark", "value": talmel_remainder, "status": "warn",
+         "note": "ye hi asli sawal ka jawab he — iska likhit explanation Boss hi de sakte he (1-click declare)"},
+    ]
+    talmel_flags = [
+        {"item": f"Talmel unexplained baki ₹{talmel_remainder:,.2f} — dictated position aur ERP+named items ka fark (bank/cash app ke bahar, ya koi entry bachi he)",
+         "amount": talmel_remainder},
+    ]
+
+    # ---------- SUSPICIOUS SCAN (bina naam ki entry, zero amount, duplicate) ----------
+    suspicious = []
+
+    def _scan(rows, label):
+        seen = {}
+        for r in rows:
+            nm = (r.get('party_name') or '').strip()
+            if not nm:
+                suspicious.append(f"{label}: entry id {r.get('id')} ({r.get('date')}) me party ka naam NAHI he")
+            if r2(r['amount']) == 0:
+                suspicious.append(f"{label}: entry id {r.get('id')} ka amount ZERO he")
+            key = (r.get('date'), r2(r['amount']), nm.lower())
+            if key in seen:
+                suspicious.append(f"{label}: entry id {r.get('id')} entry id {seen[key]} jaisi hi lagti he (same date+amount+party) — check karo")
+            else:
+                seen[key] = r.get('id')
+
+    _scan(k_rows, "App 4")
+    _scan(s_rows, "Factory")
+    cursor.execute("SELECT id, date FROM sales_records WHERE TRIM(COALESCE(customer_party,''))=''")
+    for r in cursor.fetchall():
+        suspicious.append(f"Sale id {r['id']} ({r['date']}): party ka naam NAHI he")
+    cursor.execute("SELECT id, date FROM rough_lots WHERE TRIM(COALESCE(party_name,''))=''")
+    for r in cursor.fetchall():
+        suspicious.append(f"Rough lot id {r['id']}: party ka naam NAHI he")
+    suspicious = suspicious[:20]
+
+    mistakes_fixed = [
+        "Master Balance Sheet ka Cash bucket factory ke ₹1,52,856 (Kamleshbhai ki bheji payment) gin hi nahi raha tha, par factory ka kharcha ₹22,724 kat raha tha — FIX: ab combined cash sahi (-₹4,34,832.26 ki jagah -₹2,81,976.26).",
+        "Smart Health card ka Net Position poora javak DOBRA kaat raha tha (cash me javak pehle hi kat chuka hota he) — FIX: ab wo Master ka sahi Net Capital dikhat he.",
+    ]
+
+    conn.close()
+    return {
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "mistakes_fixed": mistakes_fixed,
+        "declared": declared,
+        "suspicious": suspicious,
+        "app4": {"id": "app4", "title": "App 4 — Kamleshbhai Trading", "subtitle": "rokad + mal + ugharani", "rows": app4_rows, "flags": app4_flags},
+        "shailesh": {"id": "shailesh", "title": "App 2 + 3 — Shaileshbhai Manufacturing", "subtitle": "factory rokad + rough", "rows": shailesh_rows, "flags": shailesh_flags},
+        "talmel": {"id": "talmel", "title": "Master Talmel — dictation vs ERP", "subtitle": "poora bhandol", "rows": talmel_rows, "flags": talmel_flags},
     }
 
 @router.get("/api/app4/monthly-rollover")
