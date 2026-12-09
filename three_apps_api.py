@@ -2025,6 +2025,8 @@ def audit_balance_check():
     cursor.execute("SELECT COUNT(*) c, COALESCE(SUM(COALESCE(balance,0)),0) b, COALESCE(SUM(COALESCE(paid_amount,0)),0) p FROM karigar_entries")
     kr = cursor.fetchone()
 
+    karigar_baki = r2(kr["b"])
+
     shailesh_rows = [
         {"label": "Factory rokad (aaj)", "value": factory_cash, "status": "ok",
          "note": f"aavak ₹{s_aavak_total:,.0f} (Kamleshbhai ki khareedi payments, mirror entries) - kharcho ₹{s_javak_total:,.0f} (light bills 11,891 + 10,833) — har entry named"},
@@ -2872,7 +2874,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-08-da2d8f3", "note": "dec7 hotfix: memo list no longer 500s on returned-memo cleanup; only fully-returned memos delete, all else intact"}
+    return {"version": "erp-2026-12-09-auditfix", "note": "dec9 fix: audit panel 500 (karigar_baki NameError) repaired; sold-memo auto-removal + parat/edit live per Kamlesh Dec 8"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
