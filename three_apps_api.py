@@ -2874,7 +2874,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-09-a4full", "note": "dec9 fix: audit panel 500 (karigar_baki NameError) repaired; sold-memo auto-removal + parat/edit live per Kamlesh Dec 8"}
+    return {"version": "erp-2026-12-09-pdfbtn", "note": "dec9 fix: audit panel 500 (karigar_baki NameError) repaired; sold-memo auto-removal + parat/edit live per Kamlesh Dec 8"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
@@ -3593,7 +3593,7 @@ Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s %s<br>Branch : %s
         proforma_note = ""
         if t == "proforma":
             proforma_note = "<div class='c' style='margin-top:4px'>This is a PROFORMA INVOICE and not a tax invoice. Prices valid as per quoted terms.</div>"
-        html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>%s %s</title><style>%s</style></head><body><div class='toolbar'><button onclick='window.print()'>Print / Save PDF</button></div><div class='doc'>%s%s</div></body></html>" % (title, inv.get("invoice_no") or "", css, body, proforma_note)
+        html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>%s %s</title><style>%s</style></head><body><div class='toolbar'><button onclick='window.print()'>Print</button> <button onclick='downloadPdf()'>Download PDF</button></div><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script><script>function downloadPdf(){try{var el=document.querySelector('.doc');var name=(document.title||'Invoice').replace(/[^\w\-]+/g,'-')+'.pdf';html2pdf().set({margin:[0,10,0,10],filename:name,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(el).save();}catch(e){alert('PDF download nahi hua. Print button dabao aur destination me Save as PDF chuno.');}}</script><div class='doc'>%s%s</div></body></html>" % (title, inv.get("invoice_no") or "", css, body, proforma_note)
         return html
 
     # export / packing
@@ -3653,7 +3653,7 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
                       _app5_amount_words(taxable * fx, "Rupees") + "</td></tr></table>" if taxable else "") + lut_block,
             inv.get("notes") or "", company["company_name"])
         return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Export Invoice %s</title><style>%s</style></head>"
-                "<body><div class='toolbar'><button onclick='window.print()'>Print / Save PDF</button></div><div class='doc'>%s</div></body></html>") % (
+                "<body><div class='toolbar'><button onclick='window.print()'>Print</button> <button onclick='downloadPdf()'>Download PDF</button></div><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script><script>function downloadPdf(){try{var el=document.querySelector('.doc');var name=(document.title||'Invoice').replace(/[^\w\-]+/g,'-')+'.pdf';html2pdf().set({margin:[0,10,0,10],filename:name,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(el).save();}catch(e){alert('PDF download nahi hua. Print button dabao aur destination me Save as PDF chuno.');}}</script><div class='doc'>%s</div></body></html>") % (
             inv.get("invoice_no") or "", css, exp_body)
 
     # packing list
@@ -3692,7 +3692,7 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
             inv.get("marks_pkg") or "", inv.get("no_kind_pkg") or "",
             pk_rows, inv.get("notes") or "", company["company_name"])
     return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Packing List %s</title><style>%s</style></head>"
-            "<body><div class='toolbar'><button onclick='window.print()'>Print / Save PDF</button></div><div class='doc'>%s</div></body></html>") % (
+            "<body><div class='toolbar'><button onclick='window.print()'>Print</button> <button onclick='downloadPdf()'>Download PDF</button></div><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script><script>function downloadPdf(){try{var el=document.querySelector('.doc');var name=(document.title||'Invoice').replace(/[^\w\-]+/g,'-')+'.pdf';html2pdf().set({margin:[0,10,0,10],filename:name,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(el).save();}catch(e){alert('PDF download nahi hua. Print button dabao aur destination me Save as PDF chuno.');}}</script><div class='doc'>%s</div></body></html>") % (
         inv.get("invoice_no") or "", css, pk_body)
 
 
