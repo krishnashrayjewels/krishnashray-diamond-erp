@@ -3562,7 +3562,7 @@ GSTIN/UIN : <b>%s</b><br>State Name : %s</div></td>
 %s
 <table class='nb'><tr>
 <td style='width:55%%'><b>Company's Bank Details</b><br>
-Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFS Code : %s %s<br>Branch : %s
+Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s %s<br>Branch : %s
 <div style='margin-top:5px'><b>Declaration</b><br>%s</div></td>
 <td style='width:45%%' class='r'><div style='margin-top:40px'>for <b>%s</b><br><br><br>
 <b>Authorised Signatory</b></div><div class='r small'>E. &amp; O.E</div></td>
