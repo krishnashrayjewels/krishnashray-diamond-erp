@@ -3542,13 +3542,14 @@ th { background: #efefef; text-align: center; font-size: 10px; }
             tax_block = ("<table>%s</table><table class='nb'><tr><td><b>Tax Amount (in words) :</b> %s</td></tr></table>"
                          % (tax_rows, tax_words))
         body = """
+<div class='c big' style='text-align:center;width:100%%;font-size:15px;margin-bottom:2px'>%s</div>
 <table class='nb'><tr>
 <td style='width:55%%'><div class='big'>%s</div>%s<br>
 GSTIN/UIN : <b>%s</b><br>State Name : %s, Code : %s<br>
 Contact : %s<br>E-Mail : %s
 <div style='margin-top:6px'><b>Buyer (Bill to)</b><br><b>%s</b><br>%s<br>
 GSTIN/UIN : <b>%s</b><br>State Name : %s</div></td>
-<td style='width:45%%'><div class='c big'>%s</div>
+<td style='width:45%%'>
 <table class='nb'><tr><td>Invoice No.<br><b>%s</b></td><td>Dated<br><b>%s</b></td></tr>
 <tr><td>Dispatch Doc No.<br>%s</td><td>Delivery Note Date<br>%s</td></tr>
 <tr><td>Buyer's Order No.<br>%s</td><td>Reference No. &amp; Date<br>%s</td></tr>
@@ -3567,10 +3568,10 @@ Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s %s<br>Branch : %s
 <td style='width:45%%' class='r'><div style='margin-top:40px'>for <b>%s</b><br><br><br>
 <b>Authorised Signatory</b></div><div class='r small'>E. &amp; O.E</div></td>
 </tr></table>
-""" % (company["company_name"], company["address"], company["gstin"], company["state_name"], company["state_code"],
+""" % (title, company["company_name"], company["address"], company["gstin"], company["state_name"], company["state_code"],
             company.get("phone") or "-", company.get("email") or "-",
             inv.get("buyer_name") or "", inv.get("buyer_address") or "", inv.get("buyer_gstin") or "", inv.get("buyer_state") or "",
-            title, inv.get("invoice_no") or "", inv.get("invoice_date") or "",
+            inv.get("invoice_no") or "", inv.get("invoice_date") or "",
             inv.get("dispatch_doc") or "", inv.get("delivery_note") or "", inv.get("buyer_order") or "", inv.get("other_refs") or "",
             inv.get("dispatched_through") or "", inv.get("destination") or "", inv.get("delivery_terms") or "", inv.get("payment_terms") or "",
             inv.get("other_refs") or "",
