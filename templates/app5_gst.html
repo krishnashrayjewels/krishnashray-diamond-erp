@@ -92,7 +92,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     <div class="f expf"><label>Consignee (Export)</label><input id="consigneeName"></div>
     <div class="f expf"><label>Consignee Address + Country</label><input id="consigneeAddress"></div>
     <div class="f expf"><label>Currency</label>
-      <select id="currency"><option>USD</option><option>EUR</option><option>AED</option><option>INR</option></select>
+      <select id="currency"><option>INR</option><option>USD</option><option>EUR</option><option>AED</option></select>
     </div>
     <div class="f expf"><label>Exchange Rate (1 USD = ? INR)</label><input id="exchangeRate" type="number" step="0.01" value="88.00"></div>
     <div class="f expf"><label>Port of Loading</label><input id="portLoading" placeholder="Ahmedabad Airport / SACHA"></div>
@@ -195,7 +195,6 @@ function applyMalPreset(){
   if(!v) return;
   const p = MAL_PRESETS[v];
   document.querySelectorAll(".i-hsn").forEach(i=>i.value = p.hsn);
-  document.querySelectorAll(".i-desc").forEach(i=>{ if(!i.value.trim()) i.value = p.desc; });
   const st = (F("buyerState").value||"").toLowerCase();
   const guj = !st || st.includes("gujarat");
   if(guj){
@@ -346,6 +345,17 @@ document.querySelectorAll("#typeTabs button").forEach(b=>b.addEventListener("cli
 ["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("change",recalc));
 F("malType").addEventListener("change", applyMalPreset);
 F("buyerState").addEventListener("input", applyMalPreset);
+const GST_STATE = {"01":"Jammu & Kashmir","02":"Himachal Pradesh","03":"Punjab","04":"Chandigarh","05":"Uttarakhand","06":"Haryana","07":"Delhi","08":"Rajasthan","09":"Uttar Pradesh","10":"Bihar","11":"Sikkim","12":"Arunachal Pradesh","13":"Nagaland","14":"Manipur","15":"Mizoram","16":"Tripura","17":"Meghalaya","18":"Assam","19":"West Bengal","20":"Jharkhand","21":"Odisha","22":"Chhattisgarh","23":"Madhya Pradesh","24":"Gujarat","25":"Daman & Diu","26":"Dadra & Nagar Haveli and Daman & Diu","27":"Maharashtra","29":"Karnataka","30":"Goa","31":"Lakshadweep","32":"Kerala","33":"Tamil Nadu","34":"Puducherry","35":"Andaman & Nicobar","36":"Telangana","37":"Andhra Pradesh","38":"Ladakh"};
+function applyGstinState(){
+  const g = (F("buyerGstin").value||"").trim().toUpperCase();
+  if(g.length < 10) return;
+  const code = g.slice(0,2);
+  if(GST_STATE[code]){
+    F("buyerState").value = GST_STATE[code] + ", Code " + code;
+    applyMalPreset();
+  }
+}
+F("buyerGstin").addEventListener("input", applyGstinState);
 loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); prefillInvoiceNo(); });
 </script>
 </body>
