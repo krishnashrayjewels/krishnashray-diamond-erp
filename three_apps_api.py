@@ -2874,7 +2874,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-09-app5auto", "note": "dec9 fix: audit panel 500 (karigar_baki NameError) repaired; sold-memo auto-removal + parat/edit live per Kamlesh Dec 8"}
+    return {"version": "erp-2026-12-09-a4full", "note": "dec9 fix: audit panel 500 (karigar_baki NameError) repaired; sold-memo auto-removal + parat/edit live per Kamlesh Dec 8"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
@@ -3481,22 +3481,25 @@ def _app5_print_html(inv, company, copy_type="buyer"):
         copy_note = "<tr><td colspan='%d' style='border:none;text-align:right;font-weight:bold;'>%s</td></tr>" % (0, copy_label)
     css = """
 @page { size: A4; margin: 10mm; }
-body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color:#000; margin:0; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color:#000; margin:0; }
 .doc { max-width: 190mm; margin: 0 auto; }
 table { width: 100%; border-collapse: collapse; }
-td, th { border: 1px solid #000; padding: 3px 5px; vertical-align: top; }
-th { background: #efefef; text-align: center; font-size: 10px; }
+td, th { border: 1px solid #000; padding: 5px 8px; vertical-align: top; }
+th { background: #efefef; text-align: center; font-size: 11px; }
 .nb td, .nb th { border: none; padding: 1px 3px; }
 .r { text-align: right; } .c { text-align: center; }
-.big { font-size: 15px; font-weight: bold; letter-spacing: 1px; }
+.big { font-size: 17px; font-weight: bold; letter-spacing: 1px; }
 .small { font-size: 9px; }
 .toolbar { position: fixed; top: 6px; right: 6px; }
 .toolbar button { padding: 6px 14px; font-size: 13px; cursor: pointer; }
 @media print {
   .toolbar { display: none; }
+  html, body { height: 100%; }
   .doc { max-width: none; width: 190mm; min-height: 277mm; display: flex; flex-direction: column; }
   .doc > * { flex: 0 0 auto; width: 100%; }
-  .doc > table:last-of-type { margin-top: auto; }
+  .items-t { flex: 1 1 auto; }
+  .items-t td, .items-t th { vertical-align: middle; }
+  .doc > table:last-of-type { margin-top: 6px; }
 }
 """
     rows_html = ""
@@ -3547,7 +3550,7 @@ th { background: #efefef; text-align: center; font-size: 10px; }
             tax_block = ("<table>%s</table><table class='nb'><tr><td><b>Tax Amount (in words) :</b> %s</td></tr></table>"
                          % (tax_rows, tax_words))
         body = """
-<div class='c big' style='text-align:center;width:100%%;font-size:15px;margin-bottom:2px'>%s</div>
+<div class='c big' style='text-align:center;width:100%%;font-size:18px;margin-bottom:2px'>%s</div>
 <table class='nb'><tr>
 <td style='width:55%%'><div class='big'>%s</div>%s<br>
 GSTIN/UIN : <b>%s</b><br>State Name : %s, Code : %s<br>
@@ -3562,14 +3565,14 @@ GSTIN/UIN : <b>%s</b><br>State Name : %s</div></td>
 <tr><td>Terms of Delivery<br>%s</td><td>Mode/Terms of Payment<br>%s</td></tr>
 <tr><td colspan='2'>Other References<br>%s</td></tr></table></td>
 </tr></table>
-<table><tr><th>Sl<br>No.</th><th>Description of Goods</th><th>HSN/SAC</th><th>Quantity</th><th>Rate</th><th>per</th><th>Amount</th></tr>
+<table class='items-t'><tr><th>Sl<br>No.</th><th>Description of Goods</th><th>HSN/SAC</th><th>Quantity</th><th>Rate</th><th>per</th><th>Amount</th></tr>
 %s</table>
 <table class='nb'><tr><td><b>Amount Chargeable (in words)</b><br>%s</td></tr></table>
 %s
 <table class='nb'><tr>
 <td style='width:55%%'><b>Company's Bank Details</b><br>
 Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s %s<br>Branch : %s
-<div style='margin-top:5px'><b>Declaration</b><br>%s</div></td>
+<div style='margin-top:5px'><b>Declaration</b><br>%s</div><div style='margin-top:5px' class='small'><b>Terms:</b><br>1. Payment to be made as per agreed terms. Kindly report any discrepancy in this bill within 7 days of receipt.<br>2. Goods once sold will be taken back only with our prior written consent.<br>3. All transactions are subject to Navsari (Gujarat) jurisdiction.</div></td>
 <td style='width:45%%' class='r'><div style='margin-top:40px'>for <b>%s</b><br><br><br>
 <b>Authorised Signatory</b></div><div class='r small'>E. &amp; O.E</div></td>
 </tr></table>
@@ -3634,7 +3637,7 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
 </tr><tr>
 <td>Currency : %s &nbsp; Exchange Rate : 1 %s = INR %s</td><td colspan='2'>Marks &amp; Numbers : %s</td>
 </tr></table>
-<table><tr><th>Sl</th><th>Marks &amp; Nos.</th><th>No. &amp; Kind of Pkgs</th><th>HSN</th><th>Description of Goods</th><th>Carats</th><th>Rate</th><th>Amount</th><th>Amount (INR)</th></tr>
+<table class='items-t'><tr><th>Sl</th><th>Marks &amp; Nos.</th><th>No. &amp; Kind of Pkgs</th><th>HSN</th><th>Description of Goods</th><th>Carats</th><th>Rate</th><th>Amount</th><th>Amount (INR)</th></tr>
 %s</table>
 %s
 <table class='nb'><tr><td><b>Declaration:</b><br>We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct. The diamonds referred to above are of Indian origin. %s</div></td>
