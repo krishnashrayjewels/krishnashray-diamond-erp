@@ -72,7 +72,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
   </div>
 
   <div class="grid">
-    <div class="f"><label>Invoice No. (khali chhodo = auto)</label><input id="invoiceNo"></div>
+    <div class="f"><label>Invoice No. (auto number, edit kar sakte ho)</label><input id="invoiceNo"></div>
     <div class="f"><label>Date</label><input id="invoiceDate" type="date"></div>
     <div class="f exp"><label>Copy / Ke liye</label>
       <select id="copyType"><option value="customs">FOR CUSTOMS</option><option value="buyer">FOR BUYER</option><option value="bank">FOR BANK</option><option value="transporter">ORIGINAL FOR TRANSPORTER</option></select>
@@ -173,6 +173,10 @@ async function saveCompany(){
   }catch(e){F("companyMsg").innerText = "save fail: " + e.message}
 }
 
+async function prefillInvoiceNo(){
+  try{ const r = await fetch("/api/app5/next_invoice_no"); const d = await r.json(); if(d && d.next){ F("invoiceNo").value = String(d.next); } }catch(e){}
+}
+
 function setDoc(t){
   DOC = t;
   document.querySelectorAll("#typeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
@@ -186,7 +190,7 @@ function addItem(d){
   d = d||{};
   const tr = document.createElement("tr");
   tr.innerHTML = '<td><input class="i-desc" value="'+(d.desc||"")+'" placeholder="NATURAL POLISHED DIAMONDS"></td>'+
-    '<td><input class="i-hsn" value="'+(d.hsn||"")+'" placeholder="7102 31 00"></td>'+
+    '<td><input class="i-hsn" value="'+(d.hsn||"")+'" placeholder="7102 39 00"></td>'+
     '<td><input class="i-qty" type="number" step="1" value="'+(d.qty||"")+'"></td>'+
     '<td><input class="i-car" type="number" step="0.01" value="'+(d.carats||"")+'"></td>'+
     '<td><input class="i-rate" type="number" step="0.01" value="'+(d.rate||"")+'"></td>'+
@@ -266,6 +270,7 @@ async function saveInvoice(openPrint){
     const inv = d.invoice;
     F("invMsg").innerHTML='<span class="ok">SAVED: '+inv.invoice_no+' (id '+inv.id+') grand '+num(inv.totals_json?JSON.parse(inv.totals_json).grand:0)+'</span>';
     loadSaved();
+    prefillInvoiceNo();
     if(openPrint) window.open("/api/app5/invoices/"+inv.id+"/print","_blank");
   }catch(e){F("invMsg").innerText="save fail: "+e.message}
 }
@@ -307,7 +312,7 @@ function fillFromSale(){
 document.querySelectorAll("#typeTabs button").forEach(b=>b.addEventListener("click",()=>setDoc(b.dataset.t)));
 ["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("input",recalc));
 ["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("change",recalc));
-loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); });
+loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); prefillInvoiceNo(); });
 </script>
 </body>
 </html>

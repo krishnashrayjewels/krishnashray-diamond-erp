@@ -3492,7 +3492,12 @@ th { background: #efefef; text-align: center; font-size: 10px; }
 .small { font-size: 9px; }
 .toolbar { position: fixed; top: 6px; right: 6px; }
 .toolbar button { padding: 6px 14px; font-size: 13px; cursor: pointer; }
-@media print { .toolbar { display: none; } }
+@media print {
+  .toolbar { display: none; }
+  .doc { max-width: none; width: 190mm; min-height: 277mm; display: flex; flex-direction: column; }
+  .doc > * { flex: 0 0 auto; width: 100%; }
+  .doc > table:last-of-type { margin-top: auto; }
+}
 """
     rows_html = ""
     for i, it in enumerate(items, 1):
@@ -3521,7 +3526,7 @@ th { background: #efefef; text-align: center; font-size: 10px; }
                     a = float(it.get("amount") or 0)
                     tax_rows += ("<tr><td class='c'>%s</td><td class='r'>%s</td><td class='c'>%s%%</td><td class='r'>%s</td>"
                                  "<td class='r'>%s</td></tr>") % (
-                        (it.get("hsn") or ""), _app5_inr(a), igst_pct, _app5_inr(a * igst_pct / 100), _app5_inr(a + a * igst_pct / 100))
+                        (it.get("hsn") or ""), _app5_inr(a), igst_pct, _app5_inr(a * igst_pct / 100), _app5_inr(a + round(a * igst_pct / 100.0, 2)))
                 tax_rows += ("<tr><th class='r'>Total</th><th class='r'>%s</th><th class='c'>%s%%</th><th class='r'>%s</th>"
                              "<th class='r'>%s</th></tr>") % (_app5_inr(taxable), igst_pct, _app5_inr(igv), _app5_inr(grand))
             else:
@@ -3533,7 +3538,7 @@ th { background: #efefef; text-align: center; font-size: 10px; }
                     tax_rows += ("<tr><td class='c'>%s</td><td class='r'>%s</td><td class='c'>%s%%</td><td class='r'>%s</td>"
                                  "<td class='c'>%s%%</td><td class='r'>%s</td><td class='r'>%s</td></tr>") % (
                         (it.get("hsn") or ""), _app5_inr(a), cgst_pct, _app5_inr(a * cgst_pct / 100),
-                        sgst_pct, _app5_inr(a * sgst_pct / 100), _app5_inr(a * (cgst_pct + sgst_pct) / 100))
+                        sgst_pct, _app5_inr(a * sgst_pct / 100), _app5_inr(round(a * cgst_pct / 100.0, 2) + round(a * sgst_pct / 100.0, 2)))
                 tax_rows += ("<tr><th colspan='2' class='r'>Total</th><th class='c'>%s%%</th><th class='r'>%s</th>"
                              "<th class='c'>%s%%</th><th class='r'>%s</th><th class='r'>%s</th></tr>") % (
                     cgst_pct, _app5_inr(cg), sgst_pct, _app5_inr(sg), _app5_inr(cg + sg))
@@ -3836,6 +3841,23 @@ def get_app5_invoices():
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
     return {"invoices": rows}
+
+
+@router.get("/api/app5/next_invoice_no")
+def next_app5_invoice_no():
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT invoice_no FROM app5_invoices")
+    mx = 0
+    import re as _re
+    for r in cur.fetchall():
+        s = (r["invoice_no"] or "").strip()
+        m = _re.search(r"(\d+)\s*$", s)
+        if m:
+            mx = max(mx, int(m.group(1)))
+    conn.close()
+    return {"next": mx + 1}
 
 
 @router.get("/api/app5/invoices/{inv_id}")
