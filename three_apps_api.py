@@ -2874,7 +2874,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-09-4ac3c45", "note": "dec9 fix: audit panel 500 (karigar_baki NameError) repaired; sold-memo auto-removal + parat/edit live per Kamlesh Dec 8"}
+    return {"version": "erp-2026-12-09-app5auto", "note": "dec9 fix: audit panel 500 (karigar_baki NameError) repaired; sold-memo auto-removal + parat/edit live per Kamlesh Dec 8"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
@@ -3858,6 +3858,24 @@ def next_app5_invoice_no():
             mx = max(mx, int(m.group(1)))
     conn.close()
     return {"next": mx + 1}
+
+
+@router.delete("/api/app5/invoices/{inv_id}")
+def delete_app5_invoice(inv_id: int):
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id, invoice_no FROM app5_invoices WHERE id=?", (inv_id,))
+    row = cur.fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    cur.execute("DELETE FROM app5_invoices WHERE id=?", (inv_id,))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "DELETE", "app5_invoice", str(inv_id),
+              "App5 invoice %s (id %d) deleted on Kamlesh's explicit order" % (row["invoice_no"], inv_id))
+    return {"status": "success", "deleted_id": inv_id, "deleted_invoice_no": row["invoice_no"]}
 
 
 @router.get("/api/app5/invoices/{inv_id}")

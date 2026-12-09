@@ -72,6 +72,14 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
   </div>
 
   <div class="grid">
+    <div class="f" style="grid-column:1/-1"><label>Mal Type (HSN + GST auto aayega)</label>
+      <select id="malType">
+        <option value="">— Select karo —</option>
+        <option value="polish">Polish Natural Diamond (HSN 7102 39 00, GST 1.5%)</option>
+        <option value="cvd">CVD / HPHT Diamonds - Lab Grown (HSN 7104 91 00, GST 0.25%)</option>
+        <option value="rough">Rough Natural Diamond (HSN 7102 31 00, GST 0.25%)</option>
+      </select>
+    </div>
     <div class="f"><label>Invoice No. (auto number, edit kar sakte ho)</label><input id="invoiceNo"></div>
     <div class="f"><label>Date</label><input id="invoiceDate" type="date"></div>
     <div class="f exp"><label>Copy / Ke liye</label>
@@ -103,9 +111,9 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     <div class="f expf"><label>Export under LUT (0% IGST)</label>
       <select id="lutUsed"><option value="1">YES — LUT (0% IGST)</option><option value="0">NO — IGST lagu</option></select>
     </div>
-    <div class="f gstf" id="cgstBox"><label>CGST %</label><input id="cgstPct" type="number" step="0.001" value="0.125"></div>
-    <div class="f gstf" id="sgstBox"><label>SGST %</label><input id="sgstPct" type="number" step="0.001" value="0.125"></div>
-    <div class="f expf" id="igstBox"><label>IGST % (jab LUT nahi)</label><input id="igstPct" type="number" step="0.001" value="0.25"></div>
+    <div class="f gstf" id="cgstBox"><label>CGST %</label><input id="cgstPct" type="number" step="0.001" value="0.75"></div>
+    <div class="f gstf" id="sgstBox"><label>SGST %</label><input id="sgstPct" type="number" step="0.001" value="0.75"></div>
+    <div class="f expf" id="igstBox"><label>IGST % (jab LUT nahi)</label><input id="igstPct" type="number" step="0.001" value="1.5"></div>
     <div class="f" style="grid-column:1/-1"><label>Notes / Extra Declaration</label><textarea id="notes"></textarea></div>
   </div>
 
@@ -175,6 +183,30 @@ async function saveCompany(){
 
 async function prefillInvoiceNo(){
   try{ const r = await fetch("/api/app5/next_invoice_no"); const d = await r.json(); if(d && d.next){ F("invoiceNo").value = String(d.next); } }catch(e){}
+}
+
+const MAL_PRESETS = {
+  polish:{hsn:"7102 39 00", desc:"NATURAL ROUND POLISHED DIAMOND", total:1.5},
+  cvd:{hsn:"7104 91 00", desc:"CVD / HPHT LAB GROWN POLISHED DIAMOND", total:0.25},
+  rough:{hsn:"7102 31 00", desc:"NATURAL ROUGH DIAMOND", total:0.25}
+};
+function applyMalPreset(){
+  const v = F("malType").value;
+  if(!v) return;
+  const p = MAL_PRESETS[v];
+  document.querySelectorAll(".i-hsn").forEach(i=>i.value = p.hsn);
+  document.querySelectorAll(".i-desc").forEach(i=>{ if(!i.value.trim()) i.value = p.desc; });
+  const st = (F("buyerState").value||"").toLowerCase();
+  const guj = !st || st.includes("gujarat");
+  if(guj){
+    F("cgstPct").value = (p.total/2).toFixed(3);
+    F("sgstPct").value = (p.total/2).toFixed(3);
+  } else {
+    F("cgstPct").value = "0"; F("sgstPct").value = "0";
+    F("igstPct").value = p.total.toFixed(3);
+    F("lutUsed").value = "0";
+  }
+  recalc();
 }
 
 function setDoc(t){
@@ -312,6 +344,8 @@ function fillFromSale(){
 document.querySelectorAll("#typeTabs button").forEach(b=>b.addEventListener("click",()=>setDoc(b.dataset.t)));
 ["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("input",recalc));
 ["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("change",recalc));
+F("malType").addEventListener("change", applyMalPreset);
+F("buyerState").addEventListener("input", applyMalPreset);
 loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); prefillInvoiceNo(); });
 </script>
 </body>
