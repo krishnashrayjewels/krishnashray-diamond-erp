@@ -4,7 +4,7 @@ import shutil
 import sqlite3
 from datetime import datetime, timedelta
 from typing import Optional, List
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 import pandas as pd
 from pydantic import BaseModel
@@ -4279,3 +4279,117 @@ def export_app5_ca_google_sheet(month: Optional[str] = "all"):
         "whatsapp_text": wa_msg,
         "sheet_note": sheet_err,
     }
+
+
+@router.post("/api/app5/import_pdf_bill")
+async def import_app5_pdf_bill(
+    file: UploadFile = File(...),
+    bill_direction: str = Form("auto"),
+):
+    import re as _re
+    import tempfile as _tf
+    import google.generativeai as genai
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(400, "Empty file")
+
+    gkey = ""
+    for kname in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY_1", "GEMINI_KEY_2"):
+        v = (os.getenv(kname) or "").strip()
+        if v:
+            gkey = v
+            break
+    if not gkey:
+        raise HTTPException(500, "GEMINI_API_KEY not configured on server")
+
+    fname = (file.filename or "bill.pdf").strip()
+    ext = os.path.splitext(fname)[1].lower() or ".pdf"
+    mime = "application/pdf" if ext == ".pdf" else (file.content_type or "image/jpeg")
+
+    genai.configure(api_key=gkey)
+    model = genai.GenerativeModel("gemini-2.5-flash")
+
+    prompt = (
+        "Extract GST/Tax/Export/Proforma Invoice fields from this diamond/jewellery bill into strict JSON ONLY (no markdown). "
+        "Note: Krishnashray Jewels (Kamlesh Dobariya) is our company. "
+        "If Krishnashray Jewels is the Seller/Supplier/Consignor, set bill_direction='sell' and put the Buyer/Customer details in party_*. "
+        "If Krishnashray Jewels is the Buyer/Receiver, set bill_direction='purchase' and put the Seller/Supplier details in party_*. "
+        "Use YYYY-MM-DD for invoice_date. Return JSON with keys: "
+        '{"bill_direction":"sell|purchase","invoice_type":"gst|export|proforma","invoice_no":"string","invoice_date":"YYYY-MM-DD",'
+        '"party_name":"string","party_gstin":"string","party_address":"string","party_state":"string",'
+        '"currency":"INR|USD","exchange_rate":1,"cgst_pct":0.75,"sgst_pct":0.75,"igst_pct":0,'
+        '"taxable":0.0,"cgst":0.0,"sgst":0.0,"igst":0.0,"grand":0.0,'
+        '"items":[{"description":"NATURAL POLISHED DIAMONDS","hsn":"7102 39 00","pcs":0,"carats":0.0,"rate":0.0,"per":"CTS","less_pct":0.0,"amount":0.0}]}'
+    )
+
+    tmp_path = None
+    try:
+        if ext == ".pdf":
+            with _tf.NamedTemporaryFile(delete=False, suffix=".pdf") as tf:
+                tf.write(raw_bytes)
+                tmp_path = tf.name
+            gfile = genai.upload_file(tmp_path, mime_type="application/pdf")
+            resp = model.generate_content([gfile, prompt])
+        else:
+            resp = model.generate_content([{"mime_type": mime, "data": raw_bytes}, prompt])
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+
+    txt = (getattr(resp, "text", "") or "").strip()
+    m = _re.search(r"\{.*\}", txt, _re.S)
+    if not m:
+        raise HTTPException(422, f"Could not parse bill data from {fname}")
+    data = json.loads(m.group(0))
+
+    bdir = bill_direction if bill_direction in ("sell", "purchase") else (data.get("bill_direction") or "sell")
+    if bdir not in ("sell", "purchase"):
+        bdir = "sell"
+    itype = data.get("invoice_type") or "gst"
+    if itype not in ("gst", "export", "proforma", "packing"):
+        itype = "gst"
+    inv_no = str(data.get("invoice_no") or fname).strip()
+    inv_date = str(data.get("invoice_date") or datetime.now().strftime("%Y-%m-%d")).strip()
+    party_name = str(data.get("party_name") or "").strip()
+
+    items = data.get("items") or []
+    totals = {
+        "taxable": round(float(data.get("taxable") or 0), 2),
+        "cgst": round(float(data.get("cgst") or 0), 2),
+        "sgst": round(float(data.get("sgst") or 0), 2),
+        "igst": round(float(data.get("igst") or 0), 2),
+        "grand": round(float(data.get("grand") or 0), 2),
+    }
+
+    conn = get_db()
+    existing = conn.execute(
+        "SELECT id FROM app5_invoices WHERE LOWER(TRIM(invoice_no)) = LOWER(TRIM(?)) AND COALESCE(bill_direction,'sell') = ?",
+        (inv_no, bdir),
+    ).fetchone()
+    if existing:
+        conn.close()
+        return {"status": "skipped", "id": existing["id"], "invoice_no": inv_no, "buyer_name": party_name, "grand": totals["grand"], "bill_direction": bdir}
+
+    cur = conn.execute(
+        """INSERT INTO app5_invoices
+        (invoice_type, bill_direction, invoice_no, invoice_date, copy_type,
+         buyer_name, buyer_address, buyer_gstin, buyer_state,
+         currency, exchange_rate, igst_pct, cgst_pct, sgst_pct,
+         items_json, totals_json, notes)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            itype, bdir, inv_no, inv_date, "buyer",
+            party_name, str(data.get("party_address") or ""), str(data.get("party_gstin") or ""), str(data.get("party_state") or ""),
+            str(data.get("currency") or "INR"), float(data.get("exchange_rate") or 1),
+            float(data.get("igst_pct") or 0), float(data.get("cgst_pct") or 0), float(data.get("sgst_pct") or 0),
+            json.dumps(items), json.dumps(totals), f"Imported from {fname}",
+        ),
+    )
+    new_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return {"status": "saved", "id": new_id, "invoice_no": inv_no, "buyer_name": party_name, "grand": totals["grand"], "bill_direction": bdir}

@@ -166,6 +166,21 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
   <div id="caResultBox" class="hidden" style="margin-top:10px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:8px;font-size:12px"></div>
 </div>
 
+<div class="card">
+  <h2>📄 Drive / બહારના બિલ અપલોડ કરો (AI Auto-Read • એકસાથે બધા PDF/ફોટો)</h2>
+  <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">તમારા Drive કે કોમ્પ્યુટરમાં પડેલા જૂના બિલ (PDF અથવા ફોટો) અહીં એકસાથે સિલેક્ટ કરો — AI બધી વિગત (Bill No, Date, Party, GSTIN, Total) જાતે વાંચીને App 5 અને CA રિપોર્ટમાં સેવ કરી દેશે.</p>
+  <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
+    <input type="file" id="extBillFiles" multiple accept=".pdf,image/*" style="max-width:320px;background:#0b1220;padding:6px">
+    <select id="extBillDir" style="max-width:190px">
+      <option value="auto" selected>ઓટો ઓળખો (Sell / Purchase)</option>
+      <option value="sell">વેચાણ (Sell Bill)</option>
+      <option value="purchase">ખરીદી (Purchase Bill)</option>
+    </select>
+    <button type="button" onclick="uploadExternalBills()" id="btnExtUpload" style="background:#0ea5e9">🚀 બધા બિલ Auto-Save કરો</button>
+  </div>
+  <div id="extUploadLog" class="hidden" style="margin-top:10px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:8px;font-size:12px;line-height:1.6"></div>
+</div>
+
 <div class="card saved">
   <h2>Saved Documents</h2>
   <div id="savedWrap"><table><thead><tr><th>ID</th><th>Type</th><th>No.</th><th>Date</th><th>Buyer / Consignee</th><th>Grand</th><th>Open / Edit / Print</th></tr></thead><tbody id="savedBody"></tbody></table></div>
@@ -517,6 +532,40 @@ async function exportCaGoogleSheet(){
 function downloadCaCsv(){
   const m = F("caMonthSelect").value || "all";
   window.open("/api/app5/ca_export_csv?month="+encodeURIComponent(m), "_blank");
+}
+async function uploadExternalBills(){
+  const inp = F("extBillFiles");
+  const files = inp ? Array.from(inp.files || []) : [];
+  if(!files.length){ alert("પહેલા PDF અથવા બિલનો ફોટો સિલેક્ટ કરો."); return; }
+  const btn = F("btnExtUpload");
+  const log = F("extUploadLog");
+  const dir = F("extBillDir").value || "auto";
+  log.classList.remove("hidden");
+  log.innerHTML = "⏳ " + files.length + " બિલ વાંચીને સેવ થઈ રહ્યા છે...";
+  if(btn) btn.disabled = true;
+  let lines = [];
+  for(const f of files){
+    try{
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("bill_direction", dir);
+      const r = await fetch("/api/app5/import_pdf_bill", {method:"POST", body: fd});
+      const d = await r.json();
+      if(!r.ok) throw new Error(d.detail || "Upload failed");
+      if(d.status === "skipped"){
+        lines.push("⏭️ <b>" + f.name + "</b> → Bill #" + d.invoice_no + " (" + (d.buyer_name||"") + ") પહેલેથી જ સેવ છે.");
+      } else {
+        lines.push("✅ <b>" + f.name + "</b> → Bill #" + d.invoice_no + " • " + (d.buyer_name||"") + " • ₹" + Number(d.grand||0).toLocaleString('en-IN') + " [" + (d.bill_direction||"sell").toUpperCase() + "] સેવ થયું!");
+      }
+    }catch(e){
+      lines.push("❌ <b>" + f.name + "</b> → Error: " + e.message);
+    }
+    log.innerHTML = lines.join("<br>");
+  }
+  if(btn) btn.disabled = false;
+  if(inp) inp.value = "";
+  loadSaved();
+  prefillInvoiceNo();
 }
 loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); prefillInvoiceNo(); loadApp5Directory(); });
 </script>
