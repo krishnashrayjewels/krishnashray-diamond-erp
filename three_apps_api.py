@@ -4324,7 +4324,18 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
             extracted_txt = ""
 
     genai.configure(api_key=gkey)
-    model = genai.GenerativeModel("gemini-2.5-flash")
+    cand_models = []
+    try:
+        for mm in genai.list_models():
+            if "generateContent" in (getattr(mm, "supported_generation_methods", None) or []):
+                n = getattr(mm, "name", "") or ""
+                if "flash" in n.lower() and "tts" not in n.lower() and "image" not in n.lower():
+                    cand_models.append(n)
+    except Exception:
+        pass
+    for fb in ("models/gemini-2.5-flash-lite", "models/gemini-2.5-flash", "models/gemini-2.0-flash", "models/gemini-1.5-flash"):
+        if fb not in cand_models:
+            cand_models.append(fb)
 
     prompt = (
         "Check if this is a GST Tax Invoice, Export Invoice, Proforma Invoice, or Purchase Bill for diamonds/jewellery. "
@@ -4339,13 +4350,21 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
         '"items":[{"description":"NATURAL POLISHED DIAMONDS","hsn":"7102 39 00","pcs":0,"carats":0.0,"rate":0.0,"per":"CTS","less_pct":0.0,"amount":0.0}]}'
     )
 
-    try:
-        if extracted_txt and len(extracted_txt) > 40:
-            resp = model.generate_content(prompt + "\n\nBILL TEXT:\n" + extracted_txt[:12000])
-        else:
-            resp = model.generate_content([{"mime_type": mime, "data": raw_bytes}, prompt])
-    except Exception as ex:
-        return {"status": "error", "error": f"AI parse error: {str(ex)[:120]}"}
+    resp = None
+    last_err = ""
+    for m_name in cand_models[:5]:
+        try:
+            model = genai.GenerativeModel(m_name)
+            if extracted_txt and len(extracted_txt) > 40:
+                resp = model.generate_content(prompt + "\n\nBILL TEXT:\n" + extracted_txt[:12000])
+            else:
+                resp = model.generate_content([{"mime_type": mime, "data": raw_bytes}, prompt])
+            break
+        except Exception as ex:
+            last_err = str(ex)[:120]
+            resp = None
+    if resp is None:
+        return {"status": "error", "error": f"AI parse error: {last_err}"}
 
     txt = (getattr(resp, "text", "") or "").strip()
     m = _re.search(r"\{.*\}", txt, _re.S)
