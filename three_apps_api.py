@@ -4361,9 +4361,9 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
         try:
             model = genai.GenerativeModel(m_name)
             if extracted_txt and len(extracted_txt) > 40:
-                resp = model.generate_content(prompt + "\n\nBILL TEXT:\n" + extracted_txt[:12000], request_options={"timeout": 15})
+                resp = model.generate_content(prompt + "\n\nBILL TEXT:\n" + extracted_txt[:12000])
             else:
-                resp = model.generate_content([{"mime_type": mime, "data": raw_bytes}, prompt], request_options={"timeout": 20})
+                resp = model.generate_content([{"mime_type": mime, "data": raw_bytes}, prompt])
             if _CACHED_GEMINI_MODELS[0] != m_name:
                 _CACHED_GEMINI_MODELS = [m_name] + [x for x in _CACHED_GEMINI_MODELS if x != m_name]
             break
@@ -4377,7 +4377,10 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
     m = _re.search(r"\{.*\}", txt, _re.S)
     if not m:
         return {"status": "error", "error": f"Could not parse JSON from {fname}"}
-    data = json.loads(m.group(0))
+    try:
+        data = json.loads(m.group(0))
+    except Exception as ex:
+        return {"status": "error", "error": f"Bad JSON from {fname}: {str(ex)[:80]}"}
     if data.get("is_bill") is False:
         return {"status": "not_a_bill", "file": fname}
 
@@ -4464,66 +4467,76 @@ def _get_drive_creds():
     return creds
 
 
+_DRIVE_SYNC_LOCK = __import__("threading").Lock()
+
+
 def _sync_diamond_bills_drive(force: bool = False):
     import time as _time
     import requests as _req
     global _LAST_DRIVE_BILLS_SYNC_TS
-    now = _time.time()
-    if not force and (now - _LAST_DRIVE_BILLS_SYNC_TS) < 60.0:
-        return {"status": "throttled", "new_count": 0}
-    _LAST_DRIVE_BILLS_SYNC_TS = now
+    if not _DRIVE_SYNC_LOCK.acquire(blocking=force):
+        return {"status": "busy", "new_count": 0}
+    try:
+        now = _time.time()
+        if not force and (now - _LAST_DRIVE_BILLS_SYNC_TS) < 60.0:
+            return {"status": "throttled", "new_count": 0}
+        _LAST_DRIVE_BILLS_SYNC_TS = now
 
-    _app5_ensure_tables()
-    creds = _get_drive_creds()
-    if not creds:
-        return {"status": "no_credentials", "new_count": 0}
+        _app5_ensure_tables()
+        creds = _get_drive_creds()
+        if not creds:
+            return {"status": "no_credentials", "new_count": 0}
 
-    hdr = {"Authorization": "Bearer " + creds.token}
-    q = f"'{DIAMOND_BILLS_FOLDER_ID}' in parents and trashed = false"
-    r = _req.get(
-        "https://www.googleapis.com/drive/v3/files",
-        headers=hdr,
-        params={"q": q, "pageSize": 100, "includeItemsFromAllDrives": "true", "supportsAllDrives": "true", "fields": "files(id,name,mimeType,size)"},
-        timeout=20,
-    )
-    if not r.ok:
-        return {"status": "drive_error", "code": r.status_code, "new_count": 0}
+        hdr = {"Authorization": "Bearer " + creds.token}
+        q = f"'{DIAMOND_BILLS_FOLDER_ID}' in parents and trashed = false"
+        r = _req.get(
+            "https://www.googleapis.com/drive/v3/files",
+            headers=hdr,
+            params={"q": q, "pageSize": 100, "includeItemsFromAllDrives": "true", "supportsAllDrives": "true", "fields": "files(id,name,mimeType,size)"},
+            timeout=20,
+        )
+        if not r.ok:
+            return {"status": "drive_error", "code": r.status_code, "new_count": 0}
 
-    files = r.json().get("files") or []
-    conn = get_db()
-    synced_ids = {row["file_id"] for row in conn.execute("SELECT file_id FROM app5_drive_synced").fetchall()}
-    conn.close()
+        files = r.json().get("files") or []
+        conn = get_db()
+        synced_ids = {row["file_id"] for row in conn.execute("SELECT file_id FROM app5_drive_synced").fetchall()}
+        conn.close()
 
-    results = []
-    new_count = 0
-    for f in files:
-        fid = f.get("id")
-        fname = f.get("name") or "bill.pdf"
-        mime = f.get("mimeType") or ""
-        if not fid or fid in synced_ids:
-            continue
-        if mime != "application/pdf" and not mime.startswith("image/"):
-            continue
-        if int(f.get("size") or 0) > 10 * 1024 * 1024:
-            continue
+        results = []
+        new_count = 0
+        for f in files:
+            fid = f.get("id")
+            fname = f.get("name") or "bill.pdf"
+            mime = f.get("mimeType") or ""
+            if not fid or fid in synced_ids:
+                continue
+            if mime != "application/pdf" and not mime.startswith("image/"):
+                continue
+            if int(f.get("size") or 0) > 10 * 1024 * 1024:
+                continue
 
-        dl = _req.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media", headers=hdr, timeout=30)
-        if not dl.ok or not dl.content:
-            continue
-        res = _parse_and_save_bill_bytes(dl.content, fname, bill_direction="auto", source_label="Drive Diamond Bills")
-        results.append({"file": fname, **res})
-        if res.get("status") in ("saved", "skipped", "not_a_bill"):
-            if res.get("status") == "saved":
-                new_count += 1
-            c2 = get_db()
-            c2.execute(
-                "INSERT OR REPLACE INTO app5_drive_synced (file_id, file_name, invoice_no, synced_at) VALUES (?,?,?,?)",
-                (fid, fname, str(res.get("invoice_no") or ""), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
-            )
-            c2.commit()
-            c2.close()
+            dl = _req.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media", headers=hdr, timeout=30)
+            if not dl.ok or not dl.content:
+                continue
+            res = _parse_and_save_bill_bytes(dl.content, fname, bill_direction="auto", source_label="Drive Diamond Bills")
+            results.append({"file": fname, **res})
+            if res.get("status") in ("saved", "skipped", "not_a_bill"):
+                if res.get("status") == "saved":
+                    new_count += 1
+                c2 = get_db()
+                c2.execute(
+                    "INSERT OR REPLACE INTO app5_drive_synced (file_id, file_name, invoice_no, synced_at) VALUES (?,?,?,?)",
+                    (fid, fname, str(res.get("invoice_no") or ""), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                )
+                c2.commit()
+                c2.close()
 
-    return {"status": "ok", "checked": len(files), "new_count": new_count, "results": results}
+        return {"status": "ok", "checked": len(files), "new_count": new_count, "results": results}
+    except Exception as ex:
+        return {"status": "error", "error": str(ex)[:200], "new_count": 0}
+    finally:
+        _DRIVE_SYNC_LOCK.release()
 
 
 @router.post("/api/app5/sync_drive_bills")
