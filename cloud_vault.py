@@ -239,7 +239,7 @@ def sync_to_google_drive(db_path: str, force: bool = False) -> bool:
         conn.row_factory = sqlite3.Row
         tables = {}
         csv_lines = ["Table,Date,Party,Details,Amount"]
-        for tname in ["rough_lots", "kv_inventory", "sales_records", "karigar_entries", "rojmel", "jangad_memo", "fixed_assets"]:
+        for tname in ["rough_lots", "kv_inventory", "sales_records", "karigar_entries", "rojmel", "jangad_memo", "fixed_assets", "app5_invoices", "parties"]:
             try:
                 rows = [dict(r) for r in conn.execute(f"SELECT * FROM {tname} ORDER BY id DESC").fetchall()]
                 tables[tname] = rows
