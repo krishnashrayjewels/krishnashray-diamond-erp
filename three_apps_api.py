@@ -4234,11 +4234,12 @@ def export_app5_ca_google_sheet(month: Optional[str] = "all"):
                 timeout=25
             )
             if r1.ok:
-                d1 = r1.json().get("data") or {}
+                raw_d1 = r1.json().get("data") or {}
+                d1 = raw_d1.get("response_data") or raw_d1
                 sid = d1.get("spreadsheetId") or d1.get("spreadsheet_id")
                 s_name = ((d1.get("sheets") or [{}])[0].get("properties") or {}).get("title") or "Sheet1"
                 if sid:
-                    _req.post(
+                    r2 = _req.post(
                         "https://backend.composio.dev/api/v3/tools/execute/GOOGLESHEETS_BATCH_UPDATE",
                         headers=headers,
                         json={
@@ -4253,6 +4254,8 @@ def export_app5_ca_google_sheet(month: Optional[str] = "all"):
                         },
                         timeout=25
                     )
+                    if not r2.ok:
+                        sheet_err = f"batch_update {r2.status_code}: {r2.text[:200]}"
                     sheet_url = d1.get("spreadsheetUrl") or f"https://docs.google.com/spreadsheets/d/{sid}/edit"
             else:
                 sheet_err = f"Sheets API {r1.status_code}"
