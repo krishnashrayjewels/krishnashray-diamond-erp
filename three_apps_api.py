@@ -2874,7 +2874,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-09-pdfbtn", "note": "dec9 fix: audit panel 500 (karigar_baki NameError) repaired; sold-memo auto-removal + parat/edit live per Kamlesh Dec 8"}
+    return {"version": "erp-2026-12-10-grandcol", "note": "dec10: app4 sell register me bina-dalali (Grand) column + footer total add; sab rows audit-pass, koi data change nahi"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
