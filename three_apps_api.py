@@ -3977,7 +3977,8 @@ def create_app5_invoice(req: App5InvoiceCreate):
 def get_app5_invoices():
     _app5_ensure_tables()
     try:
-        _sync_diamond_bills_drive(force=False)
+        import threading as _thr
+        _thr.Thread(target=_sync_diamond_bills_drive, kwargs={"force": False}, daemon=True).start()
     except Exception:
         pass
     conn = get_db()
@@ -4292,6 +4293,7 @@ def export_app5_ca_google_sheet(month: Optional[str] = "all"):
 
 DIAMOND_BILLS_FOLDER_ID = "1UqO2BUgnNo7k9It7WlihO5n57FDD5lyp"
 _LAST_DRIVE_BILLS_SYNC_TS = 0.0
+_CACHED_GEMINI_MODELS = None
 
 
 def _get_gemini_key() -> str:
@@ -4306,6 +4308,7 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
     import io as _io
     import re as _re
     import google.generativeai as genai
+    global _CACHED_GEMINI_MODELS
 
     gkey = _get_gemini_key()
     if not gkey:
@@ -4324,18 +4327,20 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
             extracted_txt = ""
 
     genai.configure(api_key=gkey)
-    cand_models = []
-    try:
-        for mm in genai.list_models():
-            if "generateContent" in (getattr(mm, "supported_generation_methods", None) or []):
-                n = getattr(mm, "name", "") or ""
-                if "flash" in n.lower() and "tts" not in n.lower() and "image" not in n.lower():
-                    cand_models.append(n)
-    except Exception:
-        pass
-    for fb in ("models/gemini-2.5-flash-lite", "models/gemini-2.5-flash", "models/gemini-2.0-flash", "models/gemini-1.5-flash"):
-        if fb not in cand_models:
-            cand_models.append(fb)
+    if _CACHED_GEMINI_MODELS is None:
+        cands = []
+        try:
+            for mm in genai.list_models():
+                if "generateContent" in (getattr(mm, "supported_generation_methods", None) or []):
+                    n = getattr(mm, "name", "") or ""
+                    if "flash" in n.lower() and "tts" not in n.lower() and "image" not in n.lower():
+                        cands.append(n)
+        except Exception:
+            pass
+        for fb in ("models/gemini-2.5-flash-lite", "models/gemini-2.0-flash", "models/gemini-1.5-flash"):
+            if fb not in cands:
+                cands.append(fb)
+        _CACHED_GEMINI_MODELS = cands[:3]
 
     prompt = (
         "Check if this is a GST Tax Invoice, Export Invoice, Proforma Invoice, or Purchase Bill for diamonds/jewellery. "
@@ -4352,13 +4357,15 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
 
     resp = None
     last_err = ""
-    for m_name in cand_models[:5]:
+    for m_name in _CACHED_GEMINI_MODELS:
         try:
             model = genai.GenerativeModel(m_name)
             if extracted_txt and len(extracted_txt) > 40:
-                resp = model.generate_content(prompt + "\n\nBILL TEXT:\n" + extracted_txt[:12000])
+                resp = model.generate_content(prompt + "\n\nBILL TEXT:\n" + extracted_txt[:12000], request_options={"timeout": 15})
             else:
-                resp = model.generate_content([{"mime_type": mime, "data": raw_bytes}, prompt])
+                resp = model.generate_content([{"mime_type": mime, "data": raw_bytes}, prompt], request_options={"timeout": 20})
+            if _CACHED_GEMINI_MODELS[0] != m_name:
+                _CACHED_GEMINI_MODELS = [m_name] + [x for x in _CACHED_GEMINI_MODELS if x != m_name]
             break
         except Exception as ex:
             last_err = str(ex)[:120]
