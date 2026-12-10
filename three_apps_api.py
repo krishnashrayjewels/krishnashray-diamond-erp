@@ -3433,7 +3433,14 @@ def _app5_ensure_tables():
         lut_used INTEGER DEFAULT 0,
         igst_pct REAL DEFAULT 0, cgst_pct REAL DEFAULT 0, sgst_pct REAL DEFAULT 0,
         items_json TEXT, totals_json TEXT, notes TEXT,
-        created_by TEXT, created_at TEXT, is_edited INTEGER DEFAULT 0)''')
+        created_by TEXT, created_at TEXT, is_edited INTEGER DEFAULT 0,
+        bill_direction TEXT DEFAULT 'sell')''')
+    try:
+        cols = [r[1] for r in cur.execute("PRAGMA table_info(app5_invoices)").fetchall()]
+        if "bill_direction" not in cols:
+            cur.execute("ALTER TABLE app5_invoices ADD COLUMN bill_direction TEXT DEFAULT 'sell'")
+    except Exception:
+        pass
     conn.commit()
     conn.close()
 
@@ -3826,6 +3833,7 @@ class App5CompanyUpdate(BaseModel):
 
 class App5InvoiceCreate(BaseModel):
     invoice_type: str
+    bill_direction: Optional[str] = "sell"  # 'sell' or 'purchase'
     invoice_no: Optional[str] = ""
     invoice_date: str
     copy_type: Optional[str] = "buyer"
@@ -3880,7 +3888,7 @@ def _app5_invoice_from_req(req: App5InvoiceCreate):
         prefix = APP5_NO_PREFIX.get(req.invoice_type, "INV/")
         cur.execute("SELECT COUNT(*) c FROM app5_invoices WHERE invoice_type=?", (req.invoice_type,))
         invoice_no = prefix + "%03d" % (cur.fetchone()["c"] + 1)
-    cols = {"invoice_type": req.invoice_type, "invoice_no": invoice_no, "invoice_date": req.invoice_date,
+    cols = {"invoice_type": req.invoice_type, "bill_direction": (req.bill_direction or "sell"), "invoice_no": invoice_no, "invoice_date": req.invoice_date,
             "copy_type": req.copy_type, "lut_used": 1 if lut else 0,
             "igst_pct": req.igst_pct or 0, "cgst_pct": req.cgst_pct or 0, "sgst_pct": req.sgst_pct or 0,
             "exchange_rate": req.exchange_rate or 1.0,
@@ -4108,3 +4116,163 @@ def preview_app5_invoice(req: App5InvoiceCreate):
             "items_json": json.dumps(items, ensure_ascii=False), "totals_json": json.dumps(tot), "notes": req.notes}
     from fastapi.responses import HTMLResponse
     return HTMLResponse(_app5_print_html(fake, company, req.copy_type or "buyer"))
+
+
+def _build_app5_ca_rows(month: Optional[str] = "all"):
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    m = (month or "all").strip()
+    if m and m != "all":
+        cur.execute("SELECT * FROM app5_invoices WHERE invoice_date LIKE ? ORDER BY invoice_date ASC, id ASC", (f"{m}%",))
+    else:
+        cur.execute("SELECT * FROM app5_invoices ORDER BY invoice_date ASC, id ASC")
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+
+    header = ["Sr", "Sell/Purchase", "Doc Type", "Invoice No", "Date", "Party / Supplier Name", "GSTIN", "State", "HSN", "Carats", "Taxable Value", "CGST", "SGST", "IGST", "Grand Total"]
+    data_rows = [header]
+    sell_tot = 0.0
+    pur_tot = 0.0
+    sell_cnt = 0
+    pur_cnt = 0
+    tot_taxable = 0.0
+    tot_cgst = 0.0
+    tot_sgst = 0.0
+    tot_igst = 0.0
+
+    for idx, inv in enumerate(rows, 1):
+        b_dir = (inv.get("bill_direction") or "sell").lower()
+        dir_label = "PURCHASE (ખરીદી)" if b_dir == "purchase" else "SELL (વેચાણ)"
+        items = []
+        tot = {}
+        try:
+            items = json.loads(inv.get("items_json") or "[]")
+        except Exception:
+            pass
+        try:
+            tot = json.loads(inv.get("totals_json") or "{}")
+        except Exception:
+            pass
+        carats = round(sum(float(it.get("carats") or 0) for it in items), 2)
+        hsn = items[0].get("hsn") if items else "71023900"
+        taxable = round(float(tot.get("taxable") or 0), 2)
+        cgst = round(float(tot.get("cgst") or 0), 2)
+        sgst = round(float(tot.get("sgst") or 0), 2)
+        igst = round(float(tot.get("igst") or 0), 2)
+        grand = round(float(tot.get("grand") or 0), 2)
+        party = inv.get("buyer_name") or inv.get("consignee_name") or ""
+
+        if b_dir == "purchase":
+            pur_cnt += 1
+            pur_tot += grand
+        else:
+            sell_cnt += 1
+            sell_tot += grand
+        tot_taxable += taxable
+        tot_cgst += cgst
+        tot_sgst += sgst
+        tot_igst += igst
+
+        data_rows.append([
+            idx, dir_label, (inv.get("invoice_type") or "gst").upper(), inv.get("invoice_no") or "",
+            inv.get("invoice_date") or "", party, inv.get("buyer_gstin") or "", inv.get("buyer_state") or "",
+            hsn, carats, taxable, cgst, sgst, igst, grand
+        ])
+
+    data_rows.append([
+        "TOTAL", f"Sell:{sell_cnt} | Pur:{pur_cnt}", "", "", "",
+        f"Sell ₹{sell_tot:,.2f} | Pur ₹{pur_tot:,.2f}", "", "", "", "",
+        round(tot_taxable, 2), round(tot_cgst, 2), round(tot_sgst, 2), round(tot_igst, 2),
+        round(sell_tot + pur_tot, 2)
+    ])
+    return data_rows, {
+        "month": m, "total_bills": len(rows),
+        "sell_count": sell_cnt, "purchase_count": pur_cnt,
+        "sell_total": round(sell_tot, 2), "purchase_total": round(pur_tot, 2),
+        "tot_taxable": round(tot_taxable, 2),
+        "tot_gst": round(tot_cgst + tot_sgst + tot_igst, 2),
+    }
+
+
+@router.get("/api/app5/ca_export_csv")
+def export_app5_ca_csv(month: Optional[str] = "all"):
+    import io, csv
+    from fastapi.responses import StreamingResponse
+    data_rows, _ = _build_app5_ca_rows(month)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerows(data_rows)
+    buf.seek(0)
+    fname = f"Krishnashray_CA_GST_{month or 'all'}.csv"
+    return StreamingResponse(
+        iter([buf.getvalue().encode("utf-8-sig")]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={fname}"}
+    )
+
+
+@router.post("/api/app5/ca_sheet_export")
+def export_app5_ca_google_sheet(month: Optional[str] = "all"):
+    import requests as _req
+    data_rows, stats = _build_app5_ca_rows(month)
+    ck = (os.getenv("COMPOSIO_API_KEY") or "").strip()
+    m_lbl = "All Months" if (not month or month == "all") else month
+    sheet_title = f"Krishnashray_Jewels_CA_GST_{m_lbl}_{datetime.now().strftime('%d%b')}"
+
+    sheet_url = None
+    sheet_err = None
+    if ck:
+        headers = {"x-api-key": ck, "Content-Type": "application/json"}
+        uid = "pg-test-ad2fd328-6a25-46b5-a7c9-198945321b4c"
+        acc_id = "ca_6J6bZWdkV2KX"
+        try:
+            r1 = _req.post(
+                "https://backend.composio.dev/api/v3/tools/execute/GOOGLESHEETS_CREATE_GOOGLE_SHEET1",
+                headers=headers,
+                json={"connected_account_id": acc_id, "user_id": uid, "arguments": {"title": sheet_title}},
+                timeout=25
+            )
+            if r1.ok:
+                d1 = r1.json().get("data") or {}
+                sid = d1.get("spreadsheetId") or d1.get("spreadsheet_id")
+                s_name = ((d1.get("sheets") or [{}])[0].get("properties") or {}).get("title") or "Sheet1"
+                if sid:
+                    _req.post(
+                        "https://backend.composio.dev/api/v3/tools/execute/GOOGLESHEETS_BATCH_UPDATE",
+                        headers=headers,
+                        json={
+                            "connected_account_id": acc_id, "user_id": uid,
+                            "arguments": {
+                                "spreadsheet_id": sid,
+                                "sheet_name": s_name,
+                                "first_cell_location": "A1",
+                                "valueInputOption": "USER_ENTERED",
+                                "values": data_rows,
+                            }
+                        },
+                        timeout=25
+                    )
+                    sheet_url = d1.get("spreadsheetUrl") or f"https://docs.google.com/spreadsheets/d/{sid}/edit"
+            else:
+                sheet_err = f"Sheets API {r1.status_code}"
+        except Exception as ex:
+            sheet_err = str(ex)[:100]
+
+    wa_msg = (
+        f"જય શ્રી કૃષ્ણ CA સાહેબ 🙏\n"
+        f"*KRISHNASHRAY JEWELS — GST Report ({m_lbl})*\n\n"
+        f"📄 કુલ બિલ: {stats['total_bills']} (Sell: {stats['sell_count']} | Purchase: {stats['purchase_count']})\n"
+        f"💰 Sell Total: ₹{stats['sell_total']:,.2f}\n"
+        f"🛒 Purchase Total: ₹{stats['purchase_total']:,.2f}\n"
+        f"🧾 Total GST: ₹{stats['tot_gst']:,.2f}\n\n"
+        + (f"📊 *Google Sheet Link:*\n{sheet_url}" if sheet_url else "📎 CSV ફાઈલ સાથે મોકલું છું.")
+    )
+    return {
+        "status": "success",
+        "sheet_url": sheet_url,
+        "csv_url": f"/api/app5/ca_export_csv?month={month or 'all'}",
+        "stats": stats,
+        "whatsapp_text": wa_msg,
+        "sheet_note": sheet_err,
+    }

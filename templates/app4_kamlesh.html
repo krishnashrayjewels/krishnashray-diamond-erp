@@ -476,14 +476,14 @@
           <table class="w-full text-left sheet-table">
             <thead>
               <tr class="text-slate-400 border-b border-slate-800">
+                <th>પાર્ટી / ગ્રાહક</th>
+                <th class="text-amber-300 font-bold">લેવાના બાકી (Due ₹)</th>
                 <th>મુદત સ્થિતિ (Priority)</th>
                 <th>પાકતી તારીખ (Due)</th>
-                <th>પાર્ટી / ગ્રાહક</th>
                 <th>દલાલ (Broker & Mo.)</th>
                 <th>Lot / Marking</th>
                 <th>કુલ બિલ</th>
                 <th>જમા થયેલ</th>
-                <th class="text-amber-300 font-bold">લેવાના બાકી (Due ₹)</th>
                 <th class="text-right">Action</th>
               </tr>
             </thead>
@@ -2444,18 +2444,18 @@
 
           return `
             <tr class="hover:bg-slate-800/40 transition">
-              <td class="whitespace-nowrap">${badge}</td>
-              <td class="font-mono font-bold text-white whitespace-nowrap">${u.due_date}</td>
               <td class="font-bold text-white whitespace-nowrap">
                 ${u.party}${u.city ? ` <span class="text-[10px] text-slate-400 font-normal">(${u.city})</span>` : ''}
               </td>
+              <td class="font-black text-amber-400 text-sm whitespace-nowrap">₹${u.balance.toLocaleString('en-IN')}</td>
+              <td class="whitespace-nowrap">${badge}</td>
+              <td class="font-mono font-bold text-white whitespace-nowrap">${u.due_date}</td>
               <td class="whitespace-nowrap">
                 ${u.broker_name ? `<span class="font-semibold text-orange-300">${u.broker_name}</span>${u.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${u.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ (દલાલ વગર)</span>'}
               </td>
               <td class="text-cyan-300 font-mono whitespace-nowrap">${u.lot_no} <span class="text-[10px] text-slate-400">(${u.carats || '-'}ct)</span></td>
               <td class="text-slate-300 whitespace-nowrap">₹${u.total.toLocaleString('en-IN')}</td>
               <td class="text-emerald-400 whitespace-nowrap">₹${u.paid.toLocaleString('en-IN')}</td>
-              <td class="font-black text-amber-400 text-sm whitespace-nowrap">₹${u.balance.toLocaleString('en-IN')}</td>
               <td class="text-right whitespace-nowrap">
                 <div class="flex items-center justify-end gap-1">
                   <button onclick="openReceiveSaleModal(${u.id})" class="px-2.5 py-1 bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 rounded text-[10px] font-bold">💰 જમા કરો</button>
