@@ -85,11 +85,12 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     <div class="f exp"><label>Copy / Ke liye</label>
       <select id="copyType"><option value="customs">FOR CUSTOMS</option><option value="buyer">FOR BUYER</option><option value="bank">FOR BANK</option><option value="transporter">ORIGINAL FOR TRANSPORTER</option></select>
     </div>
-    <div class="f gstf"><label>Buyer (Bill to)</label><input id="buyerName"></div>
-    <div class="f gstf"><label>Buyer Address</label><input id="buyerAddress"></div>
+    <div class="f gstf"><label>Buyer (Bill to)</label><input id="buyerName" list="app5BuyerDatalist" oninput="autoFillBuyer(this.value)" placeholder="કંપનીનું નામ લખો (auto-fill થશે)"></div>
+    <div class="f gstf"><label>Buyer Address (Editable)</label><input id="buyerAddress"></div>
     <div class="f gstf"><label>Buyer GSTIN/UIN</label><input id="buyerGstin"></div>
+    <div class="f gstf"><label>Buyer PAN No. (Optional)</label><input id="buyerPan" placeholder="e.g. AABCD1234E"></div>
     <div class="f gstf"><label>Buyer State</label><input id="buyerState" placeholder="Gujarat, Code 24"></div>
-    <div class="f expf"><label>Consignee (Export)</label><input id="consigneeName"></div>
+    <div class="f expf"><label>Consignee (Export)</label><input id="consigneeName" list="app5BuyerDatalist" oninput="autoFillConsignee(this.value)"></div>
     <div class="f expf"><label>Consignee Address + Country</label><input id="consigneeAddress"></div>
     <div class="f expf"><label>Currency</label>
       <select id="currency"><option>INR</option><option>USD</option><option>EUR</option><option>AED</option></select>
@@ -401,8 +402,41 @@ function applyGstinState(){
     applyMalPreset();
   }
 }
-F("buyerGstin").addEventListener("input", applyGstinState);
-loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); prefillInvoiceNo(); });
+let APP5_PARTIES = [];
+async function loadApp5Directory(){
+  try{
+    const r = await fetch("/api/parties/directory");
+    const d = await r.json();
+    APP5_PARTIES = d.parties || [];
+    const dl = document.getElementById("app5BuyerDatalist");
+    if(dl) dl.innerHTML = APP5_PARTIES.map(p=>`<option value="${(p.name||'').replace(/"/g,'&quot;')}">${p.gstin||p.city||''}</option>`).join("");
+  }catch(e){}
+}
+function autoFillBuyer(val){
+  const q = (val||"").trim().toLowerCase();
+  if(!q) return;
+  const p = APP5_PARTIES.find(x=>(x.name||"").toLowerCase()===q);
+  if(!p) return;
+  if(p.address) F("buyerAddress").value = p.address;
+  if(p.gstin) F("buyerGstin").value = p.gstin;
+  if(p.pan_no && F("buyerPan")) F("buyerPan").value = p.pan_no;
+  if(p.state){ F("buyerState").value = p.state; applyMalPreset(); }
+  else if(p.gstin){ applyGstinState(); }
+}
+function autoFillConsignee(val){
+  const q = (val||"").trim().toLowerCase();
+  if(!q) return;
+  const p = APP5_PARTIES.find(x=>(x.name||"").toLowerCase()===q);
+  if(!p) return;
+  if(p.address) F("consigneeAddress").value = p.address;
+}
+F("buyerGstin").addEventListener("input", ()=>{
+  applyGstinState();
+  const g = (F("buyerGstin").value||"").trim().toUpperCase();
+  if(g.length===15 && F("buyerPan") && !F("buyerPan").value) F("buyerPan").value = g.slice(2,12);
+});
+loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); prefillInvoiceNo(); loadApp5Directory(); });
 </script>
+<datalist id="app5BuyerDatalist"></datalist>
 </body>
 </html>

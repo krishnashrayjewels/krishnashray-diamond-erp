@@ -695,7 +695,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label class="block text-slate-400 mb-1">ગ્રાહક / પાર્ટીનું નામ (Customer Party)</label>
-            <input type="text" id="sellParty" required placeholder="દા.ત. Shree Ram Gems / સુરત વેપારી" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-semibold">
+            <input type="text" id="sellParty" list="app4PartyDatalist" oninput="autoFillApp4Party('sellParty','sellPartyMobile','sellPartyCity')" required placeholder="દા.ત. Shree Ram Gems / સુરત વેપારી" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-semibold">
           </div>
           <div>
             <label class="block text-cyan-400 mb-1">ગ્રાહક મોબાઈલ નંબર (Mobile No)</label>
@@ -750,7 +750,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label class="block text-slate-400 mb-1">દલાલ (Broker Name)</label>
-            <input type="text" id="sellBroker" placeholder="દલાલનું નામ" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <input type="text" id="sellBroker" list="app4BrokerDatalist" oninput="autoFillApp4Broker('sellBroker','sellBrokerMobile')" placeholder="દલાલનું નામ" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
           </div>
           <div>
             <label class="block text-slate-400 mb-1">દલાલ મોબાઈલ (Broker Mo.)</label>
@@ -1317,7 +1317,7 @@
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-slate-400 mb-1">ગ્રાહક / પાર્ટીનું નામ</label>
-            <input type="text" id="memoPartyName" placeholder="દા.ત. કિશોરભાઈ, અમિતભાઈ" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <input type="text" id="memoPartyName" list="app4PartyDatalist" oninput="autoFillApp4Party('memoPartyName','memoPartyMobile',null)" placeholder="દા.ત. કિશોરભાઈ, અમિતભાઈ" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
           </div>
           <div>
             <label class="block text-slate-400 mb-1">પાર્ટી મોબાઈલ</label>
@@ -1328,7 +1328,7 @@
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-slate-400 mb-1">દલાલ (Broker Name)</label>
-            <input type="text" id="memoBrokerName" placeholder="દલાલનું નામ (જો હોય તો)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <input type="text" id="memoBrokerName" list="app4BrokerDatalist" oninput="autoFillApp4Broker('memoBrokerName','memoBrokerMobile')" placeholder="દલાલનું નામ (જો હોય તો)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
           </div>
           <div>
             <label class="block text-slate-400 mb-1">દલાલ મોબાઈલ (Broker Mo.)</label>
@@ -3113,6 +3113,47 @@
     }
 
 
+    let dirParties = [];
+    let dirBrokers = [];
+    async function loadPartyDirectory() {
+      try {
+        const res = await fetch('/api/parties/directory');
+        const d = await res.json();
+        dirParties = d.parties || [];
+        dirBrokers = d.brokers || [];
+        const pDl = document.getElementById('app4PartyDatalist');
+        const bDl = document.getElementById('app4BrokerDatalist');
+        if (pDl) pDl.innerHTML = dirParties.map(p => `<option value="${(p.name || '').replace(/"/g, '&quot;')}">${p.phone ? p.phone : ''}</option>`).join('');
+        if (bDl) bDl.innerHTML = dirBrokers.map(b => `<option value="${(b.name || '').replace(/"/g, '&quot;')}">${b.phone ? b.phone : ''}</option>`).join('');
+      } catch (e) { console.error('Directory load error:', e); }
+    }
+    function autoFillApp4Party(nameId, mobileId, cityId) {
+      const val = (document.getElementById(nameId)?.value || '').trim().toLowerCase();
+      if (!val) return;
+      const found = dirParties.find(p => (p.name || '').toLowerCase() === val);
+      if (!found) return;
+      if (mobileId && found.phone) {
+        const mEl = document.getElementById(mobileId);
+        if (mEl) mEl.value = found.phone;
+      }
+      if (cityId && found.city) {
+        const cEl = document.getElementById(cityId);
+        if (cEl) cEl.value = found.city;
+      }
+    }
+    function autoFillApp4Broker(nameId, mobileId) {
+      const val = (document.getElementById(nameId)?.value || '').trim().toLowerCase();
+      if (!val) return;
+      const found = dirBrokers.find(b => (b.name || '').toLowerCase() === val);
+      if (!found) return;
+      if (mobileId && found.phone) {
+        const mEl = document.getElementById(mobileId);
+        if (mEl) mEl.value = found.phone;
+      }
+    }
+    document.addEventListener('DOMContentLoaded', loadPartyDirectory);
   </script>
+  <datalist id="app4PartyDatalist"></datalist>
+  <datalist id="app4BrokerDatalist"></datalist>
 </body>
 </html>

@@ -1404,6 +1404,10 @@ def create_app4_sale(req: App4SaleCreate):
                 WHERE id = ?
             """, (new_rem_pcs, new_rem_ct, new_sold_pcs, new_sold_ct, new_status, req.inventory_id))
             
+    _upsert_party_directory(cursor, req.customer_party, "polish_buyer", phone=req.customer_mobile or "", city=req.customer_city or "")
+    if req.broker_name:
+        _upsert_party_directory(cursor, req.broker_name, "broker", phone=req.broker_mobile or "")
+
     conn.commit()
     conn.close()
     
@@ -2445,6 +2449,10 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
         req.broker_name or "", req.broker_mobile or "", req.sale_type or "cash_memo", req.notes or "",
         req.edited_by or "Kamlesh Dobariya", edit_time, sale_id
     ))
+    _upsert_party_directory(cursor, req.customer_party, "polish_buyer", phone=req.customer_mobile or "", city=req.customer_city or "")
+    if req.broker_name:
+        _upsert_party_directory(cursor, req.broker_name, "broker", phone=req.broker_mobile or "")
+
     conn.commit()
     conn.close()
     
@@ -3231,6 +3239,107 @@ class WipeTestDataRequest(BaseModel):
     confirm: str
     user_name: Optional[str] = "Fo (Assistant)"
 
+def _upsert_party_directory(cursor, name: str, party_type: str = "polish_buyer", phone: str = "", gstin: str = "", address: str = "", city: str = "", state: str = "", pan_no: str = ""):
+    clean_name = (name or "").strip()
+    if not clean_name or clean_name in ("-", "—", "N/A", "Customer"):
+        return
+    cursor.execute("SELECT * FROM parties WHERE LOWER(name) = LOWER(?)", (clean_name,))
+    row = cursor.fetchone()
+    if row:
+        r = dict(row)
+        cursor.execute("""
+            UPDATE parties
+            SET phone = COALESCE(NULLIF(?, ''), phone),
+                gstin = COALESCE(NULLIF(?, ''), gstin),
+                address = COALESCE(NULLIF(?, ''), address),
+                city = COALESCE(NULLIF(?, ''), city),
+                state = COALESCE(NULLIF(?, ''), state),
+                pan_no = COALESCE(NULLIF(?, ''), pan_no)
+            WHERE id = ?
+        """, (phone or "", gstin or "", address or "", city or "", state or "", pan_no or "", r["id"]))
+    else:
+        cursor.execute("""
+            INSERT INTO parties (name, party_type, phone, gstin, city, state, address, pan_no)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (clean_name, party_type, phone or "", gstin or "", city or "Surat", state or "Gujarat", address or "", pan_no or ""))
+
+@router.get("/api/parties/directory")
+def get_parties_directory():
+    conn = get_db()
+    cursor = conn.cursor()
+    party_map = {}
+    broker_map = {}
+
+    def _merge_party(name, phone="", city="", address="", gstin="", state="", pan_no=""):
+        nm = (name or "").strip()
+        if not nm or nm in ("-", "—"):
+            return
+        k = nm.lower()
+        cur = party_map.get(k, {"name": nm, "phone": "", "city": "", "address": "", "gstin": "", "state": "", "pan_no": ""})
+        if phone and not cur["phone"]: cur["phone"] = phone.strip()
+        if city and not cur["city"]: cur["city"] = city.strip()
+        if address and not cur["address"]: cur["address"] = address.strip()
+        if gstin and not cur["gstin"]: cur["gstin"] = gstin.strip()
+        if state and not cur["state"]: cur["state"] = state.strip()
+        if pan_no and not cur["pan_no"]: cur["pan_no"] = pan_no.strip()
+        elif cur["gstin"] and len(cur["gstin"]) == 15 and not cur["pan_no"]:
+            cur["pan_no"] = cur["gstin"][2:12]
+        party_map[k] = cur
+
+    def _merge_broker(name, phone=""):
+        nm = (name or "").strip()
+        if not nm or nm in ("-", "—", "N/A"):
+            return
+        k = nm.lower()
+        cur = broker_map.get(k, {"name": nm, "phone": ""})
+        if phone and not cur["phone"]: cur["phone"] = phone.strip()
+        broker_map[k] = cur
+
+    # 1. Explicit parties table (latest edited values)
+    try:
+        for r in cursor.execute("SELECT * FROM parties ORDER BY id DESC").fetchall():
+            d = dict(r)
+            if d.get("party_type") == "broker":
+                _merge_broker(d.get("name"), d.get("phone") or "")
+            else:
+                _merge_party(d.get("name"), d.get("phone") or "", d.get("city") or "", d.get("address") or "", d.get("gstin") or "", d.get("state") or "", d.get("pan_no") or "")
+    except Exception:
+        pass
+
+    # 2. App 5 saved GST/Export invoices
+    try:
+        for r in cursor.execute("SELECT buyer_name, buyer_address, buyer_gstin, buyer_state, consignee_name, consignee_address FROM app5_invoices ORDER BY id DESC").fetchall():
+            d = dict(r)
+            nm = d.get("buyer_name") or d.get("consignee_name")
+            addr = d.get("buyer_address") or d.get("consignee_address") or ""
+            _merge_party(nm, address=addr, gstin=d.get("buyer_gstin") or "", state=d.get("buyer_state") or "")
+    except Exception:
+        pass
+
+    # 3. App 4 sales_records
+    try:
+        for r in cursor.execute("SELECT customer_party, customer_mobile, customer_city, broker_name, broker_mobile FROM sales_records ORDER BY id DESC").fetchall():
+            d = dict(r)
+            _merge_party(d.get("customer_party"), phone=d.get("customer_mobile") or "", city=d.get("customer_city") or "")
+            _merge_broker(d.get("broker_name"), phone=d.get("broker_mobile") or "")
+    except Exception:
+        pass
+
+    # 4. App 4 jangad_memo
+    try:
+        for r in cursor.execute("SELECT party_name, party_mobile, broker_name, broker_mobile FROM jangad_memo ORDER BY id DESC").fetchall():
+            d = dict(r)
+            _merge_party(d.get("party_name"), phone=d.get("party_mobile") or "")
+            _merge_broker(d.get("broker_name"), phone=d.get("broker_mobile") or "")
+    except Exception:
+        pass
+
+    conn.close()
+    return {
+        "parties": sorted(party_map.values(), key=lambda x: x["name"].lower()),
+        "brokers": sorted(broker_map.values(), key=lambda x: x["name"].lower()),
+    }
+
 @router.post("/api/admin/clear_edited_badges")
 def clear_edited_badges():
     conn = get_db()
@@ -3832,6 +3941,22 @@ def update_app5_company(req: App5CompanyUpdate):
 @router.post("/api/app5/invoices")
 def create_app5_invoice(req: App5InvoiceCreate):
     inv = _app5_invoice_from_req(req)
+    try:
+        conn = get_db()
+        cur = conn.cursor()
+        b_name = (inv.get("buyer_name") or inv.get("consignee_name") or "").strip()
+        if b_name:
+            gst = (inv.get("buyer_gstin") or "").strip()
+            pan = gst[2:12] if len(gst) == 15 else ""
+            _upsert_party_directory(
+                cur, b_name, "polish_buyer",
+                gstin=gst, address=(inv.get("buyer_address") or inv.get("consignee_address") or "").strip(),
+                state=(inv.get("buyer_state") or "").strip(), pan_no=pan
+            )
+            conn.commit()
+        conn.close()
+    except Exception:
+        pass
     return {"status": "success", "invoice": inv}
 
 

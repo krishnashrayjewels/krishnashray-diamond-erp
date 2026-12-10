@@ -371,6 +371,8 @@ def init_db():
     
     add_col_if_missing("party_payments", "reference_no", "TEXT")
     add_col_if_missing("parties", "gstin", "TEXT")
+    add_col_if_missing("parties", "address", "TEXT")
+    add_col_if_missing("parties", "pan_no", "TEXT")
     add_col_if_missing("rough_lots", "sold_status", "TEXT DEFAULT 'available'")
     add_col_if_missing("rough_lots", "is_real_app2", "INTEGER DEFAULT 0")
     add_col_if_missing("rough_lots", "lot_type", "TEXT DEFAULT 'own_rough'")
