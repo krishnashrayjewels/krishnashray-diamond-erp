@@ -168,7 +168,19 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 
 <div class="card saved">
   <h2>Saved Documents</h2>
-  <div id="savedWrap"><table><thead><tr><th>ID</th><th>Type</th><th>No.</th><th>Date</th><th>Buyer / Consignee</th><th>Grand</th><th>Open / Print</th></tr></thead><tbody id="savedBody"></tbody></table></div>
+  <div id="savedWrap"><table><thead><tr><th>ID</th><th>Type</th><th>No.</th><th>Date</th><th>Buyer / Consignee</th><th>Grand</th><th>Open / Edit / Print</th></tr></thead><tbody id="savedBody"></tbody></table></div>
+</div>
+
+<div id="billModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.88);z-index:9999;flex-direction:column;padding:14px">
+  <div style="display:flex;align-items:center;justify-content:space-between;background:#111827;border:1px solid #334155;border-radius:10px 10px 0 0;padding:10px 14px;gap:8px;flex-wrap:wrap">
+    <b id="billModalTitle" style="color:#fbbf24;font-size:14px">Bill Preview</b>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a id="billModalNewTab" target="_blank" href="#" style="background:#0ea5e9;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">↗️ નવી ટેબમાં ખોલો</a>
+      <button type="button" id="billModalEditBtn" style="background:#f59e0b;color:#111827;padding:6px 12px;font-size:12px">✏️ ફોર્મમાં સુધારો</button>
+      <button type="button" onclick="closeBillModal()" style="background:#ef4444;color:#fff;padding:6px 12px;font-size:12px">✖ બંધ કરો</button>
+    </div>
+  </div>
+  <iframe id="billModalFrame" src="about:blank" style="flex:1;width:100%;border:1px solid #334155;border-top:0;border-radius:0 0 10px 10px;background:#fff"></iframe>
 </div>
 
 <script>
@@ -332,12 +344,42 @@ async function loadSaved(){
   SAVED.forEach(v=>{
     let grand="";try{grand=num(JSON.parse(v.totals_json).grand)}catch(e){}
     h += "<tr><td>"+v.id+"</td><td>"+v.invoice_type+"</td><td><b>"+v.invoice_no+"</b></td><td>"+v.invoice_date+"</td><td>"+
-      (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td style='white-space:nowrap'><button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:8px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button><a target='_blank' href='/api/app5/invoices/"+v.id+"/print'>print</a></td></tr>";
+      (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td style='white-space:nowrap'>"+
+      "<button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:6px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button>"+
+      "<button type='button' onclick='editSavedDoc("+v.id+")' style='padding:4px 8px;margin-right:6px;background:#f59e0b;color:#111827;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Edit</button>"+
+      "<a target='_blank' href='/api/app5/invoices/"+v.id+"/print' style='margin-right:8px'>print</a>"+
+      "<button type='button' onclick='deleteSavedDoc("+v.id+")' title='Delete Bill' style='padding:3px 7px;background:#ef4444;color:#fff;border:0;border-radius:6px;font-size:11px;cursor:pointer'>🗑️</button>"+
+      "</td></tr>";
   });
   F("savedBody").innerHTML = h || "<tr><td colspan='7' class='small'>koi document saved nahi</td></tr>";
 }
 
-async function openSavedDoc(id){
+function openSavedDoc(id){
+  const v = SAVED.find(x => x.id === id);
+  const url = "/api/app5/invoices/" + id + "/print";
+  F("billModalTitle").textContent = "Bill #" + id + (v ? (" — " + (v.invoice_no || "") + " (" + (v.buyer_name || "") + ")") : "");
+  F("billModalNewTab").href = url;
+  F("billModalEditBtn").onclick = function(){ closeBillModal(); editSavedDoc(id); };
+  F("billModalFrame").src = url;
+  F("billModal").style.display = "flex";
+}
+
+function closeBillModal(){
+  F("billModal").style.display = "none";
+  F("billModalFrame").src = "about:blank";
+}
+
+async function deleteSavedDoc(id){
+  const v = SAVED.find(x => x.id === id);
+  if(!confirm("શું તમે આ બિલ #" + id + (v ? (" (" + (v.buyer_name || v.invoice_no || "") + ")") : "") + " ડિલીટ કરવા માંગો છો?")) return;
+  try{
+    await api("/api/app5/invoices/" + id, {method:"DELETE"});
+    loadSaved();
+    F("invMsg").innerHTML = "<span class='ok'>Deleted Bill #" + id + "</span>";
+  }catch(e){ alert("Delete error: " + e.message); }
+}
+
+async function editSavedDoc(id){
   try{
     const r = await fetch("/api/app5/invoices/"+id);
     if(!r.ok) throw new Error("Document not found");
