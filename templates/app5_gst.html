@@ -148,7 +148,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 
 <div class="card saved">
   <h2>Saved Documents</h2>
-  <div id="savedWrap"><table><thead><tr><th>ID</th><th>Type</th><th>No.</th><th>Date</th><th>Buyer / Consignee</th><th>Grand</th><th>Print</th></tr></thead><tbody id="savedBody"></tbody></table></div>
+  <div id="savedWrap"><table><thead><tr><th>ID</th><th>Type</th><th>No.</th><th>Date</th><th>Buyer / Consignee</th><th>Grand</th><th>Open / Print</th></tr></thead><tbody id="savedBody"></tbody></table></div>
 </div>
 
 <script>
@@ -312,9 +312,55 @@ async function loadSaved(){
   SAVED.forEach(v=>{
     let grand="";try{grand=num(JSON.parse(v.totals_json).grand)}catch(e){}
     h += "<tr><td>"+v.id+"</td><td>"+v.invoice_type+"</td><td><b>"+v.invoice_no+"</b></td><td>"+v.invoice_date+"</td><td>"+
-      (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td><a target='_blank' href='/api/app5/invoices/"+v.id+"/print'>print</a></td></tr>";
+      (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td style='white-space:nowrap'><button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:8px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button><a target='_blank' href='/api/app5/invoices/"+v.id+"/print'>print</a></td></tr>";
   });
   F("savedBody").innerHTML = h || "<tr><td colspan='7' class='small'>koi document saved nahi</td></tr>";
+}
+
+async function openSavedDoc(id){
+  try{
+    const r = await fetch("/api/app5/invoices/"+id);
+    if(!r.ok) throw new Error("Document not found");
+    const v = await r.json();
+    setDoc(v.invoice_type || "gst");
+    const setV = (fid, val) => { const el = F(fid); if(el) el.value = (val !== null && val !== undefined) ? val : ""; };
+    setV("invoiceNo", v.invoice_no);
+    setV("invoiceDate", v.invoice_date);
+    setV("copyType", v.copy_type || "buyer");
+    setV("buyerName", v.buyer_name);
+    setV("buyerAddress", v.buyer_address);
+    setV("buyerGstin", v.buyer_gstin);
+    setV("buyerState", v.buyer_state);
+    setV("consigneeName", v.consignee_name);
+    setV("consigneeAddress", v.consignee_address);
+    setV("currency", v.currency || "USD");
+    setV("exchangeRate", v.exchange_rate || 1);
+    setV("portLoading", v.port_loading);
+    setV("portDischarge", v.port_discharge);
+    setV("finalDestination", v.final_destination);
+    setV("deliveryTerms", v.delivery_terms);
+    setV("paymentTerms", v.payment_terms);
+    setV("marksPkg", v.marks_pkg);
+    setV("noKindPkg", v.no_kind_pkg);
+    setV("buyerOrder", v.buyer_order);
+    setV("otherRefs", v.other_refs);
+    setV("dispatchDoc", v.dispatch_doc);
+    setV("deliveryNote", v.delivery_note);
+    setV("dispatchedThrough", v.dispatched_through);
+    setV("destination", v.destination);
+    setV("lutUsed", v.lut_used ? "1" : "0");
+    setV("igstPct", v.igst_pct || 0);
+    setV("cgstPct", v.cgst_pct || 0);
+    setV("sgstPct", v.sgst_pct || 0);
+    setV("notes", v.notes);
+    let items = [];
+    try { items = typeof v.items_json === "string" ? JSON.parse(v.items_json) : (v.items || []); } catch(e) {}
+    F("itemsBody").innerHTML = "";
+    if(items.length){ items.forEach(it=>addItem(it)); } else { addItem(); }
+    recalc();
+    F("invMsg").innerHTML = "<span class='ok'>Opened Bill #"+v.id+" ("+v.invoice_no+")</span>";
+    window.scrollTo({top: 0, behavior: "smooth"});
+  }catch(e){ alert("Open error: "+e.message); }
 }
 
 async function openApp4Import(){
