@@ -4474,8 +4474,8 @@ def _sync_diamond_bills_drive(force: bool = False):
     import time as _time
     import requests as _req
     global _LAST_DRIVE_BILLS_SYNC_TS
-    if not _DRIVE_SYNC_LOCK.acquire(blocking=force):
-        return {"status": "busy", "new_count": 0}
+    if not _DRIVE_SYNC_LOCK.acquire(blocking=False):
+        return {"status": "syncing_in_background", "new_count": 0}
     try:
         now = _time.time()
         if not force and (now - _LAST_DRIVE_BILLS_SYNC_TS) < 60.0:
@@ -4505,6 +4505,7 @@ def _sync_diamond_bills_drive(force: bool = False):
 
         results = []
         new_count = 0
+        processed = 0
         for f in files:
             fid = f.get("id")
             fname = f.get("name") or "bill.pdf"
@@ -4515,6 +4516,9 @@ def _sync_diamond_bills_drive(force: bool = False):
                 continue
             if int(f.get("size") or 0) > 10 * 1024 * 1024:
                 continue
+            if processed >= 4:
+                break
+            processed += 1
 
             dl = _req.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media", headers=hdr, timeout=30)
             if not dl.ok or not dl.content:
