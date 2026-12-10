@@ -333,9 +333,8 @@
                 <th class="text-amber-300">વેચાણ (ct) & ટીપ</th>
                 <th class="text-emerald-400 font-bold">ભાવ/કેરેટ</th>
                 <th class="text-rose-300">લેસ %</th>
-                <th class="text-emerald-400">કુલ બિલ (Gross)</th>
+                <th class="text-emerald-400">કુલ બિલ (બિના દલાલી)</th>
                 <th class="text-orange-400">દલાલી (₹)</th>
-                <th class="text-sky-300 font-bold">બિના દલાલી રકમ (Grand)</th>
                 <th class="text-cyan-400 font-bold">ચોખ્ખી રકમ (Net)</th>
                 <th class="text-purple-300 font-bold">અસલ ભાવ/ct</th>
                 <th>દલાલ / પાર્ટી</th>
@@ -1920,10 +1919,7 @@
             </td>
             <td class="whitespace-nowrap">
               <div class="flex items-center gap-1">
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.status === 'sold' ? 'bg-slate-800 text-slate-400' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'}">
-                  ${r.status === 'sold' ? 'વેચાઈ ગયું' : 'હાજર'}
-                </span>
-                ${!isPurPaid ? `<button onclick="openPayPurchaseModal(${r.id})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-bold transition shadow">💸 પેમેન્ટ</button>` : ''}
+                ${!isPurPaid ? `<button onclick="openPayPurchaseModal(${r.id})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-bold transition shadow">💸 પેમેન્ટ</button>` : `<span class="text-[10px] font-bold text-emerald-400">✓ ચૂકવાઈ ગયું</span>`}
               </div>
             </td>
           </tr>
@@ -2015,12 +2011,13 @@
         const tipCt = parseFloat(s.tip_kapat_carats) || (origCt > billedCt ? Math.round((origCt - billedCt)*100)/100 : 0.02);
         const ratePerCt = Math.round(parseFloat(s.rate_per_carat || s.price) || 0);
         const pcs = parseInt(s.pcs) || 0;
-        const gross = Math.round(parseFloat(s.total || (billedCt * ratePerCt)) || 0);
+        const rawGross = Math.round(parseFloat(s.total || (billedCt * ratePerCt)) || 0);
         const dalali = Math.round(parseFloat(s.dalali_amount) || 0);
         const dalaliPct = parseFloat(s.dalali_pct) || 1.0;
         const lessPct = parseFloat(s.less_pct) || 0;
-        const lessAmt = Math.round(parseFloat(s.less_amount) || (gross * lessPct / 100));
-        const grandAmt = Math.round(parseFloat(s.grand_total) || (gross - lessAmt));
+        const lessAmt = Math.round(parseFloat(s.less_amount) || (rawGross * lessPct / 100));
+        const grandAmt = Math.round(parseFloat(s.grand_total !== undefined && s.grand_total !== null ? s.grand_total : (rawGross - lessAmt)) || 0);
+        const gross = grandAmt;
         const netInHand = Math.round(parseFloat(s.net_in_hand_amount || (gross - dalali)) || 0);
         const actRate = Math.round(parseFloat(s.actual_rate_per_carat || (origCt > 0 ? netInHand / origCt : ratePerCt)) || 0);
         const bal = Math.round(s.balance_amount !== undefined ? parseFloat(s.balance_amount) : gross);
@@ -2054,9 +2051,9 @@
         return `
           <tr class="hover:bg-slate-800/40 transition ${rowBg}">
             <td class="whitespace-nowrap">${s.date || '-'}</td>
-            <td class="font-bold text-white whitespace-nowrap">
-              ${marking} ${editBadge}
-              ${s.notes ? `<span class="block text-[10px] text-slate-400 font-normal font-sans">${s.notes}</span>` : ''}
+            <td class="font-bold text-white max-w-[130px]" title="${(s.notes || '').replace(/"/g, '&quot;')}">
+              <div class="truncate">${marking} ${editBadge}</div>
+              ${s.notes ? `<span class="block text-[10px] text-slate-400 font-normal font-sans truncate">${s.notes}</span>` : ''}
             </td>
             <td class="text-white font-semibold whitespace-nowrap">${origCt.toFixed(2)} ct</td>
             <td class="text-amber-300 font-semibold whitespace-nowrap">
@@ -2067,7 +2064,6 @@
             <td class="text-rose-300 font-bold whitespace-nowrap">${lessPct > 0 ? '₹' + lessAmt.toLocaleString('en-IN') + ' (' + lessPct + '%)' : '-'}</td>
             <td class="font-black text-emerald-400 whitespace-nowrap">₹${gross.toLocaleString('en-IN')}</td>
             <td class="text-orange-400 font-medium whitespace-nowrap">₹${dalali.toLocaleString('en-IN')} <span class="text-[10px] text-slate-400">(${dalaliPct}%)</span></td>
-            <td class="text-sky-300 font-bold whitespace-nowrap">₹${grandAmt.toLocaleString('en-IN')}</td>
             <td class="text-cyan-400 font-bold whitespace-nowrap">₹${netInHand.toLocaleString('en-IN')}</td>
             <td class="text-purple-300 font-bold whitespace-nowrap">₹${actRate.toLocaleString('en-IN')}/ct</td>
             <td class="font-bold whitespace-nowrap">
@@ -2110,7 +2106,6 @@
           <td class="text-rose-300 font-bold">${totLess > 0 ? '₹' + totLess.toLocaleString('en-IN') : '-'}</td>
           <td class="text-emerald-400 font-black">₹${totGross.toLocaleString('en-IN')}</td>
           <td class="text-orange-400 font-bold">₹${totDalali.toLocaleString('en-IN')}</td>
-          <td class="text-sky-300 font-bold">₹${totGrand.toLocaleString('en-IN')}</td>
           <td class="text-cyan-400 font-black">₹${totNet.toLocaleString('en-IN')}</td>
           <td class="text-purple-300 font-bold">₹${avgActRate.toLocaleString('en-IN')}/ct</td>
           <td>-</td>
@@ -2119,11 +2114,11 @@
         </tr>
         <tr class="py-2 bg-slate-950/70 border-t border-slate-800 text-rose-300">
           <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-semibold">App 4 ખર્ચો (Kharcho):</td>
-          <td colspan="12" class="text-[11px] font-bold">− ₹${(app4BalSummary.app4_kharcha_total || 0).toLocaleString('en-IN')}</td>
+          <td colspan="11" class="text-[11px] font-bold">− ₹${(app4BalSummary.app4_kharcha_total || 0).toLocaleString('en-IN')}</td>
         </tr>
         <tr class="py-2.5 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border-t-2 border-emerald-500/50">
           <td colspan="2" class="text-right pr-2 uppercase font-black text-xs text-white">🏁 FINAL SELL AMOUNT (નવું વેચાણ − ખર્ચો):</td>
-          <td colspan="12" class="font-black text-emerald-400 text-base">₹${(app4BalSummary.final_sell_amount || 0).toLocaleString('en-IN')}</td>
+          <td colspan="11" class="font-black text-emerald-400 text-base">₹${(app4BalSummary.final_sell_amount || 0).toLocaleString('en-IN')}</td>
         </tr>
 
       `;

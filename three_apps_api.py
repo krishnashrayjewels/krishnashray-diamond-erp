@@ -1041,17 +1041,17 @@ def get_app4_summary():
     stock_cost_50 = round(stock_cost_50, 2)
     stock_value_70 = round(stock_value_70, 2)
     
-    # 2. Sales
-    cursor.execute("SELECT COUNT(*) as sales_count, SUM(pcs) as sold_pcs, SUM(carats) as sold_carats, SUM(total_amount) as total_sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
+    # 2. Sales (Use grand_total = actual bill after Less%, before Dalali)
+    cursor.execute("SELECT COUNT(*) as sales_count, SUM(pcs) as sold_pcs, SUM(carats) as sold_carats, SUM(COALESCE(grand_total, total_amount)) as total_sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
     sales_stat = cursor.fetchone()
     
-    # 3. Aavak (Kamlesh Trading Scope)
-    cursor.execute("SELECT SUM(amount) as total_aavak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND (type = 'aavak' OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak'))")
+    # 3. Aavak (Kamlesh Trading Scope, excluding private_bank personal entries)
+    cursor.execute("SELECT SUM(amount) as total_aavak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND COALESCE(location, 'cash_haath') != 'private_bank' AND (type = 'aavak' OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak'))")
     aavak_row = cursor.fetchone()
     total_aavak = aavak_row["total_aavak"] or 0.0
     
-    # 4. Javak (Kamlesh Trading Scope)
-    cursor.execute("SELECT SUM(amount) as total_javak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND type IN ('javak', 'upad')")
+    # 4. Javak (Kamlesh Trading Scope, excluding private_bank personal entries)
+    cursor.execute("SELECT SUM(amount) as total_javak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND COALESCE(location, 'cash_haath') != 'private_bank' AND type IN ('javak', 'upad', 'kharcho')")
     javak_row = cursor.fetchone()
     total_javak = javak_row["total_javak"] or 0.0
     
