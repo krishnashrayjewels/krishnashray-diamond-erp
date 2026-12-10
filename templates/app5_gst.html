@@ -167,16 +167,17 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 </div>
 
 <div class="card">
-  <h2>📄 Drive / બહારના બિલ અપલોડ કરો (AI Auto-Read • એકસાથે બધા PDF/ફોટો)</h2>
-  <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">તમારા Drive કે કોમ્પ્યુટરમાં પડેલા જૂના બિલ (PDF અથવા ફોટો) અહીં એકસાથે સિલેક્ટ કરો — AI બધી વિગત (Bill No, Date, Party, GSTIN, Total) જાતે વાંચીને App 5 અને CA રિપોર્ટમાં સેવ કરી દેશે.</p>
+  <h2>📄 Drive / બહારના બિલ અપલોડ કરો (Auto-Sync: Diamond Bills ફોલ્ડર ચાલુ છે)</h2>
+  <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">તમારા Google Drive ના <b>Diamond Bills</b> ફોલ્ડરમાં મૂકેલા બધા નવા બિલ આપોઆપ સિંક થઈ જાય છે. તમે અહીંથી તરત ચેક કરી શકો છો અથવા PDF/ફોટો/ZIP અપલોડ કરી શકો છો:</p>
   <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
-    <input type="file" id="extBillFiles" multiple accept=".pdf,image/*" style="max-width:320px;background:#0b1220;padding:6px">
+    <button type="button" onclick="syncDriveBillsNow()" id="btnDriveSync" style="background:#8b5cf6">🔄 હમણાં Drive Sync કરો</button>
+    <input type="file" id="extBillFiles" multiple accept=".pdf,.zip,image/*" style="max-width:300px;background:#0b1220;padding:6px">
     <select id="extBillDir" style="max-width:190px">
       <option value="auto" selected>ઓટો ઓળખો (Sell / Purchase)</option>
       <option value="sell">વેચાણ (Sell Bill)</option>
       <option value="purchase">ખરીદી (Purchase Bill)</option>
     </select>
-    <button type="button" onclick="uploadExternalBills()" id="btnExtUpload" style="background:#0ea5e9">🚀 બધા બિલ Auto-Save કરો</button>
+    <button type="button" onclick="uploadExternalBills()" id="btnExtUpload" style="background:#0ea5e9">🚀 અપલોડ & Auto-Save કરો</button>
   </div>
   <div id="extUploadLog" class="hidden" style="margin-top:10px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:8px;font-size:12px;line-height:1.6"></div>
 </div>
@@ -532,6 +533,26 @@ async function exportCaGoogleSheet(){
 function downloadCaCsv(){
   const m = F("caMonthSelect").value || "all";
   window.open("/api/app5/ca_export_csv?month="+encodeURIComponent(m), "_blank");
+}
+async function syncDriveBillsNow(){
+  const btn = F("btnDriveSync");
+  const log = F("extUploadLog");
+  if(btn) btn.disabled = true;
+  log.classList.remove("hidden");
+  log.innerHTML = "⏳ Google Drive (Diamond Bills) ચેક થઈ રહ્યું છે...";
+  try{
+    const r = await fetch("/api/app5/sync_drive_bills", {method:"POST"});
+    const d = await r.json();
+    if(d.status === "no_credentials"){
+      log.innerHTML = "⚠️ સર્વર પર Google Drive કી સેટ નથી.";
+    } else if(d.status === "ok"){
+      log.innerHTML = "✅ <b>Drive Sync પૂર્ણ!</b> કુલ ફાઈલો: " + (d.checked||0) + " • નવા સેવ થયેલા બિલ: <b>" + (d.new_count||0) + "</b>";
+      loadSaved(); prefillInvoiceNo();
+    } else {
+      log.innerHTML = "ℹ️ Drive Sync status: " + (d.status||"done");
+    }
+  }catch(e){ log.innerHTML = "❌ Sync error: " + e.message; }
+  finally{ if(btn) btn.disabled = false; }
 }
 async function uploadExternalBills(){
   const inp = F("extBillFiles");

@@ -3441,6 +3441,11 @@ def _app5_ensure_tables():
             cur.execute("ALTER TABLE app5_invoices ADD COLUMN bill_direction TEXT DEFAULT 'sell'")
     except Exception:
         pass
+    cur.execute('''CREATE TABLE IF NOT EXISTS app5_drive_synced (
+        file_id TEXT PRIMARY KEY,
+        file_name TEXT,
+        invoice_no TEXT,
+        synced_at TEXT)''')
     conn.commit()
     conn.close()
 
@@ -3971,6 +3976,10 @@ def create_app5_invoice(req: App5InvoiceCreate):
 @router.get("/api/app5/invoices")
 def get_app5_invoices():
     _app5_ensure_tables()
+    try:
+        _sync_diamond_bills_drive(force=False)
+    except Exception:
+        pass
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT * FROM app5_invoices ORDER BY id DESC")
@@ -4281,70 +4290,70 @@ def export_app5_ca_google_sheet(month: Optional[str] = "all"):
     }
 
 
-@router.post("/api/app5/import_pdf_bill")
-async def import_app5_pdf_bill(
-    file: UploadFile = File(...),
-    bill_direction: str = Form("auto"),
-):
-    import re as _re
-    import tempfile as _tf
-    import google.generativeai as genai
+DIAMOND_BILLS_FOLDER_ID = "1UqO2BUgnNo7k9It7WlihO5n57FDD5lyp"
+_LAST_DRIVE_BILLS_SYNC_TS = 0.0
 
-    raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(400, "Empty file")
 
-    gkey = ""
-    for kname in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY_1", "GEMINI_KEY_2"):
+def _get_gemini_key() -> str:
+    for kname in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY_1", "GEMINI_KEY_2", "GEMINI_KEY_3", "GEMINI_KEY_4"):
         v = (os.getenv(kname) or "").strip()
         if v:
-            gkey = v
-            break
-    if not gkey:
-        raise HTTPException(500, "GEMINI_API_KEY not configured on server")
+            return v
+    return ""
 
-    fname = (file.filename or "bill.pdf").strip()
+
+def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str = "auto", source_label: str = "Upload"):
+    import io as _io
+    import re as _re
+    import google.generativeai as genai
+
+    gkey = _get_gemini_key()
+    if not gkey:
+        return {"status": "error", "error": "GEMINI_API_KEY not configured"}
+
     ext = os.path.splitext(fname)[1].lower() or ".pdf"
-    mime = "application/pdf" if ext == ".pdf" else (file.content_type or "image/jpeg")
+    mime = "application/pdf" if ext == ".pdf" else ("image/png" if ext == ".png" else "image/jpeg")
+
+    extracted_txt = ""
+    if ext == ".pdf":
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(_io.BytesIO(raw_bytes))
+            extracted_txt = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
+        except Exception:
+            extracted_txt = ""
 
     genai.configure(api_key=gkey)
     model = genai.GenerativeModel("gemini-2.5-flash")
 
     prompt = (
-        "Extract GST/Tax/Export/Proforma Invoice fields from this diamond/jewellery bill into strict JSON ONLY (no markdown). "
-        "Note: Krishnashray Jewels (Kamlesh Dobariya) is our company. "
-        "If Krishnashray Jewels is the Seller/Supplier/Consignor, set bill_direction='sell' and put the Buyer/Customer details in party_*. "
-        "If Krishnashray Jewels is the Buyer/Receiver, set bill_direction='purchase' and put the Seller/Supplier details in party_*. "
-        "Use YYYY-MM-DD for invoice_date. Return JSON with keys: "
-        '{"bill_direction":"sell|purchase","invoice_type":"gst|export|proforma","invoice_no":"string","invoice_date":"YYYY-MM-DD",'
+        "Check if this is a GST Tax Invoice, Export Invoice, Proforma Invoice, or Purchase Bill for diamonds/jewellery. "
+        "Note: Krishnashray Jewels (Kamlesh Dobariya) is OUR company. "
+        "If Krishnashray Jewels is Seller/Supplier/Consignor -> bill_direction='sell' and put Buyer details in party_*. "
+        "If Krishnashray Jewels is Buyer/Receiver -> bill_direction='purchase' and put Seller details in party_*. "
+        "Return strict JSON ONLY (no markdown): "
+        '{"is_bill":true,"bill_direction":"sell|purchase","invoice_type":"gst|export|proforma","invoice_no":"string","invoice_date":"YYYY-MM-DD",'
         '"party_name":"string","party_gstin":"string","party_address":"string","party_state":"string",'
         '"currency":"INR|USD","exchange_rate":1,"cgst_pct":0.75,"sgst_pct":0.75,"igst_pct":0,'
         '"taxable":0.0,"cgst":0.0,"sgst":0.0,"igst":0.0,"grand":0.0,'
         '"items":[{"description":"NATURAL POLISHED DIAMONDS","hsn":"7102 39 00","pcs":0,"carats":0.0,"rate":0.0,"per":"CTS","less_pct":0.0,"amount":0.0}]}'
     )
 
-    tmp_path = None
     try:
-        if ext == ".pdf":
-            with _tf.NamedTemporaryFile(delete=False, suffix=".pdf") as tf:
-                tf.write(raw_bytes)
-                tmp_path = tf.name
-            gfile = genai.upload_file(tmp_path, mime_type="application/pdf")
-            resp = model.generate_content([gfile, prompt])
+        if extracted_txt and len(extracted_txt) > 40:
+            resp = model.generate_content(prompt + "\n\nBILL TEXT:\n" + extracted_txt[:12000])
         else:
             resp = model.generate_content([{"mime_type": mime, "data": raw_bytes}, prompt])
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            try:
-                os.remove(tmp_path)
-            except Exception:
-                pass
+    except Exception as ex:
+        return {"status": "error", "error": f"AI parse error: {str(ex)[:120]}"}
 
     txt = (getattr(resp, "text", "") or "").strip()
     m = _re.search(r"\{.*\}", txt, _re.S)
     if not m:
-        raise HTTPException(422, f"Could not parse bill data from {fname}")
+        return {"status": "error", "error": f"Could not parse JSON from {fname}"}
     data = json.loads(m.group(0))
+    if data.get("is_bill") is False:
+        return {"status": "not_a_bill", "file": fname}
 
     bdir = bill_direction if bill_direction in ("sell", "purchase") else (data.get("bill_direction") or "sell")
     if bdir not in ("sell", "purchase"):
@@ -4357,22 +4366,37 @@ async def import_app5_pdf_bill(
     party_name = str(data.get("party_name") or "").strip()
 
     items = data.get("items") or []
+    for it in items:
+        if str(it.get("per") or "").upper() in ("NOS", "PCS") and not float(it.get("carats") or 0) and float(it.get("pcs") or 0) > 0:
+            it["carats"] = float(it.get("pcs") or 0)
+            if float(it.get("amount") or 0) > 0 and it["carats"] > 0:
+                it["rate"] = round(float(it["amount"]) / it["carats"], 6)
+
+    taxable = round(float(data.get("taxable") or 0), 2)
+    cgst = round(float(data.get("cgst") or 0), 2)
+    sgst = round(float(data.get("sgst") or 0), 2)
+    igst = round(float(data.get("igst") or 0), 2)
+    grand = round(float(data.get("grand") or 0), 2)
     totals = {
-        "taxable": round(float(data.get("taxable") or 0), 2),
-        "cgst": round(float(data.get("cgst") or 0), 2),
-        "sgst": round(float(data.get("sgst") or 0), 2),
-        "igst": round(float(data.get("igst") or 0), 2),
-        "grand": round(float(data.get("grand") or 0), 2),
+        "taxable": taxable,
+        "cgst": cgst,
+        "sgst": sgst,
+        "igst": igst,
+        "total_tax": round(cgst + sgst + igst, 2),
+        "grand": grand,
     }
 
+    norm_no = inv_no.lstrip("0") or "0"
     conn = get_db()
-    existing = conn.execute(
-        "SELECT id FROM app5_invoices WHERE LOWER(TRIM(invoice_no)) = LOWER(TRIM(?)) AND COALESCE(bill_direction,'sell') = ?",
-        (inv_no, bdir),
-    ).fetchone()
-    if existing:
-        conn.close()
-        return {"status": "skipped", "id": existing["id"], "invoice_no": inv_no, "buyer_name": party_name, "grand": totals["grand"], "bill_direction": bdir}
+    rows = conn.execute(
+        "SELECT id, invoice_no FROM app5_invoices WHERE COALESCE(bill_direction,'sell') = ?",
+        (bdir,),
+    ).fetchall()
+    for r in rows:
+        r_no = str(r["invoice_no"] or "").strip()
+        if r_no.lower() == inv_no.lower() or (r_no.lstrip("0") or "0") == norm_no:
+            conn.close()
+            return {"status": "skipped", "id": r["id"], "invoice_no": inv_no, "buyer_name": party_name, "grand": grand, "bill_direction": bdir}
 
     cur = conn.execute(
         """INSERT INTO app5_invoices
@@ -4386,10 +4410,129 @@ async def import_app5_pdf_bill(
             party_name, str(data.get("party_address") or ""), str(data.get("party_gstin") or ""), str(data.get("party_state") or ""),
             str(data.get("currency") or "INR"), float(data.get("exchange_rate") or 1),
             float(data.get("igst_pct") or 0), float(data.get("cgst_pct") or 0), float(data.get("sgst_pct") or 0),
-            json.dumps(items), json.dumps(totals), f"Imported from {fname}",
+            json.dumps(items), json.dumps(totals), f"Auto-imported ({source_label}: {fname})",
         ),
     )
     new_id = cur.lastrowid
     conn.commit()
     conn.close()
-    return {"status": "saved", "id": new_id, "invoice_no": inv_no, "buyer_name": party_name, "grand": totals["grand"], "bill_direction": bdir}
+    try:
+        import cloud_vault
+        cloud_vault.trigger_auto_sync("app5_bill_import")
+    except Exception:
+        pass
+    return {"status": "saved", "id": new_id, "invoice_no": inv_no, "buyer_name": party_name, "grand": grand, "bill_direction": bdir}
+
+
+def _get_drive_creds():
+    from google.oauth2.service_account import Credentials
+    from google.auth.transport.requests import Request
+    sa_raw = (os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON") or "").strip()
+    if sa_raw:
+        creds = Credentials.from_service_account_info(json.loads(sa_raw), scopes=["https://www.googleapis.com/auth/drive.readonly"])
+    elif os.path.exists("credentials.json"):
+        creds = Credentials.from_service_account_file("credentials.json", scopes=["https://www.googleapis.com/auth/drive.readonly"])
+    else:
+        return None
+    creds.refresh(Request())
+    return creds
+
+
+def _sync_diamond_bills_drive(force: bool = False):
+    import time as _time
+    import requests as _req
+    global _LAST_DRIVE_BILLS_SYNC_TS
+    now = _time.time()
+    if not force and (now - _LAST_DRIVE_BILLS_SYNC_TS) < 60.0:
+        return {"status": "throttled", "new_count": 0}
+    _LAST_DRIVE_BILLS_SYNC_TS = now
+
+    _app5_ensure_tables()
+    creds = _get_drive_creds()
+    if not creds:
+        return {"status": "no_credentials", "new_count": 0}
+
+    hdr = {"Authorization": "Bearer " + creds.token}
+    q = f"'{DIAMOND_BILLS_FOLDER_ID}' in parents and trashed = false"
+    r = _req.get(
+        "https://www.googleapis.com/drive/v3/files",
+        headers=hdr,
+        params={"q": q, "pageSize": 100, "includeItemsFromAllDrives": "true", "supportsAllDrives": "true", "fields": "files(id,name,mimeType,size)"},
+        timeout=20,
+    )
+    if not r.ok:
+        return {"status": "drive_error", "code": r.status_code, "new_count": 0}
+
+    files = r.json().get("files") or []
+    conn = get_db()
+    synced_ids = {row["file_id"] for row in conn.execute("SELECT file_id FROM app5_drive_synced").fetchall()}
+    conn.close()
+
+    results = []
+    new_count = 0
+    for f in files:
+        fid = f.get("id")
+        fname = f.get("name") or "bill.pdf"
+        mime = f.get("mimeType") or ""
+        if not fid or fid in synced_ids:
+            continue
+        if mime != "application/pdf" and not mime.startswith("image/"):
+            continue
+        if int(f.get("size") or 0) > 10 * 1024 * 1024:
+            continue
+
+        dl = _req.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media", headers=hdr, timeout=30)
+        if not dl.ok or not dl.content:
+            continue
+        res = _parse_and_save_bill_bytes(dl.content, fname, bill_direction="auto", source_label="Drive Diamond Bills")
+        results.append({"file": fname, **res})
+        if res.get("status") in ("saved", "skipped", "not_a_bill"):
+            if res.get("status") == "saved":
+                new_count += 1
+            c2 = get_db()
+            c2.execute(
+                "INSERT OR REPLACE INTO app5_drive_synced (file_id, file_name, invoice_no, synced_at) VALUES (?,?,?,?)",
+                (fid, fname, str(res.get("invoice_no") or ""), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            )
+            c2.commit()
+            c2.close()
+
+    return {"status": "ok", "checked": len(files), "new_count": new_count, "results": results}
+
+
+@router.post("/api/app5/sync_drive_bills")
+def sync_app5_drive_bills_endpoint():
+    return _sync_diamond_bills_drive(force=True)
+
+
+@router.post("/api/app5/import_pdf_bill")
+async def import_app5_pdf_bill(
+    file: UploadFile = File(...),
+    bill_direction: str = Form("auto"),
+):
+    import zipfile as _zf
+    import io as _io
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(400, "Empty file")
+
+    fname = (file.filename or "bill.pdf").strip()
+    ext = os.path.splitext(fname)[1].lower()
+    if ext == ".zip":
+        saved_list = []
+        with _zf.ZipFile(_io.BytesIO(raw_bytes)) as z:
+            for info in z.infolist():
+                if info.is_dir() or info.file_size > 2 * 1024 * 1024:
+                    continue
+                zext = os.path.splitext(info.filename)[1].lower()
+                if zext not in (".pdf", ".png", ".jpg", ".jpeg", ".webp"):
+                    continue
+                res = _parse_and_save_bill_bytes(z.read(info.filename), os.path.basename(info.filename), bill_direction=bill_direction, source_label="ZIP Upload")
+                saved_list.append({"file": os.path.basename(info.filename), **res})
+        return {"status": "zip_done", "results": saved_list}
+
+    res = _parse_and_save_bill_bytes(raw_bytes, fname, bill_direction=bill_direction, source_label="Upload")
+    if res.get("status") == "error":
+        raise HTTPException(422, res.get("error") or "Parse failed")
+    return res
