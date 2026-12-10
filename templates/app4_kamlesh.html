@@ -335,6 +335,7 @@
                 <th class="text-rose-300">લેસ %</th>
                 <th class="text-emerald-400">કુલ બિલ (Gross)</th>
                 <th class="text-orange-400">દલાલી (₹)</th>
+                <th class="text-sky-300 font-bold">બિના દલાલી રકમ (Grand)</th>
                 <th class="text-cyan-400 font-bold">ચોખ્ખી રકમ (Net)</th>
                 <th class="text-purple-300 font-bold">અસલ ભાવ/ct</th>
                 <th>દલાલ / પાર્ટી</th>
@@ -2001,12 +2002,12 @@
       const tbody = document.getElementById('sellTableBody');
       const tfoot = document.getElementById('sellTableFoot');
       if (!items || items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="13" class="text-center py-8 text-slate-500">હજુ કોઈ વેચાણ નોંધાયેલ નથી.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="14" class="text-center py-8 text-slate-500">હજુ કોઈ વેચાણ નોંધાયેલ નથી.</td></tr>`;
         tfoot.innerHTML = '';
         return;
       }
 
-      let totOrigCt = 0, totBilledCt = 0, totLess = 0, totGross = 0, totDalali = 0, totNet = 0, totBal = 0;
+      let totOrigCt = 0, totBilledCt = 0, totLess = 0, totGross = 0, totDalali = 0, totGrand = 0, totNet = 0, totBal = 0;
 
       tbody.innerHTML = items.map(s => {
         const origCt = parseFloat(s.original_carats || s.carats) || 0;
@@ -2019,6 +2020,7 @@
         const dalaliPct = parseFloat(s.dalali_pct) || 1.0;
         const lessPct = parseFloat(s.less_pct) || 0;
         const lessAmt = Math.round(parseFloat(s.less_amount) || (gross * lessPct / 100));
+        const grandAmt = Math.round(parseFloat(s.grand_total) || (gross - lessAmt));
         const netInHand = Math.round(parseFloat(s.net_in_hand_amount || (gross - dalali)) || 0);
         const actRate = Math.round(parseFloat(s.actual_rate_per_carat || (origCt > 0 ? netInHand / origCt : ratePerCt)) || 0);
         const bal = Math.round(s.balance_amount !== undefined ? parseFloat(s.balance_amount) : gross);
@@ -2031,6 +2033,7 @@
         totLess += lessAmt;
         totGross += gross;
         totDalali += dalali;
+        totGrand += grandAmt;
         totNet += netInHand;
         totBal += (isPaid ? 0 : bal);
 
@@ -2064,6 +2067,7 @@
             <td class="text-rose-300 font-bold whitespace-nowrap">${lessPct > 0 ? '₹' + lessAmt.toLocaleString('en-IN') + ' (' + lessPct + '%)' : '-'}</td>
             <td class="font-black text-emerald-400 whitespace-nowrap">₹${gross.toLocaleString('en-IN')}</td>
             <td class="text-orange-400 font-medium whitespace-nowrap">₹${dalali.toLocaleString('en-IN')} <span class="text-[10px] text-slate-400">(${dalaliPct}%)</span></td>
+            <td class="text-sky-300 font-bold whitespace-nowrap">₹${grandAmt.toLocaleString('en-IN')}</td>
             <td class="text-cyan-400 font-bold whitespace-nowrap">₹${netInHand.toLocaleString('en-IN')}</td>
             <td class="text-purple-300 font-bold whitespace-nowrap">₹${actRate.toLocaleString('en-IN')}/ct</td>
             <td class="font-bold whitespace-nowrap">
@@ -2106,6 +2110,7 @@
           <td class="text-rose-300 font-bold">${totLess > 0 ? '₹' + totLess.toLocaleString('en-IN') : '-'}</td>
           <td class="text-emerald-400 font-black">₹${totGross.toLocaleString('en-IN')}</td>
           <td class="text-orange-400 font-bold">₹${totDalali.toLocaleString('en-IN')}</td>
+          <td class="text-sky-300 font-bold">₹${totGrand.toLocaleString('en-IN')}</td>
           <td class="text-cyan-400 font-black">₹${totNet.toLocaleString('en-IN')}</td>
           <td class="text-purple-300 font-bold">₹${avgActRate.toLocaleString('en-IN')}/ct</td>
           <td>-</td>
@@ -2114,11 +2119,11 @@
         </tr>
         <tr class="py-2 bg-slate-950/70 border-t border-slate-800 text-rose-300">
           <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-semibold">App 4 ખર્ચો (Kharcho):</td>
-          <td colspan="11" class="text-[11px] font-bold">− ₹${(app4BalSummary.app4_kharcha_total || 0).toLocaleString('en-IN')}</td>
+          <td colspan="12" class="text-[11px] font-bold">− ₹${(app4BalSummary.app4_kharcha_total || 0).toLocaleString('en-IN')}</td>
         </tr>
         <tr class="py-2.5 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border-t-2 border-emerald-500/50">
           <td colspan="2" class="text-right pr-2 uppercase font-black text-xs text-white">🏁 FINAL SELL AMOUNT (નવું વેચાણ − ખર્ચો):</td>
-          <td colspan="11" class="font-black text-emerald-400 text-base">₹${(app4BalSummary.final_sell_amount || 0).toLocaleString('en-IN')}</td>
+          <td colspan="12" class="font-black text-emerald-400 text-base">₹${(app4BalSummary.final_sell_amount || 0).toLocaleString('en-IN')}</td>
         </tr>
 
       `;
