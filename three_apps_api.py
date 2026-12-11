@@ -1371,7 +1371,7 @@ def create_app4_sale(req: App4SaleCreate):
         req.lot_no or "PARCEL", req.inventory_id, req.date, month_year,
         req.customer_party, req.customer_city or "Surat", req.broker_name or "", req.broker_mobile or "", orig_ct, pcs, rate_per_pc, rate_per_carat,
         total_amount, grand_total, (req.terms_days if req.terms_days is not None else 30), due_date,
-        grand_total, req.notes or f"Sale to {req.customer_party}", req.user_name,
+        net_in_hand, req.notes or f"Sale to {req.customer_party}", req.user_name,
         orig_ct, billed_ct, tip_ct, dalali_pct, dalali_amount, less_pct, less_amount,
         net_in_hand, actual_rate_per_ct, req.customer_mobile or "", req.packet_marking or (req.lot_no or "")
     ))
@@ -1977,7 +1977,7 @@ def audit_balance_check():
 
     app4_rows = [
         {"label": "Opening carry (1 Nov se pehle ka rokad)", "value": opening_carry, "status": "ok",
-         "note": "ye bhootiya nahi he: javak 6 (Manishbhai ₹2,50,000, assumed date 1/8, Kamlesh ki dictate) — app ke andar poori documented entry he"},
+         "note": "dec11 fix: sell balance ab chhokhhi rakam (net in-hand, sab katkut) − jama basis par, sab sell orders"},
         {"label": "Aavak — jama (9 entries, sab named)", "value": aavak_total, "status": "ok",
          "note": "Vajubhai 1,56,420 + Rajani 5,80,570 + Anil NVS 1,29,385 + Tappubhai 40,267.74 + Amitbhai 1,90,000 + Manishbhai uchhina 2,50,000"},
         {"label": "Javak — Manishbhai ko repay (aaj tak)", "value": manish_javak, "status": "ok",
@@ -2427,7 +2427,9 @@ def update_app4_sale(sale_id: int, req: App4SaleUpdate):
     actual_rate_per_ct = round(net_in_hand / orig_ct) if orig_ct > 0 else 0
     
     paid_amt = float(old["paid_amount"] or 0.0)
-    new_bal = round(max(0.0, grand_total - paid_amt), 2)
+    # Dec 11 2026 (Kamlesh order): balance = chhokhhi rakam (net in-hand) − jama
+    new_bal = round(max(0.0, net_in_hand - paid_amt), 2)
+    new_bal = 0.0 if new_bal <= 1 else new_bal
     pay_status = "paid" if new_bal <= 1 else ("partial" if paid_amt > 0 else "unpaid")
     edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
     
@@ -2663,11 +2665,14 @@ def _resync_sale_payments(cursor, sale_id):
     if not row:
         return None
     s = dict(row)
-    tot_amt = float(s.get("grand_total") or s.get("total_amount") or 0.0)
+    # Dec 11 2026 (Kamlesh order): balance basis = chhokhhi rakam (net in-hand, sab katkut) — gross/grand nahi
+    _due = s.get("net_in_hand_amount") if s.get("net_in_hand_amount") is not None else (s.get("grand_total") or s.get("total_amount") or 0.0)
+    tot_amt = float(_due)
     cursor.execute("SELECT id, amount FROM rojmel WHERE app_scope='kamlesh' AND ref_type='sale_receipt' AND ref_id=? ORDER BY id", (sale_id,))
     rows = [dict(r) for r in cursor.fetchall()]
     paid = round(sum(float(r.get("amount") or 0.0) for r in rows), 2)
     bal = round(max(0.0, tot_amt - paid), 2)
+    bal = 0.0 if bal <= 1 else bal
     pay_st = "paid" if bal <= 1 else ("partial" if paid > 0 else "unpaid")
     cursor.execute("UPDATE sales_records SET paid_amount=?, balance_amount=?, payment_status=? WHERE id=?", (paid, bal, pay_st, sale_id))
     return {"paid_amount": paid, "balance_amount": bal, "payment_status": pay_st, "linked_aavaks": [int(r["id"]) for r in rows]}
@@ -2882,7 +2887,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-10-grandcol", "note": "dec10: app4 sell register me bina-dalali (Grand) column + footer total add; sab rows audit-pass, koi data change nahi"}
+    return {"version": "erp-2026-12-11-netbaki", "note": "dec10: app4 sell register me bina-dalali (Grand) column + footer total add; sab rows audit-pass, koi data change nahi"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():

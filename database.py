@@ -441,6 +441,19 @@ def init_db():
         except Exception:
             pass
 
+    # Dec 11 2026 (Kamlesh order): sell ka બાકી = chhokhhi rakam (net in-hand, sab katkut) − jama.
+    # Purane rows gross/grand basis par the; har startup par sab sell orders net basis par set (self-heal).
+    try:
+        cursor.execute("""
+            UPDATE sales_records
+            SET balance_amount = CASE
+                WHEN COALESCE(net_in_hand_amount, grand_total, total_amount, 0) - COALESCE(paid_amount, 0) <= 1 THEN 0.0
+                ELSE ROUND(COALESCE(net_in_hand_amount, grand_total, total_amount, 0) - COALESCE(paid_amount, 0), 2)
+            END
+        """)
+    except Exception:
+        pass
+
     conn.commit()
     conn.close()
 
