@@ -97,7 +97,7 @@
         <span id="kpiPurchaseSub" class="text-[10px] text-slate-400">0 Lots | 0 pcs</span>
       </div>
       <div class="glass-card p-3 rounded-xl border border-slate-800">
-        <span class="text-slate-400 text-[11px]">હાજર સ્ટોક મૂલ્ય (@ ₹72)</span>
+        <span class="text-slate-400 text-[11px]">હાજર સ્ટોક મૂલ્ય (@ ₹72/62)</span>
         <p id="kpiStock70" class="text-lg font-bold text-emerald-400 mt-0.5">₹0</p>
         <span id="kpiStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
       </div>
@@ -146,7 +146,7 @@
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
         <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
           <div class="flex items-center justify-between text-slate-400">
-            <span>ઓપનિંગ સ્ટોક (@ ₹72 પડતર)</span>
+            <span>ઓપનિંગ સ્ટોક (@ ₹72/62 પડતર)</span>
             <span class="text-[10px] text-blue-400 font-semibold">C/F IN</span>
           </div>
           <p id="rollOpStockVal" class="text-base font-bold text-cyan-400 mt-1">₹0</p>
@@ -164,7 +164,7 @@
 
         <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
           <div class="flex items-center justify-between text-slate-400">
-            <span>આખર સ્ટોક (@ ₹72 પડતર)</span>
+            <span>આખર સ્ટોક (@ ₹72/62 પડતર)</span>
             <span class="text-[10px] text-amber-400 font-semibold">C/F NEXT</span>
           </div>
           <p id="rollClStockVal" class="text-base font-bold text-amber-400 mt-1">₹0</p>
@@ -201,7 +201,7 @@
           <span id="dailyTelePcsCt" class="font-bold text-white text-xs">0 pcs | 0.00 ct</span>
         </div>
         <div class="text-right border-l border-slate-800 pl-3">
-          <span class="text-[10px] text-slate-400 block">સ્ટોક વેલ્યુ (@ ₹72)</span>
+          <span class="text-[10px] text-slate-400 block">સ્ટોક વેલ્યુ (@ ₹72/62)</span>
           <span id="dailyTeleVal70" class="font-black text-emerald-400 text-sm">₹0</span>
         </div>
         <button onclick="openStockTeleModal()" class="px-3.5 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow">
@@ -219,7 +219,7 @@
       </button>
       <button onclick="switchApp4Tab('sell')" id="tabBtn-sell" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap">
         <i data-lucide="badge-dollar-sign" class="w-4 h-4"></i>
-        <span>2. Sell (વેચાણ @ ₹72+)</span>
+        <span>2. Sell (વેચાણ @ ₹72/62+)</span>
       </button>
       <button onclick="switchApp4Tab('aavak')" id="tabBtn-aavak" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 whitespace-nowrap">
         <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-400"></i>
@@ -278,7 +278,7 @@
                 <th class="text-rose-300">લેસ %</th>
                 <th>Terms</th>
                 <th class="text-cyan-400">Total Purchase @ 50</th>
-                <th class="text-emerald-400">Sell Costing @ 72</th>
+                <th class="text-emerald-400">Sell Costing @ 72/62</th>
                 <th>Party</th>
                 <th class="text-rose-400">ચૂકવેલ / બાકી (Paid & Bal)</th>
                 <th>Status & Pay</th>
@@ -660,7 +660,7 @@
       <div class="flex items-center justify-between border-b border-slate-800 pb-2">
         <h3 class="font-bold text-white text-sm flex items-center gap-2">
           <i data-lucide="badge-dollar-sign" class="w-4 h-4 text-emerald-400"></i>
-          <span>માલ વેચાણ કરો (Sell @ ₹72+ Rule)</span>
+          <span>માલ વેચાણ કરો (Sell @ ₹72/62+ Rule)</span>
         </h3>
         <button onclick="closeModal('modalSell')" class="text-slate-400 hover:text-white">✕</button>
       </div>
@@ -966,7 +966,7 @@
               <th class="text-rose-400">વેચાયેલ (Pcs / Ct)</th>
               <th class="text-cyan-400">હાજર સ્ટોક (Pcs / Ct)</th>
               <th class="text-amber-300">પડતર @ ₹50</th>
-              <th class="text-emerald-400 font-bold">સ્ટોક મૂલ્ય @ ₹72</th>
+              <th class="text-emerald-400 font-bold">સ્ટોક મૂલ્ય @ ₹72/62</th>
               <th>ટેલી સ્ટેટસ</th>
             </tr>
           </thead>
@@ -1589,7 +1589,7 @@
           const sell70 = inv.sell_costing_70 || (cost50 + remPcs * 22);
           const recRatePerCarat = remCt > 0 ? Math.round(sell70 / remCt) : 25000;
 
-          opt.innerText = `${inv.lot_no} (${remPcs} pcs, ${Number(remCt).toFixed(2)} ct) - લઘુત્તમ @72: ₹${Math.round(sell70).toLocaleString('en-IN')}`;
+          opt.innerText = `${inv.lot_no} (${remPcs} pcs, ${Number(remCt).toFixed(2)} ct) - લઘુત્તમ @72/62: ₹${Math.round(sell70).toLocaleString('en-IN')}`;
           opt.dataset.lotNo = inv.lot_no;
           opt.dataset.pcs = remPcs;
           opt.dataset.carats = remCt;
@@ -1723,14 +1723,14 @@
               <span class="text-[10px] text-slate-400">બજાર વેચાણ (ચોખ્ખું): <b class="text-amber-300">₹${mktSoldNet.toLocaleString('en-IN')}</b></span>
             </div>
             <div class="text-right">
-              <span class="text-[10px] text-slate-400 block">વેચાયેલ @72</span>
+              <span class="text-[10px] text-slate-400 block">વેચાયેલ @72/62</span>
               <span class="font-bold text-rose-300 text-sm">₹${soldVal70.toLocaleString('en-IN')}</span>
             </div>
           </div>
           <div class="glass-card p-3 rounded-xl border border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 to-slate-900 flex items-center justify-between">
             <div>
-              <span class="text-[10px] text-emerald-300 uppercase font-black">૩. હાજર સિલક (Closing = Next Opening @72)</span>
-              <p class="text-base font-black text-white mt-0.5">${totRemCt.toFixed(2)} ct <span class="text-xs text-emerald-300 font-bold">(@72: ₹${rem70PerCt.toLocaleString('en-IN')}/ct)</span></p>
+              <span class="text-[10px] text-emerald-300 uppercase font-black">૩. હાજર સિલક (Closing = Next Opening @72/62)</span>
+              <p class="text-base font-black text-white mt-0.5">${totRemCt.toFixed(2)} ct <span class="text-xs text-emerald-300 font-bold">(@72/62: ₹${rem70PerCt.toLocaleString('en-IN')}/ct)</span></p>
               <span class="text-[10px] text-slate-400">મિક્સ સ્ટોક • સ્ટોક ઇન હેન્ડ @₹72/pc</span>
             </div>
             <div class="text-right">
@@ -1970,7 +1970,7 @@
             📦 હાજર સિલક (Closing = Next Opening):
           </td>
           <td class="font-black text-cyan-300 text-sm">${totRemCt.toFixed(2)} ct</td>
-          <td class="font-bold text-emerald-300 font-sans">@72: ₹${rem70PerCt.toLocaleString('en-IN')}/ct<span class="block text-[9px] text-slate-400 font-normal">(stock in hand મૂલ્ય)</span></td>
+          <td class="font-bold text-emerald-300 font-sans">@72/62: ₹${rem70PerCt.toLocaleString('en-IN')}/ct<span class="block text-[9px] text-slate-400 font-normal">(stock in hand મૂલ્ય)</span></td>
           <td class="font-black text-slate-300">- <span class="block text-[9px] font-normal">(મિક્સ)</span></td>
           <td class="text-[10px] text-blue-300 font-bold">Next Month C/F</td>
           <td class="text-slate-500">—</td>
@@ -1987,7 +1987,7 @@
             <span class="text-slate-200">${(app4BalSummary.stock_balance_ct || 0).toFixed(2)} ct હાજર</span>
             <span class="text-slate-400"> • </span>
             <span class="text-emerald-300 font-black">₹${(app4BalSummary.stock_value_per_carat || 0).toLocaleString('en-IN')}/ct</span>
-            <span class="block text-[9px] text-slate-400 font-normal">ખરીદી @72: ₹${(app4BalSummary.purchase_value_72 || 0).toLocaleString('en-IN')} − ફાઇનલ સેલ: ₹${(app4BalSummary.final_sell_amount || 0).toLocaleString('en-IN')}</span>
+            <span class="block text-[9px] text-slate-400 font-normal">ખરીદી @72/62: ₹${(app4BalSummary.purchase_value_72 || 0).toLocaleString('en-IN')} − ફાઇનલ સેલ: ₹${(app4BalSummary.final_sell_amount || 0).toLocaleString('en-IN')}</span>
           </td>
         </tr>
       `;

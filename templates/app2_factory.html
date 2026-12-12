@@ -569,6 +569,7 @@
           <select id="lotType2" onchange="onLot2TypeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-semibold">
             <option value="own_rough">💎 પોતાની રફ ખરીદી (Own Rough)</option>
             <option value="job_work">🤝 વેપારી મજૂરી કામ (Mahendra Brothers / Job-Work)</option>
+            <option value="ghat">🔷 ઘાટ ડાયમંડ (Ghat — કમલેશભાઈને @₹40/pc)</option>
           </select>
         </div>
 
@@ -1429,7 +1430,7 @@
         lot_type: lType,
         party_labour_rate: lType === 'job_work' ? (parseFloat(document.getElementById('lotPartyLabRate2').value) || 65) : 0,
         rough_carat: parseFloat(document.getElementById('lotCarat2').value) || 0,
-        rate: lType === 'job_work' ? 0 : (parseFloat(document.getElementById('lotRate2').value) || 0),
+        rate: (lType === 'job_work' || lType === 'ghat') ? 0 : (parseFloat(document.getElementById('lotRate2').value) || 0),
         chhadti: parseFloat(document.getElementById('lotChhadti2').value) || 50,
         pieces: parseInt(document.getElementById('lotPieces2').value) || 0,
         est_polish_carat: parseFloat(document.getElementById('lotEstPolish2').value) || 0,

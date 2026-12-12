@@ -266,9 +266,9 @@ def get_app1_lots(month: Optional[str] = None):
     conn = get_db()
     cursor = conn.cursor()
     if month and month != "all":
-        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat') AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
     else:
-        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' ORDER BY id DESC")
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat') ORDER BY id DESC")
     rows = cursor.fetchall()
     
     cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
@@ -325,13 +325,24 @@ def create_app1_lot(req: App1RoughCreate):
         pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(r_ct * (req.chhadti or 50.0)))
         dalali_per_pc = 2.0 if p_lab_rate > 65.0 else (1.5 if p_lab_rate > 0 else 0.0)
         stage = req.current_stage or "ચઢતી / પ્લાનિંગ"
+    elif l_type == "ghat":
+        # Dec 12 Boss rule: GHAT diamond lot — Shailesh sells to Kamlesh @₹40/pc at transfer (no rough material cost).
+        r_rate = 0.0
+        total_rough = 0.0
+        pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(r_ct * (req.chhadti or 50.0)))
+        dalali_per_pc = 0.0
+        stage = req.current_stage or "ઘાટ અંદાજ"
     else:
         total_rough = round(r_ct * r_rate, 2)
         pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(r_ct * (req.chhadti or 50.0)))
         dalali_per_pc = 0.0
         stage = req.current_stage or "અંદાજ / રફ"
 
-    est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(r_ct * 0.30, 2)
+    if l_type == "ghat":
+        est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else r_ct
+    else:
+        est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(r_ct * 0.30, 2)
+    shailesh_pc_rate = 40.0 if l_type == "ghat" else 50.0
     est_yield_pct = round((est_polish_carat / r_ct) * 100, 2) if r_ct > 0 else 30.0
     
     terms_days = req.terms_days if req.terms_days is not None else 30
@@ -350,7 +361,7 @@ def create_app1_lot(req: App1RoughCreate):
         est_pcs, est_polish_carat, est_yield_pct, est_labour_rate, est_total_labour, est_polish_cost_per_ct,
         status, terms_days, due_date, paid_amount, balance_amount, payment_status, notes, created_by, sold_status, is_real_app2,
         lot_type, current_stage, party_labour_rate, broker_dalali_per_pc, shailesh_rate_per_pc
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 40.0, ?, ?, 'in_process', ?, ?, 0.0, ?, 'unpaid', ?, ?, 'available', ?, ?, ?, ?, ?, 50.0)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 40.0, ?, ?, 'in_process', ?, ?, 0.0, ?, 'unpaid', ?, ?, 'available', ?, ?, ?, ?, ?, ?)
     ''', (
         req.lot_no, req.date, final_party, final_broker,
         r_ct, r_rate, req.chhadti or 50.0, total_rough,
@@ -358,7 +369,7 @@ def create_app1_lot(req: App1RoughCreate):
         round((total_rough + (pcs * 40.0)) / (est_polish_carat or 1), 2),
         terms_days, due_date, total_rough, req.notes, req.user_name or "Shailesh Bhai",
         1 if (req.is_real_app2 or l_type == "job_work") else 0,
-        l_type, stage, p_lab_rate, dalali_per_pc
+        l_type, stage, p_lab_rate, dalali_per_pc, shailesh_pc_rate
     ))
     
     lot_id = cursor.lastrowid
@@ -379,9 +390,9 @@ def get_app2_lots(month: Optional[str] = None):
     conn = get_db()
     cursor = conn.cursor()
     if month and month != "all":
-        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat') AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
     else:
-        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' ORDER BY id DESC")
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat') ORDER BY id DESC")
     rows = cursor.fetchall()
     
     cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
@@ -400,8 +411,9 @@ def get_app2_lots(month: Optional[str] = None):
         display_ct = actual_ct if actual_ct > 0 else est_polish_ct
         total_rough = d.get("total_rough_amount") or round(rough_ct * (d.get("rate") or 0), 2)
         
+        is_ghat_row = (d.get("lot_type") or "own_rough") == "ghat"
         labour40 = round(display_pcs * 40.0, 2)
-        labour50 = round(display_pcs * 50.0, 2)
+        labour50 = round(display_pcs * (40.0 if is_ghat_row else 50.0), 2)
         cost40 = round(total_rough + labour40, 2)
         cost50 = round(total_rough + labour50, 2)
         
@@ -494,9 +506,11 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
     pcs = lot_dict["actual_pcs"] if lot_dict.get("actual_pcs") else lot_dict["est_pcs"]
     carats = lot_dict["actual_polish_carat"] if lot_dict.get("actual_polish_carat") else lot_dict["est_polish_carat"]
     l_type = lot_dict.get("lot_type") or "own_rough"
-    total_rough = 0.0 if l_type == "job_work" else float(lot_dict.get("total_rough_amount") or 0.0)
+    is_ghat = (l_type == "ghat")
+    lab_pc = 40.0 if is_ghat else 50.0
+    total_rough = 0.0 if l_type in ("job_work", "ghat") else float(lot_dict.get("total_rough_amount") or 0.0)
     rough_share = round(total_rough / pcs, 2) if pcs > 0 else 0
-    total_cost = round(total_rough + (pcs * 50.0), 2)
+    total_cost = round(total_rough + (pcs * lab_pc), 2)
     
     # 1. Update rough_lots sold_status & status
     cursor.execute('''
@@ -512,26 +526,26 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
     sold_pcs_val = pcs if is_jw else 0
     sold_ct_val = carats if is_jw else 0.0
     inv_status = "sold" if is_jw else "available"
-    inv_party = "Factory (Shailesh) - Job Work" if is_jw else "Factory (Shailesh)"
+    inv_party = "Factory (Shailesh) - Job Work" if is_jw else ("Factory (Shailesh) - Ghat" if is_ghat else "Factory (Shailesh)")
 
     cursor.execute("SELECT id FROM kv_inventory WHERE lot_id = ?", (lot_id,))
     existing_inv = cursor.fetchone()
     if existing_inv:
         cursor.execute('''
         UPDATE kv_inventory
-        SET total_pcs = ?, polish_carat = ?, labour_cost_per_pc = 50.0, rough_cost_share = ?,
+        SET total_pcs = ?, polish_carat = ?, labour_cost_per_pc = ?, rough_cost_share = ?,
             total_cost = ?, sold_pcs = ?, sold_carats = ?, remaining_pcs = ?, remaining_carat = ?, status = ?,
             party_name = ?, balance_amount = ROUND(? - COALESCE(paid_amount, 0.0), 2)
         WHERE id = ?
-        ''', (pcs, carats, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, existing_inv["id"]))
+        ''', (pcs, carats, lab_pc, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, existing_inv["id"]))
     else:
         cursor.execute('''
         INSERT INTO kv_inventory (
             lot_no, lot_id, inward_date, month_year, total_pcs, polish_carat,
             labour_cost_per_pc, rough_cost_share, total_cost, sold_pcs, sold_carats,
             remaining_pcs, remaining_carat, status, party_name, paid_amount, balance_amount, payment_status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, 50.0, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, 'unpaid', ?)
-        ''', (lot_no, lot_id, today_str, month_year, pcs, carats, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, user_name))
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, 'unpaid', ?)
+        ''', (lot_no, lot_id, today_str, month_year, pcs, carats, lab_pc, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, user_name))
 
     # 3. If Vepari Job-Work (e.g. Mahendra Brothers), auto-create Labour Bill in App 4 + Jentibhai Bhano Dalali!
     jw_bill_info = None
@@ -567,7 +581,7 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
     conn.close()
     
     log_audit(user_name, "TRANSFER", "app2_sell_to_kamlesh", str(lot_id),
-              f"App 2: Lot {lot_no} ({l_type}) Sold to Kamlesh @ ₹50 labour cost ({pcs} pcs, {carats} ct, Total Cost: ₹{total_cost})")
+              f"App 2: Lot {lot_no} ({l_type}) Sold to Kamlesh @ ₹{lab_pc:.0f}/pc ({pcs} pcs, {carats} ct, Total Cost: ₹{total_cost})")
     
     return {"status": "success", "lot_no": lot_no, "lot_type": l_type, "sold_status": "sold", "total_pcs": pcs, "total_cost": total_cost, "job_work_bill": jw_bill_info}
 
@@ -1607,6 +1621,7 @@ APP4_EXPENSE_CATS = ("kharcho", "office_kharch", "manufacturing_kharch", "galaxy
 def get_app4_sell_balance_summary():
     """Dec 7 Boss rule: Sell tab total - App 4 kharcho = FINAL SELL AMOUNT.
     Dec 7 late Boss rule: purchase value @72/pc (70 se badal ke 72, kharcha lage to bhi net 70+ rahe).
+    Dec 12: ghat lots labour @40/pc -> sell costing @62/pc (per-row labour_cost_per_pc + 22; rough rows 50+22=72).
     BALANCE STOCK = purchase value @72/pc - final sell; per-carat = balance value / balance ct."""
     conn = get_db()
     cursor = conn.cursor()
@@ -1629,12 +1644,15 @@ def get_app4_sell_balance_summary():
     cursor.execute(f"SELECT COALESCE(SUM(amount),0) AS k FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND date >= ? AND (type='kharcho' OR category IN ({qmarks}))", (APP4_NEW_CUTOFF, *APP4_EXPENSE_CATS))
     kharcha = round(float(cursor.fetchone()["k"] or 0.0))
 
-    cursor.execute("SELECT COUNT(*) AS c FROM sales_records WHERE pcs > 0 AND rate_per_pc > 0 AND rate_per_pc < 70")
+    cursor.execute("SELECT COUNT(*) AS c FROM sales_records WHERE pcs > 0 AND rate_per_pc > 0 AND rate_per_pc < 70 AND COALESCE(lot_type, '') != 'ghat'")
     below70 = int(cursor.fetchone()["c"] or 0)
 
+    cursor.execute("SELECT COALESCE(SUM(CASE WHEN COALESCE(lot_type,'') = 'ghat' THEN pcs * 62.0 ELSE pcs * 70.0 END),0) AS lv FROM sales_records WHERE date >= ?", (APP4_NEW_CUTOFF,))
+    labour_val = round(float(cursor.fetchone()["lv"] or 0.0))
     final_sell = round(sell_gross - kharcha)
     # Dec 7 late Boss rule: purchase value @72/pc (70 se badal ke 72) — kharcha lage to bhi net 70/pc+ rahe.
-    purchase_value_72 = round(pur_pcs * 72.0)
+    cursor.execute("SELECT total_pcs, labour_cost_per_pc FROM kv_inventory WHERE COALESCE(inward_date,'') >= ?", (APP4_NEW_CUTOFF,))
+    purchase_value_72 = round(sum(int(r["total_pcs"] or 0) * (float(r["labour_cost_per_pc"] or 50.0) + 22.0) for r in cursor.fetchall()))
     stock_bal_ct = round(pur_ct - sold_ct, 2)
     balance_val = round(purchase_value_72 - final_sell)
     per_carat_val = round(balance_val / stock_bal_ct) if stock_bal_ct > 0 else 0
@@ -1647,7 +1665,7 @@ def get_app4_sell_balance_summary():
         "total_pcs_sold": sold_pcs,
         "total_ct_sold": sold_ct,
         "avg_sell_rate_pc": round(sell_gross / sold_pcs) if sold_pcs > 0 else 0,
-        "labour_value_70": sold_pcs * 70,
+        "labour_value_70": labour_val,
         "sells_below_70": below70,
         "total_purchase_amount": pur_total,
         "total_purchase_pcs": pur_pcs,
@@ -1996,7 +2014,7 @@ def audit_balance_check():
          "note": "34,000 (LIC+SIP) + 43,000 (Diwali trip) - 5,979 (vapris surplus) + 550 (CNG) = ₹71,571"},
         {"label": "Rokad (net cash, aaj)", "value": net_cash, "status": "ok",
          "note": f"opening carry + andar ki saari entries se banta he; Nov ka closing ₹{nov_closing:,.0f} (page ka snapshot), Dec ki entries ke bad aaj {net_cash:,.2f}"},
-        {"label": "Hajir stock mulya @72", "value": stock_val72, "status": "ok",
+        {"label": "Hajir stock mulya @72/62", "value": stock_val72, "status": "ok",
          "note": f"khareedi entries se bana: bacha cost ₹{stock_cost:,.0f} + {stock_pcs:,} pcs × ₹22 — koi bhootiya paisa nahi"},
         {"label": "Ugharani baki (book basis 2 Dec tak gap)", "value": ughrani_total, "status": "warn",
          "note": f"vigat baki ₹{vigat_baki:,.2f} + nayi sales baki ₹{ughrani_total - vigat_baki:,.2f}; vigat ka book-vs-ERP gap ₹{AUDIT_VIGAT_GAP:,.2f} ABHI BHI UNACCOUNTED (2 Dec se aapse poochha tha); Amitbhai ka ₹{amit_paid:,.0f} jama ab sale 10 se linked he (baki ₹{amit_baki:,.0f})"},
@@ -2059,7 +2077,7 @@ def audit_balance_check():
         {"label": "Shailesh ko diya", "value": -AUDIT_SHAILESH_CAPITAL, "status": "info", "note": ""},
         {"label": "Dictated position (61,42,365 - 8L post-Diwali - 7L Dec 1)", "value": AUDIT_DICTATED_POSITION,
          "status": "info", "note": "profit ₹8,85,530 iske upar alag he; frame Nov 30 ka he, Dec ki ugharani-jama isme nahi"},
-        {"label": "ERP side (hajir stock @72 + ugharani + upad + rokad)", "value": erp_side, "status": "info",
+        {"label": "ERP side (hajir stock @72/62 + ugharani + upad + rokad)", "value": erp_side, "status": "info",
          "note": f"{stock_val72:,.0f} + {ughrani_total:,.2f} + {upad_total:,.0f} + ({net_cash:,.2f})"},
         {"label": "Fark (dictated - ERP)", "value": talmel_gap, "status": "warn",
          "note": "itna paisa ERP ki entries me dikhta nahi — niche ka breakdown dekho"},
@@ -2887,7 +2905,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-12-jobwork", "note": "dec12: app5 job-work bill fix - per-aware math (NOS=pcs, CTS=carats), manual amount + auto per-piece rate, period line, Indian lakh/crore words"}
+    return {"version": "erp-2026-12-12-ghat", "note": "dec12: ghat diamond full flow - app1/app2 entry + result, shailesh->kamlesh transfer @40/pc, app4 sell costing @62/pc (40+22 rough jaisa)"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():

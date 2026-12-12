@@ -318,6 +318,13 @@
       </div>
 
       <form onsubmit="submitNewLot(event)" class="space-y-3">
+        <div class="bg-fuchsia-950/30 border border-fuchsia-500/30 rounded-xl p-2">
+          <label class="text-[11px] font-bold text-fuchsia-300 block mb-1">માલનો પ્રકાર (Lot Type)</label>
+          <select id="lotType1" onchange="onLot1TypeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white font-semibold">
+            <option value="own_rough">💎 રફ ડાયમંડ (Rough)</option>
+            <option value="ghat">🔷 ઘાટ ડાયમંડ (Ghat — કમલેશભાઈને @₹40/pc ટ્રાન્સફર)</option>
+          </select>
+        </div>
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div>
             <label class="text-[11px] font-semibold text-slate-300">Date (તારીખ)</label>
@@ -959,6 +966,7 @@
       const payload = {
         date: document.getElementById('lotDate').value,
         lot_no: document.getElementById('lotNo').value.trim().toUpperCase(),
+        lot_type: document.getElementById('lotType1') ? document.getElementById('lotType1').value : 'own_rough',
         party_name: document.getElementById('lotParty').value.trim() || 'Market Rough',
         broker_name: document.getElementById('lotBroker').value.trim(),
         rough_carat: parseFloat(document.getElementById('lotCarat').value),
@@ -984,6 +992,13 @@
       } catch (err) {
         alert('સેવ કરવામાં ભૂલ આવી: ' + err.message);
       }
+    }
+
+    function onLot1TypeChange() {
+      const g = document.getElementById('lotType1').value === 'ghat';
+      const r = document.getElementById('lotRate');
+      if (g) { r.value = 0; r.required = false; } else { r.required = true; }
+      calcModalLive();
     }
 
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
