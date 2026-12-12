@@ -78,6 +78,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
         <option value="polish">Polish Natural Diamond (HSN 7102 39 00, GST 1.5%)</option>
         <option value="cvd">CVD / HPHT Diamonds - Lab Grown (HSN 7104 91 00, GST 0.25%)</option>
         <option value="rough">Rough Natural Diamond (HSN 7102 31 00, GST 0.25%)</option>
+        <option value="jobwork">Diamond Job Work - Service (HSN 9988, GST 1.5%)</option>
       </select>
     </div>
     <div class="f"><label>Bill Category (વેચાણ / ખરીદી)</label>
@@ -236,13 +237,16 @@ async function prefillInvoiceNo(){
 const MAL_PRESETS = {
   polish:{hsn:"7102 39 00", desc:"NATURAL ROUND POLISHED DIAMOND", total:1.5},
   cvd:{hsn:"7104 91 00", desc:"CVD / HPHT LAB GROWN POLISHED DIAMOND", total:0.25},
-  rough:{hsn:"7102 31 00", desc:"NATURAL ROUGH DIAMOND", total:0.25}
+  rough:{hsn:"7102 31 00", desc:"NATURAL ROUGH DIAMOND", total:0.25},
+  jobwork:{hsn:"9988", desc:"DIAMOND JOB WORK (NOS)", total:1.5, per:"NOS"}
 };
 function applyMalPreset(){
   const v = F("malType").value;
   if(!v) return;
   const p = MAL_PRESETS[v];
   document.querySelectorAll(".i-hsn").forEach(i=>i.value = p.hsn);
+  if(p.per) document.querySelectorAll(".i-per").forEach(i=>i.value = p.per);
+  if(p.desc) document.querySelectorAll(".i-desc").forEach(i=>{ if(!i.value.trim()) i.value = p.desc; });
   const st = (F("buyerState").value||"").toLowerCase();
   const guj = !st || st.includes("gujarat");
   if(guj){
@@ -268,26 +272,39 @@ function setDoc(t){
 function addItem(d){
   d = d||{};
   const tr = document.createElement("tr");
-  tr.innerHTML = '<td><input class="i-desc" value="'+(d.desc||"")+'" placeholder="NATURAL POLISHED DIAMONDS"></td>'+
+  tr.innerHTML = '<td><input class="i-desc" value="'+(d.desc||"")+'" placeholder="NATURAL POLISHED DIAMONDS">'+
+    '<input class="i-period" value="'+(d.period||"")+'" placeholder="Period (job work, optional): 01/10/2026 To 29/10/2026" style="width:100%;font-size:10px;margin-top:2px;color:#94a3b8"></td>'+
     '<td><input class="i-hsn" value="'+(d.hsn||"")+'" placeholder="7102 39 00"></td>'+
     '<td><input class="i-qty" type="number" step="1" value="'+(d.qty||"")+'"></td>'+
     '<td><input class="i-car" type="number" step="0.01" value="'+(d.carats||"")+'"></td>'+
     '<td><input class="i-rate" type="number" step="0.01" value="'+(d.rate||"")+'"></td>'+
     '<td><input class="i-per" value="'+(d.per||"")+'" placeholder="CTS/NOS"></td>'+
     '<td><input class="i-less" type="number" step="0.01" value="'+(d.less_pct||"")+'"></td>'+
-    '<td class="i-amt r" style="text-align:right;padding:5px">0.00</td>'+
+    '<td><input class="i-amt" type="number" step="0.01" placeholder="auto / type karo" style="text-align:right;width:100%"></td>'+
     '<td><button class="ghost" style="padding:3px 8px" onclick="this.closest(\'tr\').remove();recalc()">✕</button></td>';
   F("itemsBody").appendChild(tr);
+  const amtIn = tr.querySelector(".i-amt");
+  amtIn.addEventListener("input", () => {
+    const v = parseFloat(amtIn.value) || 0;
+    if (v > 0) tr.dataset.amtManual = "1"; else delete tr.dataset.amtManual;
+  });
   tr.querySelectorAll("input").forEach(i=>i.addEventListener("input",recalc));
+  if (d.manual_amount && parseFloat(d.amount) > 0) {
+    tr.dataset.amtManual = "1";
+    amtIn.value = d.amount;
+  }
+  recalc();
 }
 
 function collectItems(){
   const out = [];
   document.querySelectorAll("#itemsBody tr").forEach(tr=>{
     const g = c => tr.querySelector("."+c).value;
-    const it = {desc:g("i-desc"),hsn:g("i-hsn"),qty:parseFloat(g("i-qty"))||0,carats:parseFloat(g("i-car"))||0,
+    const it = {desc:g("i-desc"),period:g("i-period"),hsn:g("i-hsn"),qty:parseFloat(g("i-qty"))||0,carats:parseFloat(g("i-car"))||0,
       rate:parseFloat(g("i-rate"))||0,per:g("i-per"),less_pct:parseFloat(g("i-less"))||0};
-    if(it.desc||it.rate) out.push(it);
+    const amtV = parseFloat(tr.querySelector(".i-amt").value)||0;
+    if (tr.dataset.amtManual==="1" && amtV>0) { it.manual_amount=true; it.amount=amtV; }
+    if(it.desc||it.rate||amtV) out.push(it);
   });
   return out;
 }
@@ -318,11 +335,25 @@ function recalc(){
   document.getElementById("curLabel").innerText = exp ? F("currency").value : "₹";
   let taxable=0;
   document.querySelectorAll("#itemsBody tr").forEach(tr=>{
-    const rate=parseFloat(tr.querySelector(".i-rate").value)||0;
-    const base=rate*(parseFloat(tr.querySelector(".i-car").value)||parseFloat(tr.querySelector(".i-qty").value)||0);
+    const per=(tr.querySelector(".i-per").value||"").trim().toUpperCase();
+    const car=parseFloat(tr.querySelector(".i-car").value)||0;
+    const pcs=parseFloat(tr.querySelector(".i-qty").value)||0;
+    let basis;
+    if(per.startsWith("NOS")||per.startsWith("PCS")||per.startsWith("PC")) basis=pcs;
+    else basis=car||pcs;
     const lp=parseFloat(tr.querySelector(".i-less").value)||0;
-    const amt=base-base*lp/100;
-    tr.querySelector(".i-amt").innerText=amt.toFixed(2);
+    const rate=parseFloat(tr.querySelector(".i-rate").value)||0;
+    const amtIn=tr.querySelector(".i-amt");
+    const manual=(tr.dataset.amtManual==="1")&&((parseFloat(amtIn.value)||0)>0);
+    let amt;
+    if(manual){
+      amt=parseFloat(amtIn.value)||0;
+      if(basis>0) tr.querySelector(".i-rate").value=(amt/basis).toFixed(4);
+    }else{
+      const base=rate*basis;
+      amt=base-base*lp/100;
+      amtIn.value=amt?amt.toFixed(2):"";
+    }
     taxable+=amt;
   });
   const cg=exp?0:taxable*(parseFloat(F("cgstPct").value)||0)/100;

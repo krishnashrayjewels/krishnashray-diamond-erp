@@ -2887,7 +2887,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-11-netbaki", "note": "dec10: app4 sell register me bina-dalali (Grand) column + footer total add; sab rows audit-pass, koi data change nahi"}
+    return {"version": "erp-2026-12-12-jobwork", "note": "dec12: app5 job-work bill fix - per-aware math (NOS=pcs, CTS=carats), manual amount + auto per-piece rate, period line, Indian lakh/crore words"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
@@ -3529,20 +3529,35 @@ def _app5_amount_words(amount, currency_label="Rupees"):
             return " ".join(w)
         if n == 0:
             return "Zero"
-        parts, scales = [], ["", "Thousand", "Million", "Billion"]
-        i = 0
-        while n > 0:
-            if n % 1000:
-                parts.append(three(n % 1000) + (" " + scales[i] if scales[i] else ""))
-            n //= 1000
-            i += 1
-        return " ".join(reversed(parts))
+        parts = []
+        if currency_label == "Rupees":
+            if n >= 10**7:
+                parts.append(three(n // 10**7) + " Crore")
+                n %= 10**7
+            if n >= 10**5:
+                parts.append(three(n // 10**5) + " Lakh")
+                n %= 10**5
+            if n >= 1000:
+                parts.append(three(n // 1000) + " Thousand")
+                n %= 1000
+            if n > 0:
+                parts.append(three(n))
+        else:
+            scales = ["", "Thousand", "Million", "Billion"]
+            i = 0
+            while n > 0:
+                if n % 1000:
+                    parts.append(three(n % 1000) + (" " + scales[i] if scales[i] else ""))
+                n //= 1000
+                i += 1
+            parts = list(reversed(parts))
+        return " ".join(parts)
     amt = round(float(amount or 0) + 1e-9, 2)
     whole, frac = int(amt), int(round((amt - int(amt)) * 100))
     s = n2w(whole) + " " + currency_label
     if frac:
-        s += " and %s %s" % (n2w(frac), "Paises" if currency_label == "Rupees" else "Cents")
-    return s
+        s += " and %s %s" % (n2w(frac), "Paise" if currency_label == "Rupees" else "Cents")
+    return s + " Only"
 
 
 def _app5_num(v):
@@ -3571,13 +3586,35 @@ def _app5_inr(v):
     return ("-" if neg else "") + whole + "." + frac
 
 
+def _app5_qty_basis(it):
+    """Quantity the rate applies on: NOS -> pieces, CTS -> carats."""
+    per = (it.get("per") or "").strip().upper()
+    carats = float(it.get("carats") or 0)
+    qty = float(it.get("qty") or 0)
+    if per.startswith("NOS") or per.startswith("PCS") or per.startswith("PC"):
+        return qty, "NOS"
+    if per.startswith("CT"):
+        return (carats if carats else qty), "CTS"
+    if carats:
+        return carats, "CTS"
+    return qty, "NOS"
+
+
 def _app5_compute(items, lut_used, igst_pct, cgst_pct, sgst_pct):
     taxable = 0.0
     for it in items:
-        base = float(it.get("rate") or 0) * float(it.get("qty") or it.get("carats") or 0)
+        basis, _basis_per = _app5_qty_basis(it)
+        manual = bool(it.get("manual_amount")) and float(it.get("amount") or 0) > 0
         lp = float(it.get("less_pct") or 0)
-        amt = base - (base * lp / 100.0)
-        it["amount"] = round(amt, 2)
+        if manual:
+            amt = round(float(it.get("amount") or 0), 2)
+            if basis > 0:
+                it["rate"] = round(amt / basis, 4)
+            it["manual_amount"] = True
+        else:
+            base = float(it.get("rate") or 0) * basis
+            amt = base - (base * lp / 100.0)
+            it["amount"] = round(amt, 2)
         taxable += amt
     taxable = round(taxable, 2)
     cg = round(taxable * (cgst_pct or 0) / 100.0, 2)
@@ -3631,10 +3668,20 @@ th { background: #efefef; text-align: center; font-size: 11px; }
     rows_html = ""
     for i, it in enumerate(items, 1):
         per = it.get("per") or ("CTS" if it.get("carats") else "NOS")
-        qty = _app5_num(it.get("carats") or it.get("qty"))
+        basis, basis_per = _app5_qty_basis(it)
+        carats_v = float(it.get("carats") or 0)
+        if basis_per == "NOS" and basis:
+            qty = "%s NOS" % ("%g" % basis)
+            if carats_v:
+                qty += " (%s CT)" % ("%g" % carats_v)
+        else:
+            qty = _app5_num(it.get("carats") or it.get("qty"))
+        desc_html = (it.get("desc") or "").replace("<", "&lt;")
+        if (it.get("period") or "").strip():
+            desc_html += "<br><small>Period: %s</small>" % it["period"].replace("<", "&lt;")
         rows_html += ("<tr><td class='c'>%d</td><td>%s</td><td class='c'>%s</td><td class='r'>%s</td>"
                       "<td class='c'>%s</td><td class='c'>%s</td><td class='r'>%s</td></tr>") % (
-            i, (it.get("desc") or "").replace("<", "&lt;"), (it.get("hsn") or ""), qty,
+            i, desc_html, (it.get("hsn") or ""), qty,
             _app5_num(it.get("rate")), per, _app5_inr(it.get("amount")))
     rows_html += "<tr><td colspan='6' class='r'><b>Total</b></td><td class='r'><b>%s</b></td></tr>" % _app5_inr(taxable)
 
