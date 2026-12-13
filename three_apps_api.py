@@ -60,6 +60,7 @@ class App3KarigarUpdate(BaseModel):
     payment_mode: Optional[str] = "cash"
     notes: Optional[str] = ""
     edited_by: Optional[str] = "Pappa (Senior)"
+    edit_reason: Optional[str] = ""
 
 class App4SaleUpdate(BaseModel):
     date: str
@@ -2456,19 +2457,21 @@ def update_app3_karigar_entry(entry_id: int, req: App3KarigarUpdate):
     UPDATE karigar_entries
     SET date = ?, karigar_name = ?, process_type = ?, lot_no = ?,
         pcs = ?, rate_per_pc = ?, amount = ?, paid_amount = ?, balance = ?,
-        payment_mode = ?, notes = ?, is_edited = 1, edited_by = ?, edited_at = ?
+        payment_mode = ?, notes = ?, is_edited = 1, edited_by = ?, edited_at = ?,
+        edit_reason = ?
     WHERE id = ?
     ''', (
         req.date, req.karigar_name, req.process_type, req.lot_no or "",
         req.pcs or 0, req.rate_per_pc or 0.0, req.amount, req.paid_amount or 0.0,
         balance, req.payment_mode or "cash", req.notes or "",
-        req.edited_by or "Pappa (Senior)", edit_time, entry_id
+        req.edited_by or "Pappa (Senior)", edit_time,
+        (req.edit_reason or "").strip(), entry_id
     ))
     conn.commit()
     conn.close()
     
     log_audit(req.edited_by or "Pappa", "UPDATE", "karigar_entry", str(entry_id),
-              f"Updated Karigar Entry #{entry_id}: {req.karigar_name} - {req.process_type} (₹{req.amount}, Paid: ₹{req.paid_amount})")
+              f"Updated Karigar Entry #{entry_id}: {req.karigar_name} - {req.process_type} (₹{req.amount}, Paid: ₹{req.paid_amount}) | Reason: {(req.edit_reason or '-').strip()}")
     return {"status": "success", "id": entry_id, "balance": balance}
 
 @router.post("/api/app4/sales/{sale_id}/update")
@@ -3073,7 +3076,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-13-invnum", "note": "dec13b: app1 GHAT badge + rough/ghat filter in lot register; ghatconv + shaileshpay + ghat flow"}
+    return {"version": "erp-2026-12-14-karigaredit", "note": "dec13b: app1 GHAT badge + rough/ghat filter in lot register; ghatconv + shaileshpay + ghat flow"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():

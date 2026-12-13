@@ -452,7 +452,7 @@
           </div>
           <div>
             <label class="text-[11px] font-semibold text-slate-300">સુધારાનું કારણ</label>
-            <input type="text" id="editKReason" placeholder="નંગ કે મજૂરી દરમાં ભૂલ હતી" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+            <input type="text" id="editKReason" required placeholder="શા માટે સુધારેલ? જેમ કે: નંગ કે મજૂરી દરમાં ભૂલ હતી" class="w-full bg-slate-950 border border-amber-700/60 rounded-xl p-2 text-white">
           </div>
         </div>
 
@@ -470,6 +470,20 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: KHATAVAHI SUDHARO (per-karigar entries list) -->
+  <div id="karigarEntriesModalApp3" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900 border border-amber-700/60 rounded-2xl w-full max-w-2xl shadow-2xl">
+      <div class="flex items-center justify-between p-3 border-b border-slate-800">
+        <div>
+          <h3 class="font-bold text-sm text-white" id="karigarEntriesTitle">કારીગર એન્ટ્રી સુધારો</h3>
+          <p class="text-[10px] text-amber-300">જે એન્ટ્રીમાં ભૂલ છે તેની સામે ✏️ સુધારો દબાવો • કારણ ફરજિયાત</p>
+        </div>
+        <button onclick="closeModal('karigarEntriesModalApp3')" class="p-1 text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div id="karigarEntriesList" class="max-h-[60vh] overflow-y-auto p-2 space-y-2"></div>
     </div>
   </div>
 
@@ -568,6 +582,9 @@
             ₹${(k.current_balance || 0).toLocaleString('en-IN')}
           </td>
           <td class="py-2.5 px-3 text-right whitespace-nowrap font-sans">
+            <button onclick="openKarigarEntriesModal('${k.karigar_name}')" class="px-2.5 py-1 bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 rounded text-[10px] font-bold transition mr-1">
+              ✏️ સુધારો
+            </button>
             <button onclick="quickPay('${k.karigar_name}')" class="px-2.5 py-1 bg-emerald-600/90 hover:bg-emerald-600 text-white rounded text-[10px] font-bold transition shadow">
               + Pay
             </button>
@@ -597,7 +614,7 @@
 
         const editBadge = e.is_edited ? `
           <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-help" title="સુધારેલ: ${e.edited_by || '-'} (${e.edited_at || '-'})">
-            ✏️ સુધારેલ
+            ✏️ સુધારેલ${e.edit_reason ? ': ' + escHtml(e.edit_reason) : ''}
           </span>
         ` : '';
 
@@ -750,6 +767,8 @@
 
     async function submitEditKarigarModalApp3(e) {
       e.preventDefault();
+      const editReasonVal = document.getElementById('editKReason').value.trim();
+      if (!editReasonVal) { alert('સુધારાનું કારણ (reason) લખવું જરૂરી છે — કેમ સુધારેલ તે લખો.'); return; }
       const entryId = document.getElementById('editKId').value;
       const payload = {
         date: document.getElementById('editKDate').value,
@@ -763,7 +782,7 @@
         payment_mode: 'cash',
         notes: document.getElementById('editKNotes').value.trim(),
         edited_by: document.getElementById('editKBy').value,
-        edit_reason: document.getElementById('editKReason').value.trim()
+        edit_reason: editReasonVal
       };
 
       try {
@@ -776,8 +795,41 @@
         closeModal('editKarigarModalApp3');
         alert("✅ કારીગર એન્ટ્રી સફળતાપૂર્વક સુધારી લેવાઈ! (✏️ સુધારેલ બેજ દર્શાવાશે)");
         await loadAllApp3();
+        const kem = document.getElementById('karigarEntriesModalApp3');
+        if (kem && !kem.classList.contains('hidden')) await renderKarigarEntriesModalList();
       } catch (err) {
         alert(err.message);
+      }
+    }
+
+    let lastKarigarEntriesName = '';
+    function escHtml(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+    async function openKarigarEntriesModal(name) {
+      lastKarigarEntriesName = name;
+      document.getElementById('karigarEntriesTitle').textContent = name + ' — એન્ટ્રી સુધારો';
+      document.getElementById('karigarEntriesList').innerHTML = '<div class="p-4 text-center text-slate-500 text-xs">લોડ થાય છે...</div>';
+      openModal('karigarEntriesModalApp3');
+      await renderKarigarEntriesModalList();
+    }
+    async function renderKarigarEntriesModalList() {
+      if (!lastKarigarEntriesName) return;
+      try {
+        const res = await fetch('/api/app3/entries');
+        const d = await res.json();
+        const rows = (d.entries || []).filter(x => (x.karigar_name || '') === lastKarigarEntriesName);
+        const el = document.getElementById('karigarEntriesList');
+        if (!rows.length) { el.innerHTML = '<div class="p-4 text-center text-slate-500 text-xs">આ કારીગરની કોઈ એન્ટ્રી નથી.</div>'; return; }
+        el.innerHTML = rows.map(e => `
+          <div class="flex items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+            <div class="min-w-0">
+              <div class="text-[11px] text-white font-bold">${escHtml(e.date)} • ${escHtml(e.process_type)}${e.lot_no ? ' • ' + escHtml(e.lot_no) : ''}</div>
+              <div class="text-[10px] text-slate-400">${e.pcs || 0} pcs${e.rate_per_pc ? ' × ₹' + e.rate_per_pc : ''} = ₹${(e.amount || 0).toLocaleString('en-IN')} • ચૂકવેલ ₹${(e.paid_amount || 0).toLocaleString('en-IN')} • બાકી ₹${(e.balance || 0).toLocaleString('en-IN')}</div>
+              ${e.is_edited ? `<div class="text-[9px] font-bold text-amber-300">✏️ સુધારેલ${e.edit_reason ? ': ' + escHtml(e.edit_reason) : ''} — ${escHtml(e.edited_by || '')} (${escHtml(e.edited_at || '')})</div>` : ''}
+            </div>
+            <button onclick="openEditKarigarModalApp3(${e.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-bold whitespace-nowrap">✏️ સુધારો</button>
+          </div>`).join('');
+      } catch (err) {
+        document.getElementById('karigarEntriesList').innerHTML = '<div class="p-4 text-center text-rose-400 text-xs">ભૂલ: ' + err.message + '</div>';
       }
     }
 

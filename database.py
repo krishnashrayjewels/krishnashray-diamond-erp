@@ -294,6 +294,7 @@ def init_db():
         balance REAL DEFAULT 0.0,
         payment_mode TEXT DEFAULT 'cash',
         notes TEXT,
+        edit_reason TEXT,
         created_by TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
@@ -435,6 +436,7 @@ def init_db():
         "ALTER TABLE kv_inventory ADD COLUMN less_pct REAL DEFAULT 0",
         "ALTER TABLE kv_inventory ADD COLUMN dalali_pct REAL DEFAULT 0",
         "ALTER TABLE kv_inventory ADD COLUMN dalali_amount REAL DEFAULT 0",
+        "ALTER TABLE karigar_entries ADD COLUMN edit_reason TEXT",
     ]:
         try:
             cursor.execute(stmt)
