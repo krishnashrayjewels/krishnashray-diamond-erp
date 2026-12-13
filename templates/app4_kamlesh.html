@@ -1195,6 +1195,47 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- MODAL 6B: SHAILESH AUTO-ALLOCATE PAYMENT (Nondh style multi-part) -->
+  <div id="modalShaileshPay" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3 overflow-y-auto">
+    <div class="glass-card bg-slate-900 border border-emerald-500/50 w-full max-w-lg rounded-2xl p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div>
+          <h3 class="font-bold text-white text-sm flex items-center gap-2"><span>💰 શૈલેશ પેમેન્ટ (Auto-Allocate)</span></h3>
+          <p class="text-[10px] text-emerald-400 font-mono">જેટલી રકમ આપો — બાકી લાઈનમાં આપમેળે વહેંચાઈ જશે (Nondh style)</p>
+        </div>
+        <button onclick="closeModal('modalShaileshPay')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono flex justify-between">
+        <span class="text-slate-400">શૈલેશ કુલ બાકી:</span><span id="shPayTotalBal" class="text-rose-400 font-black">₹0</span>
+      </div>
+
+      <div class="flex gap-2 items-end">
+        <div class="flex-1">
+          <label class="block text-slate-400 text-xs mb-1">કુલ પેમેન્ટ રકમ (₹)</label>
+          <input type="number" step="1" id="shPayGrand" oninput="shCalcTotal()" placeholder="દા.ત. 200000" class="w-full bg-slate-950 border border-emerald-700/60 rounded-lg p-2 text-emerald-300 font-bold">
+        </div>
+        <button type="button" onclick="shAutoSplit(2)" class="px-2 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-[10px] text-white font-bold">2 ભાગ</button>
+        <button type="button" onclick="shAutoSplit(3)" class="px-2 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-[10px] text-white font-bold">3 ભાગ</button>
+        <button type="button" onclick="shAutoSplit(4)" class="px-2 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-[10px] text-white font-bold">4 ભાગ</button>
+      </div>
+
+      <div id="shPartsWrap" class="space-y-2"></div>
+      <button type="button" onclick="shAddPart()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs text-white font-bold">+ ભાગ ઉમેરો</button>
+      <div class="flex justify-between text-xs font-mono border-t border-slate-800 pt-2">
+        <span class="text-slate-400">કુલ (ભાગો સરવાળો):</span><span id="shPayPartsTotal" class="text-emerald-400 font-black">₹0</span>
+      </div>
+      <div id="shAllocPreview" class="text-[10px] font-mono text-slate-300 bg-slate-950/60 rounded-lg p-2 space-y-0.5"></div>
+
+      <button type="button" onclick="submitShaileshPayment()" class="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 rounded-xl text-white font-bold text-xs">✅ પેમેન્ટ સેવ કરો (Auto-Allocate)</button>
+
+      <div class="border-t border-slate-800 pt-2">
+        <p class="text-[10px] text-slate-400 font-bold mb-1">📜 પાછલા પેમેન્ટ (Nondh Detail)</p>
+        <div id="shPayHistory" class="text-[10px] font-mono text-slate-300 space-y-0.5 max-h-32 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 7: RECEIVE CUSTOMER SALE PAYMENT     -->
   <!-- ========================================== -->
   <div id="modalReceiveSale" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3 overflow-y-auto">
@@ -1710,6 +1751,7 @@
               <span class="text-[10px] text-slate-400 uppercase font-bold">૧. કુલ ખરીદી / ઓપનિંગ</span>
               <p class="text-sm font-black text-cyan-300 mt-0.5">${totCt.toFixed(2)} ct <span class="text-xs font-normal text-slate-300">(₹${avgCost50.toLocaleString('en-IN')}/ct @50)</span></p>
               <span class="text-[10px] text-slate-400">ચૂકવેલ: <b class="text-emerald-400">₹${totPaid.toLocaleString('en-IN')}</b> • બાકી: <b class="text-rose-400">₹${totPurBal.toLocaleString('en-IN')}</b></span>
+              <button onclick="openShaileshPayModal()" class="mt-1 px-2 py-1 bg-emerald-700/80 hover:bg-emerald-600 text-white rounded text-[10px] font-bold transition">💰 શૈલેશ પેમેન્ટ (Auto-Allocate)</button>
             </div>
             <div class="text-right">
               <span class="text-[10px] text-slate-400 block">કુલ મૂલ્ય (@72)</span>
@@ -3025,6 +3067,95 @@
       } catch (err) {
         alert(err.message);
       }
+    }
+
+    let shOpenRows = [];
+    async function openShaileshPayModal() {
+      try {
+        const res = await fetch('/api/app4/shailesh_payment_summary');
+        const d = await res.json();
+        shOpenRows = d.open_rows || [];
+        document.getElementById('shPayTotalBal').textContent = '₹' + Math.round(d.total_baki).toLocaleString('en-IN');
+        const h = (d.payments || []).slice(0, 15).map(p => `<div>📅 ${p.date} • ₹${Math.round(p.amount).toLocaleString('en-IN')} • ${p.notes || ''}</div>`).join('') || '<div class="text-slate-500">હજી કોઈ પેમેન્ટ નોંધાયું નથી</div>';
+        document.getElementById('shPayHistory').innerHTML = h;
+        document.getElementById('shPayGrand').value = '';
+        document.getElementById('shPartsWrap').innerHTML = '';
+        shAddPart();
+        document.getElementById('modalShaileshPay').classList.remove('hidden');
+      } catch (err) { alert('લોડ એરર: ' + err.message); }
+    }
+
+    function shAddPart(amt) {
+      const w = document.getElementById('shPartsWrap');
+      const div = document.createElement('div');
+      div.className = 'p-2 rounded-lg bg-slate-950 border border-slate-800 grid grid-cols-12 gap-1 items-center';
+      div.innerHTML = `
+        <input type="date" class="shPDate col-span-3 bg-slate-950 border border-slate-800 rounded p-1.5 text-[10px] text-white" value="${new Date().toISOString().split('T')[0]}">
+        <input type="number" step="1" placeholder="₹ રકમ" oninput="shCalcTotal()" class="shPAmt col-span-2 bg-slate-950 border border-emerald-700/60 rounded p-1.5 text-[10px] text-emerald-300 font-bold" value="${amt || ''}">
+        <select class="shPMode col-span-3 bg-slate-950 border border-slate-800 rounded p-1.5 text-[10px] text-white">
+          <option value="Cash">Cash (રોકડ)</option><option value="Angadiya">Angadiya</option><option value="Bank">Bank / RTGS</option>
+        </select>
+        <input type="text" placeholder="નોંધ (ચેક નં વગેરે)" class="shPNote col-span-3 bg-slate-950 border border-slate-800 rounded p-1.5 text-[10px] text-white">
+        <button type="button" onclick="this.parentElement.remove(); shCalcTotal()" class="col-span-1 text-rose-400 text-xs font-bold">✕</button>`;
+      w.appendChild(div);
+      shCalcTotal();
+    }
+
+    function shAutoSplit(n) {
+      const g = parseFloat(document.getElementById('shPayGrand').value) || 0;
+      if (!g || g <= 0) { alert('પહેલા ઉપર કુલ રકમ લખો'); return; }
+      const w = document.getElementById('shPartsWrap');
+      w.innerHTML = '';
+      const base = Math.floor(g / n);
+      let left = g;
+      for (let i = 0; i < n; i++) {
+        const amt = (i === n - 1) ? left : base;
+        left = Math.round((left - amt) * 100) / 100;
+        shAddPart(amt || '');
+      }
+    }
+
+    function shCalcTotal() {
+      let t = 0;
+      document.querySelectorAll('#shPartsWrap .shPAmt').forEach(el => { t += parseFloat(el.value) || 0; });
+      document.getElementById('shPayPartsTotal').textContent = '₹' + Math.round(t).toLocaleString('en-IN');
+      const pv = document.getElementById('shAllocPreview');
+      let rem = t;
+      const lines = [];
+      for (const r of shOpenRows) {
+        if (rem <= 0) break;
+        const bal = Math.round((r.balance_amount || 0) * 100) / 100;
+        if (bal <= 0) continue;
+        const pay = Math.min(bal, rem);
+        rem = Math.round((rem - pay) * 100) / 100;
+        lines.push(`• ₹${Math.round(pay).toLocaleString('en-IN')} → ${r.lot_no} (બાકી ₹${Math.round(bal - pay).toLocaleString('en-IN')})`);
+      }
+      pv.innerHTML = lines.length ? lines.join('<br>') : '<div class="text-slate-500">રકમ લખો — કયા લોટમાં કેટું જશે તે અહીં દેખાશે</div>';
+    }
+
+    async function submitShaileshPayment() {
+      const parts = [];
+      document.querySelectorAll('#shPartsWrap > div').forEach(row => {
+        const amt = parseFloat(row.querySelector('.shPAmt').value) || 0;
+        if (amt > 0) parts.push({
+          date: row.querySelector('.shPDate').value,
+          amount: amt,
+          payment_mode: row.querySelector('.shPMode').value,
+          notes: row.querySelector('.shPNote').value.trim()
+        });
+      });
+      if (!parts.length) { alert('ઓછામાં ઓછો એક ભાગ રકમ (>0) સાથે જોઈએ'); return; }
+      try {
+        const res = await fetch('/api/app4/shailesh_payment', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ parts: parts, user_name: 'Kamlesh Dobariya' })
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || 'પેમેન્ટ સેવ કરવામાં ભૂલ');
+        closeModal('modalShaileshPay');
+        alert(`✅ ₹${Math.round(d.total_paid).toLocaleString('en-IN')} શૈલેશ બાકી લાઈનમાં ઓટો-એલોકેટ થઈ ગઈ!\n${(d.allocations || []).length} વિગત નોંધાઈ (App 4 જાવક + શૈલેષભાઈ App 2 આવક ઓટો).`);
+        await loadApp4Data();
+      } catch (err) { alert(err.message); }
     }
 
     function openReceiveSaleModal(saleId) {

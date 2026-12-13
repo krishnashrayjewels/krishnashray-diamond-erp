@@ -160,6 +160,16 @@ class PurchasePayReq(BaseModel):
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
 
+class ShaileshPaymentPart(BaseModel):
+    date: str
+    amount: float
+    payment_mode: Optional[str] = "Cash"
+    notes: Optional[str] = ""
+
+class ShaileshPaymentReq(BaseModel):
+    parts: List[ShaileshPaymentPart] = []
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
 class RoughPayReq(BaseModel):
     date: str
     amount: float
@@ -2576,6 +2586,121 @@ def pay_app4_purchase(inv_id: int, req: PurchasePayReq):
         "factory_aavak_id": factory_aavak_id
     }
 
+
+
+# ==========================================
+# APP 4: SHAILESH AUTO-ALLOCATE PAYMENT (Dec 13 Boss rule)
+# Ek jagah koi bhi amount dalo (1 ya 3-4 part me, Nondh style) —
+# FIFO oldest-unpaid Factory (Shailesh) purchase rows pe khud baant jata he,
+# har slice App 4 Javak + App 2 Shailesh Aavak me auto jata he (jaise per-row pay karta he).
+# ==========================================
+def _sh_is_factory_row(r: dict) -> bool:
+    p = (r.get("party_name") or "").lower()
+    return bool(r.get("lot_id") or "factory" in p or "shailesh" in p)
+
+def _sh_row_bal(r: dict) -> float:
+    return round(max(0.0, float(r.get("total_cost") or 0.0) - float(r.get("paid_amount") or 0.0)), 2)
+
+@router.get("/api/app4/shailesh_payment_summary")
+def get_app4_shailesh_payment_summary():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM kv_inventory ORDER BY COALESCE(inward_date,'') ASC, id ASC")
+    open_rows = []
+    total_baki = 0.0
+    for r in cursor.fetchall():
+        d = dict(r)
+        if not _sh_is_factory_row(d):
+            continue
+        bal = _sh_row_bal(d)
+        if bal > 0.99:
+            open_rows.append({"id": d["id"], "lot_no": d.get("lot_no"), "inward_date": d.get("inward_date"),
+                              "party_name": d.get("party_name"),
+                              "total_cost": round(float(d.get("total_cost") or 0.0), 2),
+                              "paid_amount": round(float(d.get("paid_amount") or 0.0), 2),
+                              "balance_amount": bal})
+            total_baki += bal
+    cursor.execute("SELECT * FROM rojmel WHERE type='javak' AND category='payment_to_party' AND ref_type='purchase_payment' ORDER BY id DESC LIMIT 200")
+    pays = []
+    for r in cursor.fetchall():
+        d = dict(r)
+        p = (d.get("party_name") or "").lower()
+        if "factory" in p or "shailesh" in p:
+            pays.append({"id": d["id"], "date": d.get("date"), "amount": d.get("amount"),
+                         "party_name": d.get("party_name"), "notes": d.get("notes")})
+        if len(pays) >= 30:
+            break
+    conn.close()
+    return {"total_baki": round(total_baki, 2), "open_rows": open_rows, "payments": pays}
+
+@router.post("/api/app4/shailesh_payment")
+def create_app4_shailesh_payment(req: ShaileshPaymentReq):
+    parts = [p for p in (req.parts or []) if p.amount and float(p.amount) > 0]
+    if not parts:
+        raise HTTPException(status_code=400, detail="ઓછામાં ઓછો એક ભાગ રકમ (>0) સાથે જોઈએ")
+    for p in parts:
+        try:
+            datetime.strptime(p.date, "%Y-%m-%d")
+        except Exception:
+            raise HTTPException(status_code=400, detail=f"ખરાબ તારીખ: {p.date}")
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM kv_inventory ORDER BY COALESCE(inward_date,'') ASC, id ASC")
+    pool = [dict(r) for r in cursor.fetchall() if _sh_is_factory_row(dict(r))]
+    total_baki = round(sum(_sh_row_bal(r) for r in pool), 2)
+    total_pay = round(sum(round(float(p.amount), 2) for p in parts), 2)
+    if total_pay > total_baki + 1.0:
+        conn.close()
+        raise HTTPException(status_code=400, detail=f"કુલ પેમેન્ટ ₹{total_pay:,.0f} શૈલેશની કુલ બાકી ₹{total_baki:,.0f} કરતાં વધારે છે — રકમ ઘટાડો")
+    allocations = []
+    leftovers = []
+    for pi, part in enumerate(parts, 1):
+        remaining = round(float(part.amount), 2)
+        for r in pool:
+            if remaining <= 0.009:
+                break
+            bal = _sh_row_bal(r)
+            if bal <= 0.009:
+                continue
+            pay = round(min(bal, remaining), 2)
+            new_paid = round(float(r.get("paid_amount") or 0.0) + pay, 2)
+            new_bal = round(max(0.0, float(r.get("total_cost") or 0.0) - new_paid), 2)
+            pay_st = "paid" if new_bal <= 1 else "partial"
+            cursor.execute("UPDATE kv_inventory SET paid_amount=?, balance_amount=?, payment_status=? WHERE id=?",
+                           (new_paid, new_bal, pay_st, r["id"]))
+            r["paid_amount"], r["balance_amount"] = new_paid, new_bal
+            lot_no = r.get("lot_no") or f"LOT-{r['id']}"
+            party = r.get("party_name") or "Factory (Shailesh)"
+            month_year = part.date[:7]
+            note_txt = f"Purchase Partial Payment: Lot {lot_no} ({part.payment_mode})" + (f" - {part.notes}" if part.notes else "")
+            cursor.execute("""INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+                VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, ?, 'kamlesh', 'purchase_payment', ?, ?)""",
+                (part.date, month_year, party, pay, 'surat_safe', note_txt, r["id"], req.user_name))
+            javak_id = cursor.lastrowid
+            fac_note = f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: Lot {lot_no} ({part.payment_mode})" + (f" - {part.notes}" if part.notes else "")
+            cursor.execute("""INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+                VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, 'navsari_safe', ?, 'factory', 'purchase_payment', ?, ?)""",
+                (part.date, month_year, pay, fac_note, r["id"], req.user_name))
+            fac_id = cursor.lastrowid
+            allocations.append({"part_no": pi, "part_date": part.date, "part_amount": round(float(part.amount), 2),
+                                "lot_no": lot_no, "paid_this_slice": pay, "lot_new_balance": new_bal,
+                                "javak_id": javak_id, "factory_aavak_id": fac_id})
+            remaining = round(remaining - pay, 2)
+        if remaining > 0.009:
+            leftovers.append({"part_no": pi, "amount": remaining})
+    conn.commit()
+    conn.close()
+    # Audit AFTER commit (log_audit opens its own connection; audit-before-commit = sqlite 'database is locked')
+    if leftovers:
+        for lf in leftovers:
+            log_audit(req.user_name or "Kamlesh Dobariya", "PAYMENT", "app4_shailesh_payment", f"part{lf['part_no']}",
+                      f"Part {lf['part_no']} ₹{lf['amount']:,.0f} UNALLOCATED (no open factory balance) — check books")
+    log_audit(req.user_name or "Kamlesh Dobariya", "PAYMENT", "app4_shailesh_payment", "multi",
+              f"Auto-allocated ₹{total_pay:,.0f} in {len(parts)} part(s) across {len(set(a['lot_no'] for a in allocations))} lot(s). Detail: " +
+              "; ".join(f"P{a['part_no']}→{a['lot_no']} ₹{a['paid_this_slice']:,.0f}" for a in allocations))
+    return {"status": "success", "total_paid": total_pay, "total_baki_before": total_baki,
+            "total_baki_after": round(total_baki - total_pay, 2), "allocations": allocations}
+
 @router.post("/api/app2/lots/{lot_id}/pay")
 def pay_rough_lot(lot_id: int, req: RoughPayReq):
     if req.amount <= 0:
@@ -2905,7 +3030,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-12-ghat", "note": "dec12: ghat diamond full flow - app1/app2 entry + result, shailesh->kamlesh transfer @40/pc, app4 sell costing @62/pc (40+22 rough jaisa)"}
+    return {"version": "erp-2026-12-13-shaileshpay", "note": "dec13: app4 shailesh auto-allocate payment (multi-part FIFO across baki line) + dec12 ghat flow/pc (40+22 rough jaisa)"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
