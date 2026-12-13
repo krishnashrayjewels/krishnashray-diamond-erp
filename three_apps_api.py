@@ -33,6 +33,10 @@ class App1RoughUpdate(BaseModel):
     edited_by: Optional[str] = "Shailesh Bhai"
     edit_reason: Optional[str] = ""
 
+class ConvertGhatReq(BaseModel):
+    lot_ids: List[int]
+    edited_by: Optional[str] = "Kamlesh Dobariya"
+
 class App2AccountUpdate(BaseModel):
     date: str
     type: str
@@ -2364,6 +2368,45 @@ def update_app1_lot(lot_id: int, req: App1RoughUpdate):
               
     return {"status": "success", "lot_id": lot_id}
 
+
+@router.post("/api/app1/lots-convert-ghat")
+def convert_app1_lots_to_ghat(req: ConvertGhatReq):
+    """Dec 13 Boss order: 3 lots were entered as own_rough BEFORE the ghat section existed
+    (7/12: 14.31ct + 7.43ct, 3/12: 29.87ct). Reclassify own_rough -> ghat.
+    SAFETY: only lots with NO App 2 result/sell yet (is_real_app2=0, actual_polish_carat=0).
+    ALL money/party/date data kept byte-identical - only lot_type changes."""
+    conn = get_db()
+    cursor = conn.cursor()
+    results = []
+    audits = []
+    for lid in req.lot_ids:
+        cursor.execute("SELECT * FROM rough_lots WHERE id = ?", (lid,))
+        row = cursor.fetchone()
+        if not row:
+            results.append({"lot_id": lid, "ok": False, "msg": "Lot not found"})
+            continue
+        d = dict(row)
+        cur_type = d.get("lot_type") or "own_rough"
+        if cur_type == "ghat":
+            results.append({"lot_id": lid, "ok": True, "lot_no": d.get("lot_no"), "msg": "already ghat"})
+            continue
+        if cur_type == "job_work":
+            results.append({"lot_id": lid, "ok": False, "lot_no": d.get("lot_no"), "msg": "job_work lot - sirf own_rough ko ghat banaya ja sakta he"})
+            continue
+        if (d.get("is_real_app2") or 0) or (d.get("actual_polish_carat") or 0) > 0:
+            results.append({"lot_id": lid, "ok": False, "lot_no": d.get("lot_no"), "msg": "App 2 result/sell ho chuki he - data bachane ke liye conversion block"})
+            continue
+        cursor.execute("UPDATE rough_lots SET lot_type='ghat', updated_at=CURRENT_TIMESTAMP WHERE id=?", (lid,))
+        audits.append((lid, d))
+        results.append({"lot_id": lid, "ok": True, "lot_no": d.get("lot_no"), "msg": "converted to ghat"})
+    conn.commit()
+    conn.close()
+    # Audit AFTER commit (log_audit opens its own connection; audit-before-commit = sqlite 'database is locked')
+    for lid, d in audits:
+        log_audit(req.edited_by or "Kamlesh Dobariya", "UPDATE", "rough_lot", str(lid),
+                  f"Converted lot {d.get('lot_no')} own_rough -> ghat (Dec 13 Boss order: entered as rough before ghat section existed). Rate/total/party/date kept unchanged: {d.get('rough_carat')} ct @ Rs.{d.get('rate')} = Rs.{d.get('total_rough_amount')}")
+    return {"status": "success", "results": results}
+
 @router.post("/api/app2/account/entry/{entry_id}/update")
 def update_app2_account_entry(entry_id: int, req: App2AccountUpdate):
     conn = get_db()
@@ -3030,7 +3073,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-13-shaileshpay", "note": "dec13: app4 shailesh auto-allocate payment (multi-part FIFO across baki line) + dec12 ghat flow/pc (40+22 rough jaisa)"}
+    return {"version": "erp-2026-12-13-ghatconv", "note": "dec13: rough->ghat lot conversion endpoint (3 old lots, data intact) + shailesh auto-allocate payment + dec12 ghat flow"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
