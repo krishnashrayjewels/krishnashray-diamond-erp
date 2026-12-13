@@ -260,6 +260,11 @@
             <option value="2027-02">2027-02 (ફેબ્રુઆરી)</option>
             <option value="2027-03">2027-03 (માર્ચ)</option>
           </select>
+          <select id="app1TypeFilter" onchange="filterLots()" class="bg-slate-900 border border-slate-700 text-violet-300 font-bold rounded-lg px-2.5 py-1 text-xs">
+            <option value="all">बधा प्रकार (रफ + घाट)</option>
+            <option value="own_rough">रफ लोट</option>
+            <option value="ghat">घाट लोट</option>
+          </select>
           <input type="text" id="searchInput" oninput="filterLots()" placeholder="🔍 Search Lot No..." class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 w-40">
         </div>
       </div>
@@ -838,7 +843,12 @@
 
     function filterLots() {
       const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-      const filtered = allLots.filter(l => !q || (l.lot_no && l.lot_no.toLowerCase().includes(q)));
+      const tf = document.getElementById('app1TypeFilter');
+      const ty = tf ? tf.value : 'all';
+      const filtered = allLots.filter(l => {
+        if (ty !== 'all' && (l.lot_type || 'own_rough') !== ty) return false;
+        return !q || (l.lot_no && l.lot_no.toLowerCase().includes(q));
+      });
       renderTable(filtered);
     }
 
@@ -863,11 +873,13 @@
         const cost40PerCt = l.cost40_per_ct ? Math.round(l.cost40_per_ct) : (estPol > 0 ? Math.round(cost40 / estPol) : 0);
         const cost50PerCt = l.cost50_per_ct ? Math.round(l.cost50_per_ct) : (estPol > 0 ? Math.round(cost50 / estPol) : 0);
 
+        const isGhat = (l.lot_type === 'ghat');
         return `
-          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition ${isGhat ? 'bg-violet-950/40' : ''}">
             <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.date}</td>
-            <td class="py-2.5 px-3 font-bold text-cyan-400 whitespace-nowrap">
+            <td class="py-2.5 px-3 font-bold ${isGhat ? 'text-violet-300' : 'text-cyan-400'} whitespace-nowrap">
               ${l.lot_no}
+              ${isGhat ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-500/30 text-violet-200 border border-violet-400/50 ml-1 whitespace-nowrap">⚡GHAT</span>' : '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-700/40 text-slate-300 border border-slate-600/40 ml-1 whitespace-nowrap">रफ</span>'}
               ${l.is_edited ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 ml-1 whitespace-nowrap" title="સુધારનાર: ${l.edited_by || '-'} (${l.edited_at || '-'})">✏️ સુધારેલ</span>` : ''}
             </td>
             <td class="py-2.5 px-3 whitespace-nowrap">

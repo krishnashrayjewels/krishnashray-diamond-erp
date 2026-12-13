@@ -3073,7 +3073,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-13-ghatconv", "note": "dec13: rough->ghat lot conversion endpoint (3 old lots, data intact) + shailesh auto-allocate payment + dec12 ghat flow"}
+    return {"version": "erp-2026-12-13-ghatbadge", "note": "dec13b: app1 GHAT badge + rough/ghat filter in lot register; ghatconv + shaileshpay + ghat flow"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
