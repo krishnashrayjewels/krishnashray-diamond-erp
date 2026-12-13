@@ -3073,7 +3073,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-13-ghatbadge", "note": "dec13b: app1 GHAT badge + rough/ghat filter in lot register; ghatconv + shaileshpay + ghat flow"}
+    return {"version": "erp-2026-12-13-invnum", "note": "dec13b: app1 GHAT badge + rough/ghat filter in lot register; ghatconv + shaileshpay + ghat flow"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
@@ -4234,13 +4234,21 @@ def next_app5_invoice_no():
     cur = conn.cursor()
     cur.execute("SELECT invoice_no FROM app5_invoices")
     mx = 0
+    mx_raw = ""
     import re as _re
     for r in cur.fetchall():
         s = (r["invoice_no"] or "").strip()
-        m = _re.search(r"(\d+)\s*$", s)
-        if m:
-            mx = max(mx, int(m.group(1)))
+        # Dec 13 Boss rule: ONLY pure-digit bill numbers count for auto-numbering.
+        # Prefixed numbers (SL302, PR/25-26/001, GJ/25-26/001) are separate series, never count them.
+        if _re.fullmatch(r"\d+", s):
+            v = int(s)
+            if v > mx:
+                mx = v
+                mx_raw = s
     conn.close()
+    # Preserve zero-padding style of the highest number (009 -> 010), plain otherwise (9 -> 10)
+    if mx_raw and len(mx_raw) > 1 and mx_raw[0] == "0":
+        return {"next": str(mx + 1).zfill(len(mx_raw))}
     return {"next": mx + 1}
 
 
