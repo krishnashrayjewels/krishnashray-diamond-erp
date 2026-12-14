@@ -872,7 +872,7 @@ def create_app3_entry(req: App3KarigarEntry):
       AND COALESCE(rate_per_pc, 0.0) = COALESCE(?, 0.0)
       AND COALESCE(amount, 0.0) = COALESCE(?, 0.0)
       AND COALESCE(paid_amount, 0.0) = COALESCE(?, 0.0)
-      AND created_at >= datetime('now', '-120 seconds')
+      AND created_at >= datetime('now', '-60 seconds')
     LIMIT 1
     """, (req.date, req.karigar_name, req.process_type, req.pcs or 0,
           req.rate_per_pc or 0.0, req.amount, req.paid_amount or 0.0))
@@ -919,6 +919,25 @@ def create_app3_entry(req: App3KarigarEntry):
     return {"status": "success", "id": entry_id, "balance": balance}
 
 @router.post("/api/app3/pay")
+@router.delete("/api/app3/entries/{entry_id}")
+def delete_app3_karigar_entry(entry_id: int):
+    """Dec 14 Boss rule: App 3 karigar entry delete — ONLY on Kamlesh's explicit order (via Fo)."""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, date, karigar_name, process_type, pcs, amount, paid_amount, balance FROM karigar_entries WHERE id = ?", (entry_id,))
+    row = cursor.fetchone()
+    if row is None:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Karigar entry not found")
+    cursor.execute("DELETE FROM karigar_entries WHERE id = ?", (entry_id,))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "DELETE", "app3_karigar_entry", str(entry_id),
+              f"App 3 karigar entry deleted: {row[2]} {row[3]} {row[4]} pcs {row[5]} (paid {row[6]}, date {row[1]})")
+    return {"status": "success", "deleted_id": entry_id,
+            "deleted": {"id": row[0], "date": row[1], "karigar_name": row[2], "process_type": row[3],
+                        "pcs": row[4], "amount": row[5], "paid_amount": row[6], "balance": row[7]}}
+
 @router.post("/api/app3/karigars/pay")
 def pay_app3_karigar(req: App3KarigarPayment):
     conn = get_db()
@@ -929,7 +948,7 @@ def pay_app3_karigar(req: App3KarigarPayment):
     SELECT id FROM karigar_entries
     WHERE date = ? AND TRIM(karigar_name) = TRIM(?) AND TRIM(process_type) = 'કારીગર ઉપાડ'
       AND COALESCE(amount, 0.0) = 0.0 AND COALESCE(paid_amount, 0.0) = COALESCE(?, 0.0)
-      AND created_at >= datetime('now', '-120 seconds')
+      AND created_at >= datetime('now', '-60 seconds')
     LIMIT 1
     """, (req.date, req.karigar_name, req.amount))
     pdup = cursor.fetchone()
@@ -3107,7 +3126,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-14-dupguard", "note": "app3 karigar sudharo + reason live; NEW: app3 double/triple save-click guard (entry + upad, 2-min duplicate reject)"}
+    return {"version": "erp-2026-12-14-dupguard1min", "note": "app3: sudharo+reason live; double-click guard 1-min (entry+upad); karigar entry delete endpoint (Boss order only)"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
