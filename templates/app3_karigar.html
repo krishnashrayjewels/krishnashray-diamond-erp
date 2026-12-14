@@ -506,13 +506,14 @@
         </div>
         <button type="button" onclick="document.getElementById('kpiSourceModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold">✖</button>
       </div>
-      <div id="kpiSourceBody" class="p-4 overflow-y-auto text-xs"></div>
+      <div id="kpiSourceBody" class="p-4 overflow-auto text-xs"></div>
     </div>
   </div>
 
   <script>
 
-  function openApp3KpiSource(kind) {
+  async function openApp3KpiSource(kind) {
+    try { if (typeof loadAllApp3 === 'function') await loadAllApp3(); } catch(e) {}
     const m = document.getElementById('kpiSourceModal');
     const t = document.getElementById('kpiSourceTitle');
     const sub = document.getElementById('kpiSourceSub');

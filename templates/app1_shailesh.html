@@ -607,13 +607,14 @@
         </div>
         <button type="button" onclick="document.getElementById('kpiSourceModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold">✖</button>
       </div>
-      <div id="kpiSourceBody" class="p-4 overflow-y-auto text-xs"></div>
+      <div id="kpiSourceBody" class="p-4 overflow-auto text-xs"></div>
     </div>
   </div>
 
   <script>
 
-  function openApp1KpiSource(kind) {
+  async function openApp1KpiSource(kind) {
+    try { await loadLots(); } catch(e) {}
     const m = document.getElementById('kpiSourceModal');
     const t = document.getElementById('kpiSourceTitle');
     const sub = document.getElementById('kpiSourceSub');
@@ -626,11 +627,11 @@
     };
     t.innerText = titles[kind] || 'વિગત';
     const totCt = allLots.reduce((a, l) => a + Number(l.rough_carat || 0), 0);
-    const totAmt = allLots.reduce((a, l) => a + Number(l.total_amount || 0), 0);
+    const totAmt = allLots.reduce((a, l) => a + Number(l.total_rough_amount || l.total_amount || 0), 0);
     const totPcs = allLots.reduce((a, l) => a + Number(l.est_pieces || l.pieces || 0), 0);
     sub.innerText = `${allLots.length} Lots • ${totCt.toFixed(2)} ct • ₹${Math.round(totAmt).toLocaleString('en-IN')} • ${totPcs.toLocaleString('en-IN')} pcs`;
-    body.innerHTML = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>Lot</th><th>પાર્ટી</th><th>વજન (ct)</th><th>નંગ</th><th class="text-right">કુલ રકમ</th></tr></thead><tbody>` +
-      allLots.map(l => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(l.date)}</td><td class="text-cyan-300 font-mono">${l.lot_no||'-'}</td><td>${l.party_name||l.supplier_party||'-'}</td><td>${Number(l.rough_carat||0).toFixed(2)}</td><td>${l.est_pieces||l.pieces||0}</td><td class="text-right text-rose-400 font-bold">₹${Math.round(l.total_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') +
+    body.innerHTML = `<table class="w-full min-w-[560px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3 whitespace-nowrap">તારીખ</th><th class="pr-3 whitespace-nowrap">Lot</th><th class="pr-3 whitespace-nowrap">પાર્ટી</th><th class="pr-3 whitespace-nowrap">વજન (ct)</th><th class="pr-3 whitespace-nowrap">નંગ</th><th class="text-right whitespace-nowrap">કુલ રકમ</th></tr></thead><tbody>` +
+      allLots.map(l => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(l.date)}</td><td class="pr-3 text-cyan-300 font-mono whitespace-nowrap">${l.lot_no||'-'}</td><td class="pr-3 whitespace-nowrap">${l.party_name||l.supplier_party||'-'}</td><td class="pr-3 whitespace-nowrap">${Number(l.rough_carat||0).toFixed(2)}</td><td class="pr-3 whitespace-nowrap">${l.est_pieces||l.pieces||0}</td><td class="text-right text-rose-400 font-bold whitespace-nowrap">₹${Math.round(l.total_rough_amount||l.total_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') +
       `</tbody></table>`;
     m.classList.remove('hidden');
   }
