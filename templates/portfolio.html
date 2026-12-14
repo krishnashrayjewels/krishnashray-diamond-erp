@@ -648,7 +648,16 @@
         </div>
       </div>
 
-      <div id="bucketModalBody" class="space-y-3 text-xs">
+      <div class="flex items-center justify-between gap-2 px-3 py-1.5 mb-2 bg-slate-950/80 border border-slate-800 rounded-lg text-[11px] text-slate-400">
+        <span>👆 ઉપર-નીચે / ડાબે-જમણે સ્ક્રોલ કરો</span>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="document.getElementById('bucketModalBody').scrollBy({left:-180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">◀ ડાબે</button>
+          <button type="button" onclick="document.getElementById('bucketModalBody').scrollBy({left:180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">જમણે ▶</button>
+          <button type="button" onclick="document.getElementById('bucketModalBody').scrollBy({top:-180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">▲</button>
+          <button type="button" onclick="document.getElementById('bucketModalBody').scrollBy({top:180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">▼</button>
+        </div>
+      </div>
+      <div id="bucketModalBody" class="space-y-3 text-xs overflow-auto max-h-[65vh]">
         <!-- Dynamic content injected here -->
       </div>
     </div>

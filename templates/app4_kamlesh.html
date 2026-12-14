@@ -1546,6 +1546,15 @@
           <button type="button" onclick="document.getElementById('kpiSourceModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold">✖</button>
         </div>
       </div>
+      <div class="flex items-center justify-between gap-2 px-4 py-1.5 bg-slate-950/80 border-b border-slate-800 text-[11px] text-slate-400">
+        <span>👆 ઉપર-નીચે / ડાબે-જમણે સ્ક્રોલ કરો</span>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="document.getElementById('kpiSourceBody').scrollBy({left:-180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">◀ ડાબે</button>
+          <button type="button" onclick="document.getElementById('kpiSourceBody').scrollBy({left:180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">જમણે ▶</button>
+          <button type="button" onclick="document.getElementById('kpiSourceBody').scrollBy({top:-180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">▲</button>
+          <button type="button" onclick="document.getElementById('kpiSourceBody').scrollBy({top:180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">▼</button>
+        </div>
+      </div>
       <div id="kpiSourceBody" class="p-4 overflow-auto text-xs space-y-2"></div>
     </div>
   </div>
@@ -1597,20 +1606,24 @@
         targetTab = 'sell';
       } else if (kind === 'upad') {
         t.innerText = '🧾 કમલેશભાઈ અંગત ઉપાડ — સ્ત્રોત વિગત';
-        const upads = app4Javak.filter(j => (j.category||'').includes('ઉપાડ') || (j.description||'').toLowerCase().includes('upad'));
+        const upads = app4Javak.filter(j => {
+          const cat = (j.category || '').toLowerCase();
+          const pty = (j.party || j.party_name || '').toLowerCase();
+          return cat.includes('upad') || cat.includes('ઉપાડ') || pty.includes('kamlesh');
+        });
         const totU = upads.reduce((a, j) => a + Number(j.amount || 0), 0);
         sub.innerText = `${upads.length} એન્ટ્રી • કુલ ઉપાડ: ₹${Math.round(totU).toLocaleString('en-IN')}`;
-        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>કેટેગરી</th><th>વિગત</th><th class="text-right">રકમ</th></tr></thead><tbody>` +
-          upads.map(j => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(j.date)}</td><td class="text-purple-300">${j.category||'-'}</td><td>${j.description||'-'}</td><td class="text-right text-purple-400 font-bold">₹${Math.round(j.amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        rows = `<table class="w-full min-w-[560px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">પાર્ટી / કેટેગરી</th><th class="pr-3">વિગત (Notes)</th><th class="text-right">રકમ</th></tr></thead><tbody>` +
+          upads.map(j => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(j.date)}</td><td class="pr-3 text-purple-300 whitespace-nowrap">${j.party||j.category||'-'}</td><td class="pr-3">${j.notes||j.description||'-'}</td><td class="text-right text-purple-400 font-bold whitespace-nowrap">₹${Math.round(j.amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
         targetTab = 'javak';
       } else if (kind === 'aavak' || kind === 'cashflow') {
         t.innerText = kind === 'aavak' ? '📥 આવક અને ઓપનિંગ રોકડ સ્ત્રોત' : '💸 રોકડ પ્રવાહ (Aavak vs Javak)';
         const totA = app4Aavak.reduce((a, x) => a + Number(x.amount || 0), 0);
         const totJ = app4Javak.reduce((a, x) => a + Number(x.amount || 0), 0);
         sub.innerText = `કુલ આવક: ₹${Math.round(totA).toLocaleString('en-IN')} (${app4Aavak.length}) • કુલ જાવક: ₹${Math.round(totJ).toLocaleString('en-IN')} (${app4Javak.length})`;
-        const list = (kind === 'aavak' ? app4Aavak : app4Javak.slice(0, 25));
-        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>કેટેગરી</th><th>વિગત</th><th class="text-right">રકમ</th></tr></thead><tbody>` +
-          list.map(x => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(x.date)}</td><td>${x.category||'-'}</td><td>${x.description||'-'}</td><td class="text-right font-bold">₹${Math.round(x.amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        const list = (kind === 'aavak' ? app4Aavak : app4Javak);
+        rows = `<table class="w-full min-w-[560px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">પાર્ટી / કેટેગરી</th><th class="pr-3">વિગત</th><th class="text-right">રકમ</th></tr></thead><tbody>` +
+          list.map(x => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(x.date)}</td><td class="pr-3 whitespace-nowrap">${x.party||x.category||'-'}</td><td class="pr-3">${x.notes||x.description||'-'}</td><td class="text-right font-bold whitespace-nowrap">₹${Math.round(x.amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
         targetTab = kind === 'aavak' ? 'aavak' : 'javak';
       }
       body.innerHTML = rows || '<p class="text-slate-400">કોઈ એન્ટ્રી નથી.</p>';

@@ -607,6 +607,15 @@
         </div>
         <button type="button" onclick="document.getElementById('kpiSourceModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold">✖</button>
       </div>
+      <div class="flex items-center justify-between gap-2 px-4 py-1.5 bg-slate-950/80 border-b border-slate-800 text-[11px] text-slate-400">
+        <span>👆 ઉપર-નીચે / ડાબે-જમણે સ્ક્રોલ કરો</span>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="document.getElementById('kpiSourceBody').scrollBy({left:-180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">◀ ડાબે</button>
+          <button type="button" onclick="document.getElementById('kpiSourceBody').scrollBy({left:180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">જમણે ▶</button>
+          <button type="button" onclick="document.getElementById('kpiSourceBody').scrollBy({top:-180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">▲</button>
+          <button type="button" onclick="document.getElementById('kpiSourceBody').scrollBy({top:180,behavior:'smooth'})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-bold">▼</button>
+        </div>
+      </div>
       <div id="kpiSourceBody" class="p-4 overflow-auto text-xs"></div>
     </div>
   </div>
