@@ -488,6 +488,8 @@
   </div>
 
   <script>
+
+  function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
     function scrollBox(id, px) { const el = document.getElementById(id); if (el) el.scrollBy({ left: px, behavior: 'smooth' }); }
 
     let app3Karigars = [];
@@ -620,7 +622,7 @@
 
         return `
           <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
-            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${e.date}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${fmtD(e.date)}</td>
             <td class="py-2.5 px-3 font-bold text-white whitespace-nowrap font-sans">${e.karigar_name} ${editBadge}</td>
             <td class="py-2.5 px-3 text-amber-300 font-sans whitespace-nowrap">${e.process_type}</td>
             <td class="py-2.5 px-3 text-cyan-300 whitespace-nowrap">${e.lot_no || '-'}</td>
@@ -832,7 +834,7 @@
         el.innerHTML = rows.map(e => `
           <div class="flex items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-xl p-2">
             <div class="min-w-0">
-              <div class="text-[11px] text-white font-bold">${escHtml(e.date)} • ${escHtml(e.process_type)}${e.lot_no ? ' • ' + escHtml(e.lot_no) : ''}</div>
+              <div class="text-[11px] text-white font-bold">${escHtml(fmtD(e.date))} • ${escHtml(e.process_type)}${e.lot_no ? ' • ' + escHtml(e.lot_no) : ''}</div>
               <div class="text-[10px] text-slate-400">${e.pcs || 0} pcs${e.rate_per_pc ? ' × ₹' + e.rate_per_pc : ''} = ₹${(e.amount || 0).toLocaleString('en-IN')} • ચૂકવેલ ₹${(e.paid_amount || 0).toLocaleString('en-IN')} • બાકી ₹${(e.balance || 0).toLocaleString('en-IN')}</div>
               ${e.is_edited ? `<div class="text-[9px] font-bold text-amber-300">✏️ સુધારેલ${e.edit_reason ? ': ' + escHtml(e.edit_reason) : ''} — ${escHtml(e.edited_by || '')} (${escHtml(e.edited_at || '')})</div>` : ''}
             </div>

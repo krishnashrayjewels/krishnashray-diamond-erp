@@ -3220,7 +3220,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-14-alldupguard", "note": "1-min duplicate-save reject in ALL apps (app1 lot, app2 result/sell/account, app4 purchase/sell/aavak/javak/payments/memo, app5 bills, portfolio assets/safe-cash); app3 sudharo+reason+delete"}
+    return {"version": "erp-2026-12-14-ddmmyyyy", "note": "1-min duplicate-save reject in ALL apps (app1 lot, app2 result/sell/account, app4 purchase/sell/aavak/javak/payments/memo, app5 bills, portfolio assets/safe-cash); app3 sudharo+reason+delete; dates DD/MM/YYYY sab apps ke tables/cards/reminders me"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():

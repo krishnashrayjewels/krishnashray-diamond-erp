@@ -1537,6 +1537,8 @@
   <!-- JAVASCRIPT LOGIC                           -->
   <!-- ========================================== -->
   <script>
+
+  function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
     let currentApp4Tab = 'purchase';
     let availableInventory = [];
     let app4Sales = [];
@@ -1728,7 +1730,7 @@
         return `
           <tr>
             <td class="font-bold text-white">${inv.lot_no}</td>
-            <td class="text-slate-400">${inv.date || '-'}</td>
+            <td class="text-slate-400">${fmtD(inv.date) || '-'}</td>
             <td class="text-slate-300">${inPcs} pcs | ${Number(inCt).toFixed(2)} ct</td>
             <td class="text-rose-400 font-semibold">${soldPcs} pcs | ${Number(soldCt).toFixed(2)} ct</td>
             <td class="text-cyan-400 font-bold">${remPcs} pcs | ${Number(remCt).toFixed(2)} ct</td>
@@ -1914,7 +1916,7 @@
           return `
             <tr class="bg-blue-950/30 border-b border-blue-500/30">
               <td class="font-black text-amber-300 whitespace-nowrap">📦 OPENING STOCK (C/F)</td>
-              <td class="text-slate-400 whitespace-nowrap">${r.date || '-'}</td>
+              <td class="text-slate-400 whitespace-nowrap">${fmtD(r.date) || '-'}</td>
               <td class="text-cyan-300 font-black whitespace-nowrap">${ct.toFixed(2)} ct</td>
               <td class="font-bold text-white whitespace-nowrap">₹${cost50PerCt.toLocaleString('en-IN')}</td>
               <td class="text-slate-400 whitespace-nowrap">- <span class="text-[9px] block">(મિક્સ)</span></td>
@@ -1940,7 +1942,7 @@
         return `
           <tr class="hover:bg-slate-800/40 transition ${rowBg}">
             <td class="font-bold text-white">${r.lot_no}</td>
-            <td class="text-slate-400 whitespace-nowrap">${r.date || '-'}</td>
+            <td class="text-slate-400 whitespace-nowrap">${fmtD(r.date) || '-'}</td>
             <td class="text-cyan-400 font-semibold whitespace-nowrap">${ct.toFixed(2)} ct</td>
             <td class="font-bold text-white whitespace-nowrap">₹${roundedPrice.toLocaleString('en-IN')}</td>
             <td class="text-slate-300 font-bold whitespace-nowrap">${pcs.toLocaleString('en-IN')}</td>
@@ -2092,7 +2094,7 @@
 
         return `
           <tr class="hover:bg-slate-800/40 transition ${rowBg}">
-            <td class="whitespace-nowrap">${s.date || '-'}</td>
+            <td class="whitespace-nowrap">${fmtD(s.date) || '-'}</td>
             <td class="font-bold text-white max-w-[130px]" title="${(s.notes || '').replace(/"/g, '&quot;')}">
               <div class="truncate">${marking} ${editBadge}</div>
               ${s.notes ? `<span class="block text-[10px] text-slate-400 font-normal font-sans truncate">${s.notes}</span>` : ''}
@@ -2186,7 +2188,7 @@
         const edBadge = a.is_edited ? `<span class="ml-1 px-1 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="સુધારેલ: ${a.edited_by || '-'} (${a.edited_at || '-'})">✏️ સુધારેલ</span>` : '';
         return `
           <tr class="hover:bg-slate-800/40 transition">
-            <td class="whitespace-nowrap">${a.date || '-'}</td>
+            <td class="whitespace-nowrap">${fmtD(a.date) || '-'}</td>
             <td class="font-bold text-emerald-400 text-sm whitespace-nowrap">₹${amt.toLocaleString('en-IN')}</td>
             <td class="font-semibold text-white whitespace-nowrap">${a.party || '-'} ${edBadge}</td>
             <td class="whitespace-nowrap">
@@ -2242,7 +2244,7 @@
         const edBadge = j.is_edited ? `<span class="ml-1 px-1 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="સુધારેલ: ${j.edited_by || '-'} (${j.edited_at || '-'})">✏️ સુધારેલ</span>` : '';
         return `
           <tr class="hover:bg-slate-800/40 transition">
-            <td class="whitespace-nowrap">${j.date || '-'}</td>
+            <td class="whitespace-nowrap">${fmtD(j.date) || '-'}</td>
             <td class="font-semibold text-white whitespace-nowrap">${j.party || '-'} ${edBadge}</td>
             <td class="font-bold text-rose-400 text-sm whitespace-nowrap">₹${amt.toLocaleString('en-IN')}</td>
             <td class="whitespace-nowrap">
@@ -2491,7 +2493,7 @@
               </td>
               <td class="font-black text-amber-400 text-sm whitespace-nowrap">₹${u.balance.toLocaleString('en-IN')}</td>
               <td class="whitespace-nowrap">${badge}</td>
-              <td class="font-mono font-bold text-white whitespace-nowrap">${u.due_date}</td>
+              <td class="font-mono font-bold text-white whitespace-nowrap">${fmtD(u.due_date) || '-'}</td>
               <td class="whitespace-nowrap">
                 ${u.broker_name ? `<span class="font-semibold text-orange-300">${u.broker_name}</span>${u.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${u.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ (દલાલ વગર)</span>'}
               </td>
@@ -2559,7 +2561,7 @@
       const total = Number(u.total || 0).toLocaleString('en-IN');
       const carats = u.carats || 0;
       const rate = Number(u.rate_per_carat || 0).toLocaleString('en-IN');
-      const dueDate = u.due_date || '';
+      const dueDate = fmtD(u.due_date || '');
       const lot = u.lot_no || 'PARCEL';
       const daysLeft = u.days_left !== undefined ? u.days_left : 0;
       
@@ -2856,7 +2858,7 @@
           return `
             <tr class="hover:bg-slate-800/40 transition">
               <td class="whitespace-nowrap">${statusBadge}</td>
-              <td class="font-mono text-white whitespace-nowrap"><b>${m.memo_no}</b><br><span class="text-[10px] text-slate-400">${m.date}</span></td>
+              <td class="font-mono text-white whitespace-nowrap"><b>${m.memo_no}</b><br><span class="text-[10px] text-slate-400">${fmtD(m.date)}</span></td>
               <td class="font-bold text-white whitespace-nowrap">${m.party_name}${m.party_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${m.party_mobile}</span>` : ''}</td>
               <td class="whitespace-nowrap">${m.broker_name ? `<span class="text-orange-300 font-semibold">${m.broker_name}</span>${m.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${m.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ</span>'}</td>
               <td class="text-cyan-300 font-mono font-bold whitespace-nowrap">${m.lot_no}</td>
@@ -2881,7 +2883,7 @@
       // Kamlesh Dec 7: simple auto-text, no fancy wording
       const val = '₹' + Number(m.total_val || 0).toLocaleString('en-IN');
       const pcsPart = (m.pcs && m.pcs > 0) ? m.pcs + ' pcs, ' : '';
-      const msg = `Hello, ${recipient}\nAre pela mal jangad aapyo che (${m.date} na roj, ${m.memo_no}, ${pcsPart}${m.carats} ct, ${val}) enu shu thayu... kam nu na hoy to kyo mane...`;
+      const msg = `Hello, ${recipient}\nAre pela mal jangad aapyo che (${fmtD(m.date)} na roj, ${m.memo_no}, ${pcsPart}${m.carats} ct, ${val}) enu shu thayu... kam nu na hoy to kyo mane...`;
       
       let cleanPhone = (targetPhone || '').replace(/[^0-9]/g, '');
       if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
@@ -3076,7 +3078,7 @@
         const d = await res.json();
         shOpenRows = d.open_rows || [];
         document.getElementById('shPayTotalBal').textContent = '₹' + Math.round(d.total_baki).toLocaleString('en-IN');
-        const h = (d.payments || []).slice(0, 15).map(p => `<div>📅 ${p.date} • ₹${Math.round(p.amount).toLocaleString('en-IN')} • ${p.notes || ''}</div>`).join('') || '<div class="text-slate-500">હજી કોઈ પેમેન્ટ નોંધાયું નથી</div>';
+        const h = (d.payments || []).slice(0, 15).map(p => `<div>📅 ${fmtD(p.date)} • ₹${Math.round(p.amount).toLocaleString('en-IN')} • ${p.notes || ''}</div>`).join('') || '<div class="text-slate-500">હજી કોઈ પેમેન્ટ નોંધાયું નથી</div>';
         document.getElementById('shPayHistory').innerHTML = h;
         document.getElementById('shPayGrand').value = '';
         document.getElementById('shPartsWrap').innerHTML = '';

@@ -593,6 +593,8 @@
   </div>
 
   <script>
+
+  function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
     function scrollBox(id, px) { const el = document.getElementById(id); if (el) el.scrollBy({ left: px, behavior: 'smooth' }); }
 
     let allLots = [];
@@ -876,7 +878,7 @@
         const isGhat = (l.lot_type === 'ghat');
         return `
           <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition ${isGhat ? 'bg-violet-950/40' : ''}">
-            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.date}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${fmtD(l.date)}</td>
             <td class="py-2.5 px-3 font-bold ${isGhat ? 'text-violet-300' : 'text-cyan-400'} whitespace-nowrap">
               ${l.lot_no}
               ${isGhat ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-500/30 text-violet-200 border border-violet-400/50 ml-1 whitespace-nowrap">⚡GHAT</span>' : '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-700/40 text-slate-300 border border-slate-600/40 ml-1 whitespace-nowrap">रफ</span>'}

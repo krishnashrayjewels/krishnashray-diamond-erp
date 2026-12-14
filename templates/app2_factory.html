@@ -979,6 +979,8 @@
   </div>
 
   <script>
+
+  function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
     let app2Lots = [];
     let app2Entries = [];
     let currentLot = null;
@@ -1021,7 +1023,7 @@
           const bal = Math.round(l.balance_amount !== undefined && l.balance_amount !== null ? l.balance_amount : Math.max(0, tot - paid));
           return `
             <tr class="hover:bg-slate-800/40">
-              <td class="py-2 px-3 text-slate-400">${l.date}</td>
+              <td class="py-2 px-3 text-slate-400">${fmtD(l.date)}</td>
               <td class="py-2 px-3 font-bold text-cyan-400">${l.lot_no}</td>
               <td class="py-2 px-3 text-white font-sans font-bold">${l.party_name || '-'}</td>
               <td class="py-2 px-3 text-amber-300 font-sans">${l.broker_name || '-'}</td>
@@ -1039,7 +1041,7 @@
         const hb = document.getElementById('roughPayHistBody');
         hb.innerHTML = pays.length ? pays.map(p => `
           <tr class="hover:bg-slate-800/40">
-            <td class="py-2 px-3 text-slate-400">${p.date}</td>
+            <td class="py-2 px-3 text-slate-400">${fmtD(p.date)}</td>
             <td class="py-2 px-3 font-bold text-white font-sans">${p.party_name || '-'}</td>
             <td class="py-2 px-3 font-bold text-rose-400">₹${Math.round(p.amount || 0).toLocaleString('en-IN')}</td>
             <td class="py-2 px-3 text-cyan-300 font-sans">${p.location === 'navsari_safe' ? '🏠 નવસારી સેફ' : '🏢 સુરત સેફ'}</td>
@@ -1209,7 +1211,7 @@
 
         return `
           <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
-            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.date}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${fmtD(l.date)}</td>
             <td class="py-2.5 px-3 font-bold text-cyan-400 whitespace-nowrap">${l.lot_no} ${editBadge}</td>
             <td class="py-2.5 px-3 whitespace-nowrap">
               <span class="font-bold text-white">${l.party_name || '-'}</span>
@@ -1599,7 +1601,7 @@
 
         return `
           <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
-            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${e.date}</td>
+            <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${fmtD(e.date)}</td>
             <td class="py-2.5 px-3 font-bold whitespace-nowrap ${isAavak ? 'text-emerald-400' : 'text-rose-400'}">
               ${e.type} ${editBadge}
             </td>

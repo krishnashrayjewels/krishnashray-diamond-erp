@@ -763,6 +763,8 @@
 
   <!-- JAVASCRIPT LOGIC -->
   <script>
+
+  function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
     let cachedBreakdown = null;
 
     function closeModal(id) {
@@ -1011,7 +1013,7 @@
                     <td class="py-2 font-bold text-white">${a.asset_name}</td>
                     <td class="text-slate-300">${a.category || '-'}</td>
                     <td class="text-slate-400">${a.location || 'Factory'}</td>
-                    <td class="text-slate-400">${a.date || '-'}</td>
+                    <td class="text-slate-400">${fmtD(a.date) || '-'}</td>
                     <td class="font-bold text-amber-400">₹${Number(a.amount || 0).toLocaleString('en-IN')}</td>
                     <td>
                       <button onclick="deleteAsset(${a.id})" class="text-rose-400 hover:text-rose-300 font-bold text-[11px]">Delete</button>
@@ -1044,8 +1046,8 @@
                   return `
                     <tr>
                       <td class="py-2 font-bold text-white">${s.customer_party || '-'}</td>
-                      <td class="text-slate-400">${s.date || '-'}</td>
-                      <td class="text-slate-400">${s.terms_days || 30} days (${s.due_date || '-'})</td>
+                      <td class="text-slate-400">${fmtD(s.date) || '-'}</td>
+                      <td class="text-slate-400">${s.terms_days || 30} days (${fmtD(s.due_date) || '-'})</td>
                       <td class="text-cyan-400 font-semibold">${s.carats || 0} ct</td>
                       <td class="text-slate-300">₹${Number(s.total_amount || 0).toLocaleString('en-IN')}</td>
                       <td class="font-black text-rose-400">₹${Number(bal).toLocaleString('en-IN')}</td>
@@ -1080,7 +1082,7 @@
                 ${items.map(r => `
                   <tr>
                     <td class="py-2 font-bold text-white">${r.lot_no}</td>
-                    <td class="text-slate-400">${r.date || '-'}</td>
+                    <td class="text-slate-400">${fmtD(r.date) || '-'}</td>
                     <td class="text-slate-300">${r.party_name || '-'}</td>
                     <td class="text-cyan-400 font-semibold">${r.rough_carat || 0} ct</td>
                     <td class="text-slate-300">₹${Number(r.rough_rate || 0).toLocaleString('en-IN')}</td>
@@ -1236,6 +1238,7 @@
     }
 
     function sendReminder(party, amount, dueDate) {
+        dueDate = fmtD(dueDate || '');
       const msg = `જય શ્રી કૃષ્ણ ${party} જી 🙏 કૃષ્ણઆશ્રય જ્વેલ્સમાંથી કમલેશભાઈ ડોબરિયા (Mo. 9712991507). આપના હીરાના બિલની બાકી રકમ ₹${amount.toLocaleString('en-IN')} ની મુદત (${dueDate}) થઈ ગઈ છે. કૃપા કરીને રકમ જમા કરવા વિનંતી. આભાર.`;
       const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
       window.open(url, '_blank');

@@ -201,6 +201,8 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 </div>
 
 <script>
+
+  function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
 let DOC = "gst", COMPANY = {}, SAVED = [], SALES = [];
 
 const F = id => document.getElementById(id);
@@ -390,7 +392,7 @@ async function loadSaved(){
   let h="";
   SAVED.forEach(v=>{
     let grand="";try{grand=num(JSON.parse(v.totals_json).grand)}catch(e){}
-    h += "<tr><td>"+v.id+"</td><td>"+v.invoice_type+"</td><td><b>"+v.invoice_no+"</b></td><td>"+v.invoice_date+"</td><td>"+
+    h += "<tr><td>"+v.id+"</td><td>"+v.invoice_type+"</td><td><b>"+v.invoice_no+"</b></td><td>"+fmtD(v.invoice_date)+"</td><td>"+
       (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td style='white-space:nowrap'>"+
       "<button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:6px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button>"+
       "<button type='button' onclick='editSavedDoc("+v.id+")' style='padding:4px 8px;margin-right:6px;background:#f59e0b;color:#111827;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Edit</button>"+
@@ -477,7 +479,7 @@ async function openApp4Import(){
   if(sel.classList.contains("hidden")){
     const r = await fetch("/api/app4/sales"); const d = await r.json(); SALES = d.sales||d||[];
     let h = "<option value=''>— sale chuno —</option>";
-    SALES.forEach(s=>{h += "<option value='"+s.id+"'>"+s.id+" | "+s.date+" | "+(s.customer_party||"")+" | grand "+num(s.grand_total)+"</option>"});
+    SALES.forEach(s=>{h += "<option value='"+s.id+"'>"+s.id+" | "+fmtD(s.date)+" | "+(s.customer_party||"")+" | grand "+num(s.grand_total)+"</option>"});
     sel.innerHTML=h; sel.classList.remove("hidden");
   } else { sel.classList.add("hidden"); }
 }
