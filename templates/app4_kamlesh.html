@@ -13,6 +13,12 @@
     .sheet-table td { padding: 8px 12px; border-bottom: 1px solid rgba(51, 65, 85, 0.3); font-size: 12px; }
     .sheet-table tr:hover { background: rgba(30, 41, 59, 0.5); }
   </style>
+  <style>
+    div[class*="overflow-y-auto"], div[class*="overflow-x-auto"] { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    div[class*="overflow-y-auto"]::-webkit-scrollbar { width: 10px; height: 10px; }
+    div[class*="overflow-y-auto"]::-webkit-scrollbar-thumb { background: #475569; border-radius: 8px; }
+    div[class*="overflow-y-auto"]::-webkit-scrollbar-track { background: #0f172a; }
+  </style>
 </head>
 <body class="text-slate-100 min-h-screen pb-14">
 

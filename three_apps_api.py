@@ -3221,7 +3221,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-14-ghatfix", "note": "1-min duplicate-save reject in ALL apps (app1 lot, app2 result/sell/account, app4 purchase/sell/aavak/javak/payments/memo, app5 bills, portfolio assets/safe-cash); app3 sudharo+reason+delete; dates DD/MM/YYYY sab apps ke tables/cards/reminders me"}
+    return {"version": "erp-2026-12-14-scrollfix", "note": "ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
