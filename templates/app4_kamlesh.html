@@ -148,42 +148,33 @@
         </div>
       </div>
 
-      <!-- 4 Monthly Rollover Cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+      <!-- 3 Clean Balance Cards (Balance Stock, Balance on Hand, Stock Value) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
         <div onclick="openApp4KpiSource('stock')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-cyan-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>ઓપનિંગ સ્ટોક (@ ₹72/62 પડતર) 🔍</span>
-            <span class="text-[10px] text-blue-400 font-semibold">C/F IN</span>
+            <span>Balance Stock (ખરીદી − વેચાણ) 🔍</span>
+            <span class="text-[10px] text-cyan-400 font-semibold">STOCK</span>
           </div>
-          <p id="rollOpStockVal" class="text-base font-bold text-cyan-400 mt-1">₹0</p>
-          <span id="rollOpStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
+          <p id="balStockCarats" class="text-base font-bold text-cyan-400 mt-1">0.00 ct</p>
+          <span id="balStockSub" class="text-[10px] text-slate-400">0 pcs | 0 Lots હાજર</span>
         </div>
 
-        <div onclick="openApp4KpiSource('aavak')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-emerald-500/60 cursor-pointer transition">
+        <div onclick="openApp4KpiSource('cashflow')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-emerald-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>ઓપનિંગ રોકડ (Opening Cash) 🔍</span>
-            <span class="text-[10px] text-emerald-400 font-semibold">CASH IN</span>
+            <span>Balance on Hand (આવક − જાવક) 🔍</span>
+            <span class="text-[10px] text-emerald-400 font-semibold">CASH</span>
           </div>
-          <p id="rollOpCash" class="text-base font-bold text-emerald-400 mt-1">₹0</p>
-          <span class="text-[10px] text-slate-400">પાછલા મહિનાની બાકી સિલક</span>
+          <p id="balOnHandCash" class="text-base font-bold text-emerald-400 mt-1">₹0</p>
+          <span id="balOnHandSub" class="text-[10px] text-slate-400">આવક: ₹0 | જાવક: ₹0</span>
         </div>
 
         <div onclick="openApp4KpiSource('stock')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-amber-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>આખર સ્ટોક (@ ₹72/62 પડતર) 🔍</span>
-            <span class="text-[10px] text-amber-400 font-semibold">C/F NEXT</span>
+            <span>Stock Value (બાકી સ્ટોક મૂલ્ય) 🔍</span>
+            <span class="text-[10px] text-amber-400 font-semibold">VALUE / CT</span>
           </div>
-          <p id="rollClStockVal" class="text-base font-bold text-amber-400 mt-1">₹0</p>
-          <span id="rollClStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
-        </div>
-
-        <div onclick="openApp4KpiSource('cashflow')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-purple-500/60 cursor-pointer transition">
-          <div class="flex items-center justify-between text-slate-400">
-            <span>આખર રોકડ (Closing Cash) 🔍</span>
-            <span class="text-[10px] text-purple-400 font-semibold">CLOSING</span>
-          </div>
-          <p id="rollClCash" class="text-base font-bold text-purple-400 mt-1">₹0</p>
-          <span class="text-[10px] text-slate-400">નવા મહિનામાં જશે</span>
+          <p id="balStockValue" class="text-base font-bold text-amber-400 mt-1">₹0</p>
+          <span id="balStockPerCt" class="text-[10px] text-slate-400">સરેરાશ પડતર: ₹0 / ct</span>
         </div>
       </div>
     </div>
@@ -2292,6 +2283,7 @@
       }).join('');
 
       globalAavakTotal = totAavak;
+      updateBalanceSummaryCards();
       const netCash = globalAavakTotal - globalJavakTotal;
 
       tfoot.innerHTML = `
@@ -2348,6 +2340,7 @@
       }).join('');
 
       globalJavakTotal = totJavak;
+      updateBalanceSummaryCards();
       const netCash = globalAavakTotal - globalJavakTotal;
 
       tfoot.innerHTML = `
@@ -2639,6 +2632,34 @@
       }
     }
 
+    function updateBalanceSummaryCards() {
+      const inHand = availableInventory.filter(p => Number(p.remaining_carats ?? p.carats ?? 0) > 0.001 && p.status !== 'Sold');
+      const remPcs = inHand.reduce((a, p) => a + Number(p.remaining_pieces ?? p.pieces ?? 0), 0);
+      const remCt = inHand.reduce((a, p) => a + Number(p.remaining_carats ?? p.carats ?? 0), 0);
+      const stockVal = inHand.reduce((a, p) => {
+        const ct = Number(p.carats || 0), rc = Number(p.remaining_carats ?? ct);
+        return a + Number(p.total_sell_cost_70 || 0) * (ct > 0 ? rc / ct : 1);
+      }, 0);
+      const perCt = remCt > 0 ? Math.round(stockVal / remCt) : 0;
+      const cashBal = (globalAavakTotal || 0) - (globalJavakTotal || 0);
+
+      const elSC = document.getElementById('balStockCarats');
+      const elSS = document.getElementById('balStockSub');
+      const elCH = document.getElementById('balOnHandCash');
+      const elCS = document.getElementById('balOnHandSub');
+      const elSV = document.getElementById('balStockValue');
+      const elSP = document.getElementById('balStockPerCt');
+      if (elSC) elSC.innerText = remCt.toFixed(2) + ' ct';
+      if (elSS) elSS.innerText = `${remPcs.toLocaleString('en-IN')} pcs | ${inHand.length} Lots હાજર`;
+      if (elCH) {
+        elCH.innerText = (cashBal < 0 ? '-' : '') + '₹' + Math.round(Math.abs(cashBal)).toLocaleString('en-IN');
+        elCH.className = 'text-base font-bold mt-1 ' + (cashBal >= 0 ? 'text-emerald-400' : 'text-rose-400');
+      }
+      if (elCS) elCS.innerText = `આવક: ₹${Math.round(globalAavakTotal||0).toLocaleString('en-IN')} | જાવક: ₹${Math.round(globalJavakTotal||0).toLocaleString('en-IN')}`;
+      if (elSV) elSV.innerText = '₹' + Math.round(stockVal).toLocaleString('en-IN');
+      if (elSP) elSP.innerText = `સરેરાશ પડતર: ₹${perCt.toLocaleString('en-IN')} / ct`;
+    }
+
     async function loadMonthlyRollover() {
       try {
         let month = document.getElementById('rolloverMonthSelect').value || '2026-11';
@@ -2646,19 +2667,7 @@
         const res = await fetch(`/api/app4/monthly_rollover?month=${month}`);
         if (!res.ok) return;
         const data = await res.json();
-        
-        const opSt = data.opening_stock || {};
-        const clSt = data.closing_stock || {};
-
-        document.getElementById('rollOpStockVal').innerText = '₹' + Number(opSt.value_70 || 0).toLocaleString('en-IN');
-        document.getElementById('rollOpStockSub').innerText = `${opSt.pcs || 0} pcs | ${opSt.carats || 0} ct`;
-
-        document.getElementById('rollOpCash').innerText = '₹' + Number(data.opening_cash || 0).toLocaleString('en-IN');
-
-        document.getElementById('rollClStockVal').innerText = '₹' + Number(clSt.value_70 || 0).toLocaleString('en-IN');
-        document.getElementById('rollClStockSub').innerText = `${clSt.pcs || 0} pcs | ${clSt.carats || 0} ct`;
-
-        document.getElementById('rollClCash').innerText = '₹' + Number(data.closing_cash || 0).toLocaleString('en-IN');
+        updateBalanceSummaryCards();
       } catch (err) {
         console.error("Monthly rollover load error:", err);
       }
