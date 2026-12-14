@@ -1303,9 +1303,17 @@
       </div>
       <form onsubmit="submitEditApp4Account(event)" class="space-y-3 text-xs">
         <input type="hidden" id="editA4Id">
-        <input type="hidden" id="editA4Type">
         <input type="hidden" id="editA4Cat">
         <input type="hidden" id="editA4Partner">
+        <div>
+          <label class="block text-slate-400 mb-1">પ્રકાર (Category)</label>
+          <select id="editA4Type" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-semibold">
+            <option value="javak">જાવક / ચૂકવણી (Javak)</option>
+            <option value="kharcho">કંપની ખર્ચો (Company Kharcha)</option>
+            <option value="upad">કમલેશભાઈ અંગત ઉપાડ (Personal Upad)</option>
+            <option value="aavak">આવક (Aavak)</option>
+          </select>
+        </div>
         <div>
           <label class="block text-slate-400 mb-1">તારીખ</label>
           <input type="date" id="editA4Date" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
@@ -2278,7 +2286,7 @@
       tbody.innerHTML = items.map(a => {
         const amt = Math.round(parseFloat(a.payment) || 0);
         totAavak += amt;
-        const edBadge = a.is_edited ? `<span class="ml-1 px-1 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="સુધારેલ: ${a.edited_by || '-'} (${a.edited_at || '-'})">✏️ સુધારેલ</span>` : '';
+        const edBadge = '';
         return `
           <tr class="hover:bg-slate-800/40 transition">
             <td class="whitespace-nowrap">${fmtD(a.date) || '-'}</td>
@@ -2335,7 +2343,7 @@
       tbody.innerHTML = items.map(j => {
         const amt = Math.round(parseFloat(j.amount) || 0);
         totJavak += amt;
-        const edBadge = j.is_edited ? `<span class="ml-1 px-1 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="સુધારેલ: ${j.edited_by || '-'} (${j.edited_at || '-'})">✏️ સુધારેલ</span>` : '';
+        const edBadge = '';
         return `
           <tr class="hover:bg-slate-800/40 transition">
             <td class="whitespace-nowrap">${fmtD(j.date) || '-'}</td>
@@ -3377,11 +3385,12 @@
     async function submitEditApp4Account(e) {
       e.preventDefault();
       const id = document.getElementById('editA4Id').value;
+      const selType = document.getElementById('editA4Type').value;
       const payload = {
         date: document.getElementById('editA4Date').value,
-        type: document.getElementById('editA4Type').value,
-        partner_name: document.getElementById('editA4Partner').value,
-        category: document.getElementById('editA4Cat').value,
+        type: selType,
+        partner_name: selType === 'upad' ? 'Kamlesh' : '',
+        category: selType === 'upad' ? 'Upad' : (selType === 'kharcho' ? 'kharcho' : document.getElementById('editA4Cat').value),
         party_name: document.getElementById('editA4Party').value.trim(),
         amount: parseFloat(document.getElementById('editA4Amount').value) || 0,
         notes: document.getElementById('editA4Notes').value.trim(),
@@ -3395,7 +3404,7 @@
         });
         if (!res.ok) throw new Error("સુધારો સેવ કરવામાં ભૂલ આવી.");
         closeModal('modalEditApp4Account');
-        alert("✅ એન્ટ્રી સફળતાપૂર્વક સુધારી લેવાઈ! (✏️ સુધારેલ બેજ દેખાશે)");
+        alert("✅ એન્ટ્રી સફળતાપૂર્વક સુધારી લેવાઈ!");
         await loadApp4Data();
       } catch (err) {
         alert(err.message);
