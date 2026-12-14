@@ -1282,6 +1282,7 @@
       document.getElementById('resLotTitle').textContent = `${currentLot.lot_no} (Rough: ${currentLot.rough_carat} ct, Est: ${currentLot.display_pcs} pcs)`;
       document.getElementById('resRoughCarat').textContent = `${currentLot.rough_carat} ct`;
       document.getElementById('resActualCarat').value = currentLot.actual_polish_carat ? currentLot.actual_polish_carat : (currentLot.rough_carat * 0.295).toFixed(2);
+      document.getElementById('resYieldPct').value = currentLot.rough_carat > 0 ? ((parseFloat(document.getElementById('resActualCarat').value) / currentLot.rough_carat) * 100).toFixed(1) : '';
       document.getElementById('resActualPcs').value = currentLot.actual_pcs ? currentLot.actual_pcs : (currentLot.display_pcs || Math.round(currentLot.rough_carat * 50));
 
       calcResultLive();
@@ -1329,7 +1330,8 @@
     }
 
     async function sellToKamlesh(lotId, lotNo) {
-      if (!confirm(`Sell parcel ${lotNo} to Kamlesh @ ₹50 labour costing? (આ માલ સીધો કમલેશભાઈના વેચાણ સ્ટોકમાં @ ₹૫૦ મજૂરીથી જશે)`)) return;
+      const _sl = app2Lots.find(l => l.id === lotId); const _lab = (_sl && _sl.lot_type === 'ghat') ? 40 : 50;
+      if (!confirm(`Sell parcel ${lotNo} to Kamlesh @ ₹${_lab}/pc + mal cost? (આ માલ સીધો કમલેશભાઈના વેચાણ સ્ટોકમાં @ ₹${_lab} મજૂરી + માલ કિંમતથી જશે)`)) return;
 
       try {
         const res = await fetch(`/api/app2/lots/${lotId}/sell`, {
@@ -1912,7 +1914,7 @@
 
   
     function onResultYieldPctChange() {
-      const rCt = selectedLot ? (parseFloat(selectedLot.rough_carat) || 0) : 0;
+      const rCt = currentLot ? (parseFloat(currentLot.rough_carat) || 0) : 0;
       const y = parseFloat(document.getElementById('resYieldPct').value) || 0;
       if (rCt > 0 && y > 0) {
         document.getElementById('resActualCarat').value = (rCt * y / 100).toFixed(2);
@@ -1921,7 +1923,7 @@
     }
 
     function onResultCaratChange() {
-      const rCt = selectedLot ? (parseFloat(selectedLot.rough_carat) || 0) : 0;
+      const rCt = currentLot ? (parseFloat(currentLot.rough_carat) || 0) : 0;
       const act = parseFloat(document.getElementById('resActualCarat').value) || 0;
       if (rCt > 0 && act > 0) {
         document.getElementById('resYieldPct').value = ((act / rCt) * 100).toFixed(1);

@@ -550,7 +550,8 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
     l_type = lot_dict.get("lot_type") or "own_rough"
     is_ghat = (l_type == "ghat")
     lab_pc = 40.0 if is_ghat else 50.0
-    total_rough = 0.0 if l_type in ("job_work", "ghat") else float(lot_dict.get("total_rough_amount") or 0.0)
+    # Dec 14 Boss fix: ghat me bhi mal ki asli keemat include (pehle sirf labour @40 jaa rahi thi)
+    total_rough = 0.0 if l_type == "job_work" else float(lot_dict.get("total_rough_amount") or 0.0)
     rough_share = round(total_rough / pcs, 2) if pcs > 0 else 0
     total_cost = round(total_rough + (pcs * lab_pc), 2)
     
@@ -3220,7 +3221,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-14-ddmmyyyy", "note": "1-min duplicate-save reject in ALL apps (app1 lot, app2 result/sell/account, app4 purchase/sell/aavak/javak/payments/memo, app5 bills, portfolio assets/safe-cash); app3 sudharo+reason+delete; dates DD/MM/YYYY sab apps ke tables/cards/reminders me"}
+    return {"version": "erp-2026-12-14-ghatfix", "note": "1-min duplicate-save reject in ALL apps (app1 lot, app2 result/sell/account, app4 purchase/sell/aavak/javak/payments/memo, app5 bills, portfolio assets/safe-cash); app3 sudharo+reason+delete; dates DD/MM/YYYY sab apps ke tables/cards/reminders me"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
