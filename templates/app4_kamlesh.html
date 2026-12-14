@@ -2679,8 +2679,8 @@
         elCH.className = 'text-base font-bold mt-1 ' + (cashBal >= 0 ? 'text-emerald-400' : 'text-rose-400');
       }
       if (elCS) elCS.innerText = `આવક: ₹${Math.round(totAav).toLocaleString('en-IN')} | જાવક: ₹${Math.round(totJav).toLocaleString('en-IN')}`;
-      if (elSV) elSV.innerText = '₹' + Math.round(stockVal).toLocaleString('en-IN');
-      if (elSP) elSP.innerText = `સરેરાશ પડતર: ₹${perCt.toLocaleString('en-IN')} / ct`;
+      if (elSV) elSV.innerHTML = '₹' + Math.round(stockVal).toLocaleString('en-IN') + ` <span class="text-xs text-amber-200/90 font-semibold">/ ₹${perCt.toLocaleString('en-IN')} per ct</span>`;
+      if (elSP) elSP.innerText = `પ્રતિ કેરેટ વેચાણ પડતર (Sell Cost @ ₹72/62): ₹${perCt.toLocaleString('en-IN')} / ct`;
     }
 
     async function loadMonthlyRollover() {
