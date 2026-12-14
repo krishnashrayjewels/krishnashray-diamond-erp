@@ -477,6 +477,8 @@
         </div>
       </div>
 
+      <div id="ughraniPartySummary" class="hidden flex flex-wrap gap-1.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px]"></div>
+
       <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
         <div class="overflow-x-auto overflow-y-auto max-h-[480px]">
           <table class="w-full text-left sheet-table">
@@ -496,6 +498,7 @@
             <tbody id="ughraniTableBody" class="divide-y divide-slate-800/40">
               <tr><td colspan="9" class="text-center py-8 text-slate-500">ઉઘરાણી લોડ થઈ રહી છે...</td></tr>
             </tbody>
+            <tfoot id="ughraniTableFoot"></tfoot>
           </table>
         </div>
       </div>
@@ -2465,9 +2468,32 @@
         const list = data.due_list || [];
         document.getElementById('ughraniPanelTotal').innerText = '₹' + Math.round(data.total_pending || 0).toLocaleString('en-IN');
         const tbody = document.getElementById('ughraniTableBody');
+        const tfoot = document.getElementById('ughraniTableFoot');
+        const partyBox = document.getElementById('ughraniPartySummary');
         if (!list.length) {
           tbody.innerHTML = '<tr><td colspan="9" class="text-center py-8 text-emerald-400 font-bold">🎉 બધી જ ઉઘરાણી ક્લિયર છે! કોઈ પાર્ટીના પૈસા બાકી નથી.</td></tr>';
+          if (tfoot) tfoot.innerHTML = '';
+          if (partyBox) { partyBox.classList.add('hidden'); partyBox.innerHTML = ''; }
           return;
+        }
+        const partyMap = {};
+        let sumBill = 0, sumPaid = 0, sumBal = 0;
+        list.forEach(u => {
+          const pKey = (u.party || 'Unknown').trim();
+          if (!partyMap[pKey]) partyMap[pKey] = { party: pKey, bal: 0, count: 0 };
+          partyMap[pKey].bal += Number(u.balance || 0);
+          partyMap[pKey].count += 1;
+          sumBill += Number(u.total || 0);
+          sumPaid += Number(u.paid || 0);
+          sumBal += Number(u.balance || 0);
+        });
+        if (partyBox) {
+          const sortedParties = Object.values(partyMap).sort((a, b) => b.bal - a.bal);
+          partyBox.classList.remove('hidden');
+          partyBox.innerHTML = `<span class="text-amber-300 font-bold self-center mr-1">પાર્ટી વાઇઝ કુલ લેવાના:</span>` +
+            sortedParties.map(p =>
+              `<span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 whitespace-nowrap">${p.party}${p.count > 1 ? ` <span class="text-slate-400">(${p.count})</span>` : ''}: <b class="text-amber-400">₹${Math.round(p.bal).toLocaleString('en-IN')}</b></span>`
+            ).join('');
         }
         tbody.innerHTML = list.map(u => {
           let badge = '';
@@ -2492,10 +2518,15 @@
             whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded text-[10px] font-bold whitespace-nowrap">💬 WhatsApp</button>`;
           }
 
+          const pInfo = partyMap[(u.party || 'Unknown').trim()];
+          const multiTag = (pInfo && pInfo.count > 1)
+            ? `<br><span class="text-[10px] text-amber-300/90 font-semibold">કુલ (${pInfo.count} બિલ): ₹${Math.round(pInfo.bal).toLocaleString('en-IN')}</span>`
+            : '';
+
           return `
             <tr class="hover:bg-slate-800/40 transition">
               <td class="font-bold text-white whitespace-nowrap">
-                ${u.party}${u.city ? ` <span class="text-[10px] text-slate-400 font-normal">(${u.city})</span>` : ''}
+                ${u.party}${u.city ? ` <span class="text-[10px] text-slate-400 font-normal">(${u.city})</span>` : ''}${multiTag}
               </td>
               <td class="font-black text-amber-400 text-sm whitespace-nowrap">₹${u.balance.toLocaleString('en-IN')}</td>
               <td class="whitespace-nowrap">${badge}</td>
@@ -2515,6 +2546,17 @@
             </tr>
           `;
         }).join('');
+        if (tfoot) {
+          tfoot.innerHTML = `
+            <tr class="bg-slate-900/90 border-t-2 border-amber-500/50 font-black text-xs">
+              <td class="text-amber-300 whitespace-nowrap">કુલ ટોટલ (${list.length} બિલ)</td>
+              <td class="text-amber-400 text-sm whitespace-nowrap">₹${Math.round(sumBal).toLocaleString('en-IN')}</td>
+              <td colspan="4" class="text-slate-400 font-normal text-[11px]">બધી પાર્ટીઓના કુલ લેવાના</td>
+              <td class="text-slate-200 whitespace-nowrap">₹${Math.round(sumBill).toLocaleString('en-IN')}</td>
+              <td class="text-emerald-400 whitespace-nowrap">₹${Math.round(sumPaid).toLocaleString('en-IN')}</td>
+              <td></td>
+            </tr>`;
+        }
       } catch (err) {
         console.error(err);
       }
