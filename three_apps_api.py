@@ -1750,12 +1750,13 @@ def get_app4_sell_balance_summary():
     cursor = conn.cursor()
     # Dec 7 Boss rule: ONLY the new-system sells/purchases count (purani udharani vigat ke sales purchase register me nahi hain).
     APP4_NEW_CUTOFF = "2026-11-29"
-    cursor.execute("SELECT COALESCE(SUM(grand_total),0) AS gross, COALESCE(SUM(net_in_hand_amount),0) AS net, COALESCE(SUM(pcs),0) AS pcs, COALESCE(SUM(original_carats),0) AS ct FROM sales_records WHERE date >= ?", (APP4_NEW_CUTOFF,))
+    cursor.execute("SELECT COALESCE(SUM(grand_total),0) AS gross, COALESCE(SUM(net_in_hand_amount),0) AS net, COALESCE(SUM(pcs),0) AS pcs, COALESCE(SUM(original_carats),0) AS orig_ct, COALESCE(SUM(COALESCE(billed_carats, carats, original_carats)),0) AS bill_ct FROM sales_records WHERE date >= ?", (APP4_NEW_CUTOFF,))
     s = cursor.fetchone()
     sell_gross = round(float(s["gross"] or 0.0))
     sell_net = round(float(s["net"] or 0.0))
     sold_pcs = int(s["pcs"] or 0)
-    sold_ct = round(float(s["ct"] or 0.0), 2)
+    sold_ct = round(float(s["orig_ct"] or 0.0), 2)
+    sold_billed_ct = round(float(s["bill_ct"] or 0.0), 2)
 
     cursor.execute("SELECT COALESCE(SUM(total_cost),0) AS amt, COALESCE(SUM(total_pcs),0) AS pcs, COALESCE(SUM(polish_carat),0) AS ct FROM kv_inventory WHERE COALESCE(inward_date,'') >= ?", (APP4_NEW_CUTOFF,))
     p = cursor.fetchone()
@@ -1787,6 +1788,8 @@ def get_app4_sell_balance_summary():
         "final_sell_amount": final_sell,
         "total_pcs_sold": sold_pcs,
         "total_ct_sold": sold_ct,
+        "total_billed_ct_sold": sold_billed_ct,
+        "avg_sell_per_ct": round(final_sell / sold_billed_ct) if sold_billed_ct > 0 else 0,
         "avg_sell_rate_pc": round(sell_gross / sold_pcs) if sold_pcs > 0 else 0,
         "labour_value_70": labour_val,
         "sells_below_70": below70,
