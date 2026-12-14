@@ -2072,15 +2072,16 @@
       }).join('');
       const totDebit = totPaid;
 
-      const totSoldCt = Math.max(0, totCt - totRemCt);
+      const totSoldCt = (app4BalSummary && app4BalSummary.total_ct_sold !== undefined) ? Number(app4BalSummary.total_ct_sold || 0) : Math.max(0, totCt - totRemCt);
       const totSoldPcs = Math.max(0, totPcs - totRemPcs);
       const avgCost50 = totCt > 0 ? Math.round(totPur50 / totCt) : 0;
       const remCost50Rounded = Math.round(totRemCost50);
-      const remVal70 = Math.round(totRemVal70);
-      const soldCost50 = Math.max(0, Math.round(totPur50 - totRemCost50));
-      const soldVal70 = Math.max(0, Math.round(totSell70 - totRemVal70));
-      const rem50PerCt = totRemCt > 0 ? Math.round(remCost50Rounded / totRemCt) : 0;
-      const rem70PerCt = totRemCt > 0 ? Math.round(remVal70 / totRemCt) : 0;
+      const effRemCt = (app4BalSummary && app4BalSummary.stock_balance_ct !== undefined) ? Number(app4BalSummary.stock_balance_ct || 0) : totRemCt;
+      const remVal70 = (app4BalSummary && app4BalSummary.balance_stock_value !== undefined) ? Number(app4BalSummary.balance_stock_value || 0) : Math.round(totRemVal70);
+      const soldCost50 = Math.max(0, Math.round(totPur50 - remCost50Rounded));
+      const soldVal70 = (app4BalSummary && app4BalSummary.final_sell_amount !== undefined) ? Number(app4BalSummary.final_sell_amount || 0) : Math.max(0, Math.round(totSell70 - totRemVal70));
+      const rem50PerCt = effRemCt > 0 ? Math.round(remCost50Rounded / effRemCt) : 0;
+      const rem70PerCt = (app4BalSummary && app4BalSummary.stock_value_per_carat !== undefined) ? Number(app4BalSummary.stock_value_per_carat || 0) : (effRemCt > 0 ? Math.round(remVal70 / effRemCt) : 0);
       const mktAvgSoldCt = app4SoldSummary.avg_sold_rate_per_ct || (totSoldCt > 0 ? Math.round(soldVal70 / totSoldCt) : 0);
       const mktSoldNet = app4SoldSummary.sold_net_amount || 0;
 
@@ -2114,7 +2115,7 @@
           <td colspan="2" class="text-right pr-2 uppercase font-black text-xs text-white">
             📦 હાજર સિલક (Closing = Next Opening):
           </td>
-          <td class="font-black text-cyan-300 text-sm">${totRemCt.toFixed(2)} ct</td>
+          <td class="font-black text-cyan-300 text-sm">${effRemCt.toFixed(2)} ct</td>
           <td class="font-bold text-emerald-300 font-sans">@72/62: ₹${rem70PerCt.toLocaleString('en-IN')}/ct<span class="block text-[9px] text-slate-400 font-normal">(stock in hand મૂલ્ય)</span></td>
           <td class="font-black text-slate-300">- <span class="block text-[9px] font-normal">(મિક્સ)</span></td>
           <td class="text-[10px] text-blue-300 font-bold">Next Month C/F</td>
@@ -2662,13 +2663,14 @@
       const aSum = sObj.accounts || {};
 
       const inHand = availableInventory.filter(p => Number(p.remaining_carat ?? p.carats ?? 0) > 0.001 && p.status !== 'Sold');
+      const hasBalSum = (typeof app4BalSummary === 'object' && app4BalSummary && app4BalSummary.stock_balance_ct !== undefined);
       const remPcs = (pSum.stock_pcs !== undefined) ? Number(pSum.stock_pcs || 0) : inHand.reduce((a, p) => a + Number(p.remaining_pcs ?? p.pcs ?? 0), 0);
-      const remCt = (pSum.stock_carats !== undefined) ? Number(pSum.stock_carats || 0) : inHand.reduce((a, p) => a + Number(p.remaining_carat ?? p.carats ?? 0), 0);
-      const stockVal = (pSum.stock_value_at_70 !== undefined) ? Number(pSum.stock_value_at_70 || 0) : inHand.reduce((a, p) => {
+      const remCt = hasBalSum ? Number(app4BalSummary.stock_balance_ct || 0) : ((pSum.stock_carats !== undefined) ? Number(pSum.stock_carats || 0) : inHand.reduce((a, p) => a + Number(p.remaining_carat ?? p.carats ?? 0), 0));
+      const stockVal = hasBalSum ? Number(app4BalSummary.balance_stock_value || 0) : ((pSum.stock_value_at_70 !== undefined) ? Number(pSum.stock_value_at_70 || 0) : inHand.reduce((a, p) => {
         const ct = Number(p.carats || p.polish_carat || 0), rc = Number(p.remaining_carat ?? ct);
         return a + Number(p.sell_costing_70 || p.total_purchase_50 || 0) * (ct > 0 ? rc / ct : 1);
-      }, 0);
-      const perCt = remCt > 0 ? Math.round(stockVal / remCt) : 0;
+      }, 0));
+      const perCt = hasBalSum ? Number(app4BalSummary.stock_value_per_carat || 0) : (remCt > 0 ? Math.round(stockVal / remCt) : 0);
 
       const totAav = (aSum.total_aavak !== undefined) ? Number(aSum.total_aavak || 0) : (globalAavakTotal || 0);
       const totJav = (aSum.total_javak !== undefined) ? Number(aSum.total_javak || 0) : (globalJavakTotal || 0);

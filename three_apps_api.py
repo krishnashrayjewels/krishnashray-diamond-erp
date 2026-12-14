@@ -1772,10 +1772,10 @@ def get_app4_sell_balance_summary():
 
     cursor.execute("SELECT COALESCE(SUM(CASE WHEN COALESCE(lot_type,'') = 'ghat' THEN pcs * 62.0 ELSE pcs * 70.0 END),0) AS lv FROM sales_records WHERE date >= ?", (APP4_NEW_CUTOFF,))
     labour_val = round(float(cursor.fetchone()["lv"] or 0.0))
-    final_sell = round(sell_gross - kharcha)
-    # Dec 7 late Boss rule: purchase value @72/pc (70 se badal ke 72) — kharcha lage to bhi net 70/pc+ rahe.
-    cursor.execute("SELECT total_pcs, labour_cost_per_pc FROM kv_inventory WHERE COALESCE(inward_date,'') >= ?", (APP4_NEW_CUTOFF,))
-    purchase_value_72 = round(sum(int(r["total_pcs"] or 0) * (float(r["labour_cost_per_pc"] or 50.0) + 22.0) for r in cursor.fetchall()))
+    final_sell = round(sell_net - kharcha)
+    # Dec 7 late Boss rule: purchase value @72/pc (total_cost + 22/pc) — kharcha lage to bhi net 70/pc+ rahe.
+    cursor.execute("SELECT total_cost, total_pcs FROM kv_inventory WHERE COALESCE(inward_date,'') >= ?", (APP4_NEW_CUTOFF,))
+    purchase_value_72 = round(sum(float(r["total_cost"] or 0.0) + (int(r["total_pcs"] or 0) * 22.0) for r in cursor.fetchall()))
     stock_bal_ct = round(pur_ct - sold_ct, 2)
     balance_val = round(purchase_value_72 - final_sell)
     per_carat_val = round(balance_val / stock_bal_ct) if stock_bal_ct > 0 else 0
