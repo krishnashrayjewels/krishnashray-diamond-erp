@@ -1566,34 +1566,34 @@
       let rows = '', targetTab = 'purchase';
       if (kind === 'purchase') {
         t.innerText = '💎 કુલ ખરીદી (@ ₹50) — સ્ત્રોત વિગત';
-        const tot = availableInventory.reduce((a, p) => a + Number(p.total_purchase_cost_50 || 0), 0);
+        const tot = availableInventory.reduce((a, p) => a + Number(p.total_purchase_50 || p.total_cost || 0), 0);
         sub.innerText = `${availableInventory.length} લોટ • કુલ ખરીદી મૂલ્ય: ₹${Math.round(tot).toLocaleString('en-IN')}`;
-        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>Lot</th><th>પાર્ટી</th><th>Pcs / Ct</th><th>કુલ @50</th><th>ચૂકવેલ</th></tr></thead><tbody>` +
-          availableInventory.map(p => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(p.date)}</td><td class="text-cyan-300 font-mono">${p.lot_no||'-'}</td><td>${p.party||'-'}</td><td>${p.pieces||0} / ${p.carats||0}ct</td><td class="text-cyan-400 font-bold">₹${Math.round(p.total_purchase_cost_50||0).toLocaleString('en-IN')}</td><td class="text-emerald-400">₹${Math.round(p.paid_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        rows = `<table class="w-full min-w-[540px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">Lot</th><th class="pr-3">પાર્ટી</th><th class="pr-3">Pcs / Ct</th><th class="pr-3">કુલ @50</th><th>ચૂકવેલ</th></tr></thead><tbody>` +
+          availableInventory.map(p => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(p.date || p.inward_date)}</td><td class="pr-3 text-cyan-300 font-mono whitespace-nowrap">${p.lot_no||'-'}</td><td class="pr-3 whitespace-nowrap">${p.party||p.party_name||'-'}</td><td class="pr-3 whitespace-nowrap">${p.pcs||p.total_pcs||0} / ${p.carats||p.polish_carat||0}ct</td><td class="pr-3 text-cyan-400 font-bold whitespace-nowrap">₹${Math.round(p.total_purchase_50||p.total_cost||0).toLocaleString('en-IN')}</td><td class="text-emerald-400 whitespace-nowrap">₹${Math.round(p.paid_amount||p.debit||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
         targetTab = 'purchase';
       } else if (kind === 'stock') {
         t.innerText = '📦 હાજર સ્ટોક મૂલ્ય (@ ₹72/62) — બાકી રહેલા લોટ';
-        const inHand = availableInventory.filter(p => Number(p.remaining_carats ?? p.carats ?? 0) > 0.001 && p.status !== 'Sold');
+        const inHand = availableInventory.filter(p => Number(p.remaining_carat ?? p.carats ?? 0) > 0.001 && p.status !== 'Sold');
         const totVal = inHand.reduce((a, p) => {
-          const ct = Number(p.carats || 0), remCt = Number(p.remaining_carats ?? ct);
+          const ct = Number(p.carats || p.polish_carat || 0), remCt = Number(p.remaining_carat ?? ct);
           const ratio = ct > 0 ? remCt / ct : 1;
-          return a + Number(p.total_sell_cost_70 || 0) * ratio;
+          return a + Number(p.sell_costing_70 || p.total_purchase_50 || 0) * ratio;
         }, 0);
         sub.innerText = `${inHand.length} હાજર લોટ • કુલ સ્ટોક વેલ્યુ: ₹${Math.round(totVal).toLocaleString('en-IN')}`;
-        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>Lot</th><th>પાર્ટી</th><th>બાકી Pcs / Ct</th><th>સ્ટોક વેલ્યુ</th></tr></thead><tbody>` +
+        rows = `<table class="w-full min-w-[540px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">Lot</th><th class="pr-3">પાર્ટી</th><th class="pr-3">બાકી Pcs / Ct</th><th>સ્ટોક વેલ્યુ</th></tr></thead><tbody>` +
           inHand.map(p => {
-            const ct = Number(p.carats || 0), remCt = Number(p.remaining_carats ?? ct), remPcs = Number(p.remaining_pieces ?? p.pieces ?? 0);
-            const val = Number(p.total_sell_cost_70 || 0) * (ct > 0 ? remCt / ct : 1);
-            return `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(p.date)}</td><td class="text-cyan-300 font-mono">${p.lot_no||'-'}</td><td>${p.party||'-'}</td><td>${remPcs} pcs / ${remCt.toFixed(2)}ct</td><td class="text-emerald-400 font-bold">₹${Math.round(val).toLocaleString('en-IN')}</td></tr>`;
+            const ct = Number(p.carats || p.polish_carat || 0), remCt = Number(p.remaining_carat ?? ct), remPcs = Number(p.remaining_pcs ?? p.pcs ?? 0);
+            const val = Number(p.sell_costing_70 || p.total_purchase_50 || 0) * (ct > 0 ? remCt / ct : 1);
+            return `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(p.date || p.inward_date)}</td><td class="pr-3 text-cyan-300 font-mono whitespace-nowrap">${p.lot_no||'-'}</td><td class="pr-3 whitespace-nowrap">${p.party||p.party_name||'-'}</td><td class="pr-3 whitespace-nowrap">${remPcs} pcs / ${remCt.toFixed(2)}ct</td><td class="text-emerald-400 font-bold whitespace-nowrap">₹${Math.round(val).toLocaleString('en-IN')}</td></tr>`;
           }).join('') + `</tbody></table>`;
         targetTab = 'purchase';
       } else if (kind === 'sales') {
-        t.innerText = '💰 કુલ વેચાણ (Sales) — સ્ત્રોત વિગત';
-        const totS = app4Sales.reduce((a, s) => a + Number(s.grand_total || s.gross_amount || 0), 0);
+        t.innerText = '💰 કુલ વેચાણ (Net ચોખ્ખી રકમ) — સ્ત્રોત વિગત';
+        const totS = app4Sales.reduce((a, s) => a + Number(s.net_in_hand_amount ?? ((s.grand_total || s.total_amount || 0) - (s.dalali_amount || 0))), 0);
         const totP = app4Sales.reduce((a, s) => a + Number(s.paid_amount || 0), 0);
-        sub.innerText = `${app4Sales.length} વેચાણ • કુલ: ₹${Math.round(totS).toLocaleString('en-IN')} • જમા: ₹${Math.round(totP).toLocaleString('en-IN')}`;
-        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>પાર્ટી</th><th>Lot</th><th>Ct</th><th>કુલ બિલ</th><th>જમા</th><th>બાકી</th></tr></thead><tbody>` +
-          app4Sales.map(s => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(s.date)}</td><td class="font-bold text-white">${s.customer_party||'-'}</td><td class="text-cyan-300">${s.lot_no||'-'}</td><td>${s.billed_carats||s.carats||0}</td><td>₹${Math.round(s.grand_total||0).toLocaleString('en-IN')}</td><td class="text-emerald-400">₹${Math.round(s.paid_amount||0).toLocaleString('en-IN')}</td><td class="text-amber-400 font-bold">₹${Math.round(s.balance_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        sub.innerText = `${app4Sales.length} વેચાણ • ચોખ્ખી રકમ: ₹${Math.round(totS).toLocaleString('en-IN')} • જમા: ₹${Math.round(totP).toLocaleString('en-IN')}`;
+        rows = `<table class="w-full min-w-[580px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">પાર્ટી</th><th class="pr-3">Lot</th><th class="pr-3">Ct</th><th class="pr-3">ચોખ્ખી રકમ</th><th class="pr-3">જમા</th><th>બાકી</th></tr></thead><tbody>` +
+          app4Sales.map(s => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(s.date)}</td><td class="pr-3 font-bold text-white whitespace-nowrap">${s.customer_party||'-'}</td><td class="pr-3 text-cyan-300 whitespace-nowrap">${s.lot_no||'-'}</td><td class="pr-3 whitespace-nowrap">${s.billed_carats||s.carats||0}</td><td class="pr-3 whitespace-nowrap">₹${Math.round(s.net_in_hand_amount ?? ((s.grand_total||0)-(s.dalali_amount||0))).toLocaleString('en-IN')}</td><td class="pr-3 text-emerald-400 whitespace-nowrap">₹${Math.round(s.paid_amount||0).toLocaleString('en-IN')}</td><td class="text-amber-400 font-bold whitespace-nowrap">₹${Math.round(s.balance_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
         targetTab = 'sell';
       } else if (kind === 'upad') {
         t.innerText = '🧾 કમલેશભાઈ અંગત ઉપાડ — સ્ત્રોત વિગત';
@@ -1892,6 +1892,8 @@
         // Update Daily Tele Bar
         document.getElementById('dailyTelePcsCt').innerText = `${p.stock_pcs || 0} pcs | ${Number(p.stock_carats || 0).toFixed(2)} ct`;
         document.getElementById('dailyTeleVal70').innerText = '₹' + Number(p.stock_value_at_70 || 0).toLocaleString('en-IN');
+        window.app4LastSummary = sum;
+        updateBalanceSummaryCards(sum);
 
         // 2. Purchases (Respecting selected month for Opening Stock C/F view)
         const selMonth = document.getElementById('rolloverMonthSelect') ? document.getElementById('rolloverMonthSelect').value : 'all';
@@ -2633,16 +2635,23 @@
       }
     }
 
-    function updateBalanceSummaryCards() {
-      const inHand = availableInventory.filter(p => Number(p.remaining_carats ?? p.carats ?? 0) > 0.001 && p.status !== 'Sold');
-      const remPcs = inHand.reduce((a, p) => a + Number(p.remaining_pieces ?? p.pieces ?? 0), 0);
-      const remCt = inHand.reduce((a, p) => a + Number(p.remaining_carats ?? p.carats ?? 0), 0);
-      const stockVal = inHand.reduce((a, p) => {
-        const ct = Number(p.carats || 0), rc = Number(p.remaining_carats ?? ct);
-        return a + Number(p.total_sell_cost_70 || 0) * (ct > 0 ? rc / ct : 1);
+    function updateBalanceSummaryCards(sumObj) {
+      const sObj = sumObj || window.app4LastSummary || {};
+      const pSum = sObj.purchases || {};
+      const aSum = sObj.accounts || {};
+
+      const inHand = availableInventory.filter(p => Number(p.remaining_carat ?? p.carats ?? 0) > 0.001 && p.status !== 'Sold');
+      const remPcs = (pSum.stock_pcs !== undefined) ? Number(pSum.stock_pcs || 0) : inHand.reduce((a, p) => a + Number(p.remaining_pcs ?? p.pcs ?? 0), 0);
+      const remCt = (pSum.stock_carats !== undefined) ? Number(pSum.stock_carats || 0) : inHand.reduce((a, p) => a + Number(p.remaining_carat ?? p.carats ?? 0), 0);
+      const stockVal = (pSum.stock_value_at_70 !== undefined) ? Number(pSum.stock_value_at_70 || 0) : inHand.reduce((a, p) => {
+        const ct = Number(p.carats || p.polish_carat || 0), rc = Number(p.remaining_carat ?? ct);
+        return a + Number(p.sell_costing_70 || p.total_purchase_50 || 0) * (ct > 0 ? rc / ct : 1);
       }, 0);
       const perCt = remCt > 0 ? Math.round(stockVal / remCt) : 0;
-      const cashBal = (globalAavakTotal || 0) - (globalJavakTotal || 0);
+
+      const totAav = (aSum.total_aavak !== undefined) ? Number(aSum.total_aavak || 0) : (globalAavakTotal || 0);
+      const totJav = (aSum.total_javak !== undefined) ? Number(aSum.total_javak || 0) : (globalJavakTotal || 0);
+      const cashBal = totAav - totJav;
 
       const elSC = document.getElementById('balStockCarats');
       const elSS = document.getElementById('balStockSub');
@@ -2656,7 +2665,7 @@
         elCH.innerText = (cashBal < 0 ? '-' : '') + '₹' + Math.round(Math.abs(cashBal)).toLocaleString('en-IN');
         elCH.className = 'text-base font-bold mt-1 ' + (cashBal >= 0 ? 'text-emerald-400' : 'text-rose-400');
       }
-      if (elCS) elCS.innerText = `આવક: ₹${Math.round(globalAavakTotal||0).toLocaleString('en-IN')} | જાવક: ₹${Math.round(globalJavakTotal||0).toLocaleString('en-IN')}`;
+      if (elCS) elCS.innerText = `આવક: ₹${Math.round(totAav).toLocaleString('en-IN')} | જાવક: ₹${Math.round(totJav).toLocaleString('en-IN')}`;
       if (elSV) elSV.innerText = '₹' + Math.round(stockVal).toLocaleString('en-IN');
       if (elSP) elSP.innerText = `સરેરાશ પડતર: ₹${perCt.toLocaleString('en-IN')} / ct`;
     }

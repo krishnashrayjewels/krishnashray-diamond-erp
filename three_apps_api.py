@@ -1158,8 +1158,8 @@ def get_app4_summary():
     stock_cost_50 = round(stock_cost_50, 2)
     stock_value_70 = round(stock_value_70, 2)
     
-    # 2. Sales (Use grand_total = actual bill after Less%, before Dalali)
-    cursor.execute("SELECT COUNT(*) as sales_count, SUM(pcs) as sold_pcs, SUM(carats) as sold_carats, SUM(COALESCE(grand_total, total_amount)) as total_sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
+    # 2. Sales (Use net_in_hand_amount = net amount after Less% and Dalali)
+    cursor.execute("SELECT COUNT(*) as sales_count, SUM(pcs) as sold_pcs, SUM(carats) as sold_carats, SUM(COALESCE(net_in_hand_amount, COALESCE(grand_total, total_amount) - COALESCE(dalali_amount, 0))) as total_sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
     sales_stat = cursor.fetchone()
     
     # 3. Aavak (Kamlesh Trading Scope, excluding private_bank personal entries)
