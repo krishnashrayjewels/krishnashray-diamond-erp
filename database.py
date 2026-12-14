@@ -435,7 +435,8 @@ def init_db():
         "ALTER TABLE sales_records ADD COLUMN less_amount REAL DEFAULT 0",
         "ALTER TABLE kv_inventory ADD COLUMN less_pct REAL DEFAULT 0",
         "ALTER TABLE kv_inventory ADD COLUMN dalali_pct REAL DEFAULT 0",
-        "ALTER TABLE kv_inventory ADD COLUMN dalali_amount REAL DEFAULT 0",
+        "ALTER TABLE sales_records ADD COLUMN created_at TIMESTAMP",
+                "ALTER TABLE kv_inventory ADD COLUMN dalali_amount REAL DEFAULT 0",
         "ALTER TABLE karigar_entries ADD COLUMN edit_reason TEXT",
     ]:
         try:

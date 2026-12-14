@@ -320,6 +320,23 @@ def get_app1_lots(month: Optional[str] = None):
     conn.close()
     return {"lots": lots}
 
+def reject_duplicate_save(cursor, table, cols, window_seconds=60, what="entry"):
+    """Dec 14 Boss rule (sab app): 1-min identical-save reject — same values within window = double click."""
+    conds, params = [], []
+    for col, val in cols.items():
+        default = "" if (val is None or isinstance(val, str)) else 0
+        cmp_val = default if val is None else val
+        conds.append("COALESCE(%s, ?) = ?" % col)
+        params.extend([default, cmp_val])
+    cursor.execute(
+        "SELECT id FROM %s WHERE %s AND created_at >= datetime('now', '-%d seconds') LIMIT 1"
+        % (table, " AND ".join(conds), window_seconds),
+        params,
+    )
+    if cursor.fetchone():
+        raise HTTPException(status_code=409, detail="ડુપ્લિકેટ રોક્યું: આ જ %s બરાબર 1 મિનિટની અંદર સેવ થઈ ચૂકી છે (ડબલ ક્લિક લાગે છે). ફરી સેવ કરવાની જરૂર નથી." % what)
+
+
 @router.post("/api/app1/lots")
 def create_app1_lot(req: App1RoughCreate):
     conn = get_db()
@@ -370,6 +387,11 @@ def create_app1_lot(req: App1RoughCreate):
     final_party = req.party_name or req.supplier_party or ("Mahendra Brothers" if l_type == "job_work" else "Market Rough")
     final_broker = req.broker_name or req.broker or ("Jentibhai Bhano" if l_type == "job_work" else "")
 
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    reject_duplicate_save(cursor, "rough_lots", {
+        "date": req.date, "party_name": final_party, "rough_carat": r_ct,
+        "rate": r_rate, "total_rough_amount": total_rough,
+    }, what="લોટ")
     cursor.execute('''
     INSERT INTO rough_lots (
         lot_no, date, party_name, broker_name, rough_carat, rate, chhadti, total_rough_amount,
@@ -483,6 +505,11 @@ def submit_app2_result(lot_id: int, req: App2ResultInput):
     actual_labour = round(req.actual_pcs * (req.actual_labour_rate or 40.0), 2)
     actual_cost_per_ct = round((total_rough + actual_labour) / (req.actual_polish_carat or 1), 2)
     
+    # Dec 14 Boss rule: 1-min duplicate result reject (double-click re-appends notes)
+    _dup = cursor.execute("SELECT id FROM rough_lots WHERE id = ? AND updated_at >= datetime('now', '-60 seconds') AND COALESCE(actual_polish_carat, 0.0) = COALESCE(?, 0.0) AND COALESCE(actual_pcs, 0) = COALESCE(?, 0)", (lot_id, req.actual_polish_carat, req.actual_pcs)).fetchone()
+    if _dup:
+        conn.close()
+        raise HTTPException(status_code=409, detail="ડુપ્લિકેટ રોક્યું: આ લોટનું આ જ રિઝલ્ટ 1 મિનિટની અંદર સેવ થઈ ચૂક્યું છે (ડબલ ક્લિક લાગે છે).")
     cursor.execute('''
     UPDATE rough_lots
     SET actual_polish_carat = ?, actual_pcs = ?, actual_ghat_pct = ?,
@@ -527,6 +554,11 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
     rough_share = round(total_rough / pcs, 2) if pcs > 0 else 0
     total_cost = round(total_rough + (pcs * lab_pc), 2)
     
+    # Dec 14 Boss rule: 1-min duplicate sell reject (double-click)
+    _sold_dup = cursor.execute("SELECT id FROM rough_lots WHERE id = ? AND COALESCE(sold_status, 'available') = 'sold' AND updated_at >= datetime('now', '-60 seconds')", (lot_id,)).fetchone()
+    if _sold_dup:
+        conn.close()
+        raise HTTPException(status_code=409, detail="ડુપ્લિકેટ રોક્યું: આ જ લોટ 1 મિનિટની અંદર પહેલેથી સેલ થઈ ગયો છે (ડબલ ક્લિક લાગે છે).")
     # 1. Update rough_lots sold_status & status
     cursor.execute('''
     UPDATE rough_lots
@@ -735,6 +767,11 @@ def create_app2_account_entry(req: App2AccountEntry):
     cursor = conn.cursor()
     month_year = req.date[:7]
     
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    reject_duplicate_save(cursor, "rojmel", {
+        "date": req.date, "type": req.type, "party_name": req.party_name or (f"{req.partner_name} Upad" if req.partner_name else req.type),
+        "partner_name": req.partner_name or "", "category": req.category or req.type, "amount": req.amount,
+    }, what="એકાઉન્ટ એન્ટ્રી")
     cursor.execute('''
     INSERT INTO rojmel (date, month_year, type, party_name, partner_name, category, amount, location, notes, app_scope, created_by)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'factory', ?)
@@ -918,7 +955,6 @@ def create_app3_entry(req: App3KarigarEntry):
     
     return {"status": "success", "id": entry_id, "balance": balance}
 
-@router.post("/api/app3/pay")
 @router.delete("/api/app3/entries/{entry_id}")
 def delete_app3_karigar_entry(entry_id: int):
     """Dec 14 Boss rule: App 3 karigar entry delete — ONLY on Kamlesh's explicit order (via Fo)."""
@@ -938,6 +974,7 @@ def delete_app3_karigar_entry(entry_id: int):
             "deleted": {"id": row[0], "date": row[1], "karigar_name": row[2], "process_type": row[3],
                         "pcs": row[4], "amount": row[5], "paid_amount": row[6], "balance": row[7]}}
 
+@router.post("/api/app3/pay")
 @router.post("/api/app3/karigars/pay")
 def pay_app3_karigar(req: App3KarigarPayment):
     conn = get_db()
@@ -1303,6 +1340,11 @@ def create_app4_purchase(req: App4PurchaseCreate):
     pay_st = "paid" if bal_amt <= 1 else ("partial" if paid_now > 0 else "unpaid")
     party_clean = req.party_name or "Market Supplier"
     
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    reject_duplicate_save(cursor, "kv_inventory", {
+        "lot_no": req.lot_no, "inward_date": req.date, "total_pcs": req.pcs,
+        "polish_carat": req.carats, "total_cost": total_cost, "party_name": party_clean,
+    }, what="ખરીદી")
     cursor.execute("""
         INSERT INTO kv_inventory (
             lot_no, inward_date, month_year, total_pcs, polish_carat, less_pct, dalali_pct, dalali_amount,
@@ -1429,6 +1471,11 @@ def create_app4_sale(req: App4SaleCreate):
     except Exception:
         due_date = req.date
         
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    reject_duplicate_save(cursor, "sales_records", {
+        "date": req.date, "customer_party": req.customer_party, "pcs": pcs,
+        "carats": orig_ct, "total_amount": total_amount, "grand_total": grand_total,
+    }, what="વેચાણ")
     cursor.execute("""
         INSERT INTO sales_records (
             sale_type, invoice_no, lot_no, inventory_id, date, month_year,
@@ -1436,14 +1483,14 @@ def create_app4_sale(req: App4SaleCreate):
             total_amount, grand_total, terms_days, due_date,
             paid_amount, balance_amount, payment_status, notes, created_by,
             original_carats, billed_carats, tip_kapat_carats, dalali_pct, dalali_amount, less_pct, less_amount,
-            net_in_hand_amount, actual_rate_per_carat, customer_mobile, packet_marking
+            net_in_hand_amount, actual_rate_per_carat, customer_mobile, packet_marking, created_at
         ) VALUES (
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
             0.0, ?, 'unpaid', ?, ?,
             ?, ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?
+            ?, ?, ?, ?, CURRENT_TIMESTAMP
         )
     """, (
         req.sale_type or "cash_memo", f"SALE-{datetime.now().strftime('%m%d%H%M%S')}",
@@ -1551,6 +1598,11 @@ def create_app4_aavak(req: App4AavakCreate):
     month_year = req.date[:7]
     cat_code = "uchhina_aavak" if "uchhina" in req.category.lower() else ("investment" if "invest" in req.category.lower() else "party_payment")
     
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    reject_duplicate_save(cursor, "rojmel", {
+        "date": req.date, "type": "aavak", "party_name": req.party_name,
+        "category": cat_code, "amount": req.amount,
+    }, what="આવક")
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
         VALUES (?, ?, 'aavak', ?, ?, ?, ?, ?, 'kamlesh', ?)
@@ -1647,6 +1699,11 @@ def create_app4_javak(req: App4JavakCreate):
         partner = ""
         
     stored_amount = -abs(req.amount) if (typ == "upad" and "vapris" in cat_lower) else req.amount
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    reject_duplicate_save(cursor, "rojmel", {
+        "date": req.date, "type": typ, "party_name": req.party_name,
+        "category": cat_code, "amount": stored_amount,
+    }, what="જવક")
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, partner_name, location, notes, app_scope, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'kamlesh', ?)
@@ -1760,6 +1817,10 @@ def get_portfolio_assets():
 def create_portfolio_asset(req: FixedAssetCreate):
     conn = get_db()
     cursor = conn.cursor()
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    reject_duplicate_save(cursor, "fixed_assets", {
+        "date": req.date, "asset_name": req.asset_name, "category": req.category, "amount": req.amount,
+    }, what="એસેટ")
     cursor.execute("""
         INSERT INTO fixed_assets (date, asset_name, category, amount, location, notes, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -2650,6 +2711,11 @@ def pay_app4_purchase(inv_id: int, req: PurchasePayReq):
 
     # 1. Auto-write to App 4 Javak (Kamlesh)
     note_txt = f"Purchase Partial Payment: Lot {lot_no} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
+    # Dec 14 Boss rule: 1-min duplicate payment reject (sab app)
+    reject_duplicate_save(cursor, "rojmel", {
+        "date": req.date, "type": "javak", "party_name": party,
+        "category": "payment_to_party", "amount": req.amount, "ref_id": inv_id,
+    }, what="પેમેન્ટ")
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
         VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, ?, 'kamlesh', 'purchase_payment', ?, ?)
@@ -2769,6 +2835,11 @@ def create_app4_shailesh_payment(req: ShaileshPaymentReq):
             party = r.get("party_name") or "Factory (Shailesh)"
             month_year = part.date[:7]
             note_txt = f"Purchase Partial Payment: Lot {lot_no} ({part.payment_mode})" + (f" - {part.notes}" if part.notes else "")
+            # Dec 14 Boss rule: 1-min duplicate part-payment reject (sab app)
+            reject_duplicate_save(cursor, "rojmel", {
+                "date": part.date, "type": "javak", "party_name": party,
+                "category": "payment_to_party", "amount": pay, "ref_id": r["id"],
+            }, what="શૈલેશ પેમેન્ટ")
             cursor.execute("""INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
                 VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, ?, 'kamlesh', 'purchase_payment', ?, ?)""",
                 (part.date, month_year, party, pay, 'surat_safe', note_txt, r["id"], req.user_name))
@@ -2827,6 +2898,11 @@ def pay_rough_lot(lot_id: int, req: RoughPayReq):
 
     # Auto-write to App 2 Factory Cashbook as Javak (Rough Payment)
     note_txt = f"રફ ખરીદી પેમેન્ટ: Lot {lot_no} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
+    # Dec 14 Boss rule: 1-min duplicate payment reject (sab app)
+    reject_duplicate_save(cursor, "rojmel", {
+        "date": req.date, "type": "javak", "party_name": party,
+        "category": "rough_payment", "amount": req.amount, "ref_id": lot_id,
+    }, what="લોટ પેમેન્ટ")
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
         VALUES (?, ?, 'javak', ?, 'rough_payment', ?, ?, ?, 'factory', 'rough_payment', ?, ?)
@@ -2877,6 +2953,11 @@ def receive_sale_payment(sale_id: int, req: SaleReceiveReq):
 
     # Auto-write to App 4 Aavak (Kamlesh)
     note_txt = f"વેચાણ પેમેન્ટ જમા: {marking} ({req.payment_mode})" + (f" - {req.notes}" if req.notes else "")
+    # Dec 14 Boss rule: 1-min duplicate receipt reject (sab app)
+    reject_duplicate_save(cursor, "rojmel", {
+        "date": req.date, "type": "aavak", "party_name": party,
+        "category": "party_payment", "amount": req.amount, "ref_id": sale_id,
+    }, what="રસીદ")
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
         VALUES (?, ?, 'aavak', ?, 'party_payment', ?, ?, ?, 'kamlesh', 'sale_receipt', ?, ?)
@@ -3030,6 +3111,11 @@ def record_safe_cash(req: SafeCashReq):
         if from_s == to_s:
             conn.close()
             raise HTTPException(status_code=400, detail="From and To safes must be different")
+        # Dec 14 Boss rule: 1-min duplicate reject (sab app)
+        reject_duplicate_save(cursor, "rojmel", {
+            "date": req.date, "type": "javak", "party_name": f"Transfer to {to_s}",
+            "category": "safe_transfer_out", "amount": req.amount,
+        }, what="સેફ ટ્રાન્સફર")
         # Out from from_s
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
@@ -3042,12 +3128,20 @@ def record_safe_cash(req: SafeCashReq):
         """, (req.date, month_year, f"Received from {from_s}", req.amount, to_s, req.notes or f"Safe Transfer: {from_s} -> {to_s}", req.user_name))
     elif req.action == "deposit":
         to_s = req.to_safe or "navsari_safe"
+        reject_duplicate_save(cursor, "rojmel", {
+            "date": req.date, "type": "aavak", "party_name": f"Cash Deposit ({to_s})",
+            "category": "safe_deposit", "amount": req.amount,
+        }, what="સેફ જમા")
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
             VALUES (?, ?, 'aavak', ?, 'safe_deposit', ?, ?, ?, 'kamlesh', ?)
         """, (req.date, month_year, f"Cash Deposit ({to_s})", req.amount, to_s, req.notes or f"Safe Cash Added to {to_s}", req.user_name))
     else:
         from_s = req.from_safe or "navsari_safe"
+        reject_duplicate_save(cursor, "rojmel", {
+            "date": req.date, "type": "javak", "party_name": f"Cash Withdraw ({from_s})",
+            "category": "safe_withdraw", "amount": req.amount,
+        }, what="સેફ ઉપાડ")
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
             VALUES (?, ?, 'javak', ?, 'safe_withdraw', ?, ?, ?, 'kamlesh', ?)
@@ -3126,7 +3220,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-14-dupguard1min", "note": "app3: sudharo+reason live; double-click guard 1-min (entry+upad); karigar entry delete endpoint (Boss order only)"}
+    return {"version": "erp-2026-12-14-alldupguard", "note": "1-min duplicate-save reject in ALL apps (app1 lot, app2 result/sell/account, app4 purchase/sell/aavak/javak/payments/memo, app5 bills, portfolio assets/safe-cash); app3 sudharo+reason+delete"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
@@ -3211,6 +3305,11 @@ def issue_app4_memo(req: App4MemoIssueReq):
             new_cts = max(0.0, round((inv["remaining_carat"] or 0.0) - req.carats, 2))
             cursor.execute("UPDATE kv_inventory SET remaining_pcs = ?, remaining_carat = ? WHERE id = ?", (new_pcs, new_cts, req.inventory_id))
             
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    reject_duplicate_save(cursor, "jangad_memo", {
+        "date": req.date, "party_name": req.party_name, "inventory_id": req.inventory_id,
+        "pcs": req.pcs, "carats": req.carats, "est_rate": req.est_rate,
+    }, what="મેમો")
     cursor.execute("""
         INSERT INTO jangad_memo (
             memo_no, date, party_name, party_mobile, broker_name, broker_mobile,
@@ -4197,6 +4296,14 @@ def _app5_invoice_from_req(req: App5InvoiceCreate):
         cols[f] = getattr(req, f) if getattr(req, f) is not None else ""
     keys = ", ".join(cols.keys())
     qs = ", ".join(["?"] * len(cols))
+    # Dec 14 Boss rule: 1-min duplicate save reject (sab app; app5 created_at LOCAL time)
+    _dup5 = cur.execute(
+        "SELECT id FROM app5_invoices WHERE COALESCE(buyer_name, '') = ? AND COALESCE(consignee_name, '') = ? AND COALESCE(invoice_date, '') = ? AND COALESCE(totals_json, '') = ? AND created_at >= datetime('now', 'localtime', '-60 seconds') LIMIT 1",
+        ((cols.get("buyer_name") or ""), (cols.get("consignee_name") or ""), (cols.get("invoice_date") or ""), (cols.get("totals_json") or "")),
+    ).fetchone()
+    if _dup5:
+        conn.close()
+        raise HTTPException(status_code=409, detail="ડુપ્લિકેટ રોક્યું: આ જ બિલ 1 મિનિટની અંદર સેવ થઈ ચૂક્યું છે (ડબલ ક્લિક લાગે છે).")
     cur.execute("INSERT INTO app5_invoices (%s) VALUES (%s)" % (keys, qs), tuple(cols.values()))
     inv_id = cur.lastrowid
     conn.commit()
