@@ -97,18 +97,18 @@
 
     <!-- KPI STATS CARDS -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
-      <div class="glass-card p-3 rounded-xl border border-slate-800">
-        <span class="text-slate-400 text-[11px]">કુલ ખરીદી (@ ₹50)</span>
+      <div onclick="openApp4KpiSource('purchase')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-cyan-500/60 hover:bg-cyan-950/20 cursor-pointer transition">
+        <span class="text-slate-400 text-[11px]">કુલ ખરીદી (@ ₹50) 🔍</span>
         <p id="kpiPurchase50" class="text-lg font-bold text-cyan-400 mt-0.5">₹0</p>
         <span id="kpiPurchaseSub" class="text-[10px] text-slate-400">0 Lots | 0 pcs</span>
       </div>
-      <div class="glass-card p-3 rounded-xl border border-slate-800">
-        <span class="text-slate-400 text-[11px]">હાજર સ્ટોક મૂલ્ય (@ ₹72/62)</span>
+      <div onclick="openApp4KpiSource('stock')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-emerald-500/60 hover:bg-emerald-950/20 cursor-pointer transition">
+        <span class="text-slate-400 text-[11px]">હાજર સ્ટોક મૂલ્ય (@ ₹72/62) 🔍</span>
         <p id="kpiStock70" class="text-lg font-bold text-emerald-400 mt-0.5">₹0</p>
         <span id="kpiStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
       </div>
-      <div class="glass-card p-3 rounded-xl border border-slate-800">
-        <span class="text-slate-400 text-[11px]">કુલ વેચાણ (Sales)</span>
+      <div onclick="openApp4KpiSource('sales')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-slate-500 hover:bg-slate-800/40 cursor-pointer transition">
+        <span class="text-slate-400 text-[11px]">કુલ વેચાણ (Sales) 🔍</span>
         <p id="kpiTotalSales" class="text-lg font-bold text-white mt-0.5">₹0</p>
         <span id="kpiSalesSub" class="text-[10px] text-slate-400">જમા: ₹0</span>
       </div>
@@ -117,8 +117,8 @@
         <p id="kpiPendingUgharani" class="text-lg font-bold text-amber-400 mt-0.5">₹0</p>
         <span class="text-[10px] text-amber-300/90">ક્લિક કરો: પાકેલ ઉઘરાણી ક્રમવાર →</span>
       </div>
-      <div class="glass-card p-3 rounded-xl border border-slate-800 col-span-2 lg:col-span-1">
-        <span class="text-slate-400 text-[11px]">કમલેશભાઈ અંગત ઉપાડ</span>
+      <div onclick="openApp4KpiSource('upad')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-purple-500/60 hover:bg-purple-950/20 cursor-pointer transition col-span-2 lg:col-span-1">
+        <span class="text-slate-400 text-[11px]">કમલેશભાઈ અંગત ઉપાડ 🔍</span>
         <p id="kpiKamleshUpad" class="text-lg font-bold text-purple-400 mt-0.5">₹0</p>
         <span class="text-[10px] text-slate-400">અંગત ઉપાડ (No Partners)</span>
       </div>
@@ -150,36 +150,36 @@
 
       <!-- 4 Monthly Rollover Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div onclick="openApp4KpiSource('stock')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-cyan-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>ઓપનિંગ સ્ટોક (@ ₹72/62 પડતર)</span>
+            <span>ઓપનિંગ સ્ટોક (@ ₹72/62 પડતર) 🔍</span>
             <span class="text-[10px] text-blue-400 font-semibold">C/F IN</span>
           </div>
           <p id="rollOpStockVal" class="text-base font-bold text-cyan-400 mt-1">₹0</p>
           <span id="rollOpStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
         </div>
 
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div onclick="openApp4KpiSource('aavak')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-emerald-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>ઓપનિંગ રોકડ (Opening Cash)</span>
+            <span>ઓપનિંગ રોકડ (Opening Cash) 🔍</span>
             <span class="text-[10px] text-emerald-400 font-semibold">CASH IN</span>
           </div>
           <p id="rollOpCash" class="text-base font-bold text-emerald-400 mt-1">₹0</p>
           <span class="text-[10px] text-slate-400">પાછલા મહિનાની બાકી સિલક</span>
         </div>
 
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div onclick="openApp4KpiSource('stock')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-amber-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>આખર સ્ટોક (@ ₹72/62 પડતર)</span>
+            <span>આખર સ્ટોક (@ ₹72/62 પડતર) 🔍</span>
             <span class="text-[10px] text-amber-400 font-semibold">C/F NEXT</span>
           </div>
           <p id="rollClStockVal" class="text-base font-bold text-amber-400 mt-1">₹0</p>
           <span id="rollClStockSub" class="text-[10px] text-slate-400">0 pcs | 0.00 ct</span>
         </div>
 
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div onclick="openApp4KpiSource('cashflow')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-purple-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>આખર રોકડ (Closing Cash)</span>
+            <span>આખર રોકડ (Closing Cash) 🔍</span>
             <span class="text-[10px] text-purple-400 font-semibold">CLOSING</span>
           </div>
           <p id="rollClCash" class="text-base font-bold text-purple-400 mt-1">₹0</p>
@@ -1542,12 +1542,89 @@
     </div>
   </div>
 
+  <!-- KPI SOURCE BREAKDOWN MODAL -->
+  <div id="kpiSourceModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between p-4 border-b border-slate-800">
+        <div>
+          <h3 id="kpiSourceTitle" class="font-bold text-white text-sm">વિગતવાર સ્ત્રોત (Source Breakdown)</h3>
+          <p id="kpiSourceSub" class="text-[11px] text-slate-400 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="kpiSourceJumpBtn" type="button" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold">ટેબ ખોલો →</button>
+          <button type="button" onclick="document.getElementById('kpiSourceModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold">✖</button>
+        </div>
+      </div>
+      <div id="kpiSourceBody" class="p-4 overflow-y-auto text-xs space-y-2"></div>
+    </div>
+  </div>
+
   <!-- ========================================== -->
   <!-- JAVASCRIPT LOGIC                           -->
   <!-- ========================================== -->
   <script>
 
   function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
+    function openApp4KpiSource(kind) {
+      const m = document.getElementById('kpiSourceModal');
+      const t = document.getElementById('kpiSourceTitle');
+      const sub = document.getElementById('kpiSourceSub');
+      const body = document.getElementById('kpiSourceBody');
+      const jump = document.getElementById('kpiSourceJumpBtn');
+      let rows = '', targetTab = 'purchase';
+      if (kind === 'purchase') {
+        t.innerText = '💎 કુલ ખરીદી (@ ₹50) — સ્ત્રોત વિગત';
+        const tot = availableInventory.reduce((a, p) => a + Number(p.total_purchase_cost_50 || 0), 0);
+        sub.innerText = `${availableInventory.length} લોટ • કુલ ખરીદી મૂલ્ય: ₹${Math.round(tot).toLocaleString('en-IN')}`;
+        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>Lot</th><th>પાર્ટી</th><th>Pcs / Ct</th><th>કુલ @50</th><th>ચૂકવેલ</th></tr></thead><tbody>` +
+          availableInventory.map(p => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(p.date)}</td><td class="text-cyan-300 font-mono">${p.lot_no||'-'}</td><td>${p.party||'-'}</td><td>${p.pieces||0} / ${p.carats||0}ct</td><td class="text-cyan-400 font-bold">₹${Math.round(p.total_purchase_cost_50||0).toLocaleString('en-IN')}</td><td class="text-emerald-400">₹${Math.round(p.paid_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        targetTab = 'purchase';
+      } else if (kind === 'stock') {
+        t.innerText = '📦 હાજર સ્ટોક મૂલ્ય (@ ₹72/62) — બાકી રહેલા લોટ';
+        const inHand = availableInventory.filter(p => Number(p.remaining_carats ?? p.carats ?? 0) > 0.001 && p.status !== 'Sold');
+        const totVal = inHand.reduce((a, p) => {
+          const ct = Number(p.carats || 0), remCt = Number(p.remaining_carats ?? ct);
+          const ratio = ct > 0 ? remCt / ct : 1;
+          return a + Number(p.total_sell_cost_70 || 0) * ratio;
+        }, 0);
+        sub.innerText = `${inHand.length} હાજર લોટ • કુલ સ્ટોક વેલ્યુ: ₹${Math.round(totVal).toLocaleString('en-IN')}`;
+        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>Lot</th><th>પાર્ટી</th><th>બાકી Pcs / Ct</th><th>સ્ટોક વેલ્યુ</th></tr></thead><tbody>` +
+          inHand.map(p => {
+            const ct = Number(p.carats || 0), remCt = Number(p.remaining_carats ?? ct), remPcs = Number(p.remaining_pieces ?? p.pieces ?? 0);
+            const val = Number(p.total_sell_cost_70 || 0) * (ct > 0 ? remCt / ct : 1);
+            return `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(p.date)}</td><td class="text-cyan-300 font-mono">${p.lot_no||'-'}</td><td>${p.party||'-'}</td><td>${remPcs} pcs / ${remCt.toFixed(2)}ct</td><td class="text-emerald-400 font-bold">₹${Math.round(val).toLocaleString('en-IN')}</td></tr>`;
+          }).join('') + `</tbody></table>`;
+        targetTab = 'purchase';
+      } else if (kind === 'sales') {
+        t.innerText = '💰 કુલ વેચાણ (Sales) — સ્ત્રોત વિગત';
+        const totS = app4Sales.reduce((a, s) => a + Number(s.grand_total || s.gross_amount || 0), 0);
+        const totP = app4Sales.reduce((a, s) => a + Number(s.paid_amount || 0), 0);
+        sub.innerText = `${app4Sales.length} વેચાણ • કુલ: ₹${Math.round(totS).toLocaleString('en-IN')} • જમા: ₹${Math.round(totP).toLocaleString('en-IN')}`;
+        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>પાર્ટી</th><th>Lot</th><th>Ct</th><th>કુલ બિલ</th><th>જમા</th><th>બાકી</th></tr></thead><tbody>` +
+          app4Sales.map(s => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(s.date)}</td><td class="font-bold text-white">${s.customer_party||'-'}</td><td class="text-cyan-300">${s.lot_no||'-'}</td><td>${s.billed_carats||s.carats||0}</td><td>₹${Math.round(s.grand_total||0).toLocaleString('en-IN')}</td><td class="text-emerald-400">₹${Math.round(s.paid_amount||0).toLocaleString('en-IN')}</td><td class="text-amber-400 font-bold">₹${Math.round(s.balance_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        targetTab = 'sell';
+      } else if (kind === 'upad') {
+        t.innerText = '🧾 કમલેશભાઈ અંગત ઉપાડ — સ્ત્રોત વિગત';
+        const upads = app4Javak.filter(j => (j.category||'').includes('ઉપાડ') || (j.description||'').toLowerCase().includes('upad'));
+        const totU = upads.reduce((a, j) => a + Number(j.amount || 0), 0);
+        sub.innerText = `${upads.length} એન્ટ્રી • કુલ ઉપાડ: ₹${Math.round(totU).toLocaleString('en-IN')}`;
+        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>કેટેગરી</th><th>વિગત</th><th class="text-right">રકમ</th></tr></thead><tbody>` +
+          upads.map(j => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(j.date)}</td><td class="text-purple-300">${j.category||'-'}</td><td>${j.description||'-'}</td><td class="text-right text-purple-400 font-bold">₹${Math.round(j.amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        targetTab = 'javak';
+      } else if (kind === 'aavak' || kind === 'cashflow') {
+        t.innerText = kind === 'aavak' ? '📥 આવક અને ઓપનિંગ રોકડ સ્ત્રોત' : '💸 રોકડ પ્રવાહ (Aavak vs Javak)';
+        const totA = app4Aavak.reduce((a, x) => a + Number(x.amount || 0), 0);
+        const totJ = app4Javak.reduce((a, x) => a + Number(x.amount || 0), 0);
+        sub.innerText = `કુલ આવક: ₹${Math.round(totA).toLocaleString('en-IN')} (${app4Aavak.length}) • કુલ જાવક: ₹${Math.round(totJ).toLocaleString('en-IN')} (${app4Javak.length})`;
+        const list = (kind === 'aavak' ? app4Aavak : app4Javak.slice(0, 25));
+        rows = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>કેટેગરી</th><th>વિગત</th><th class="text-right">રકમ</th></tr></thead><tbody>` +
+          list.map(x => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(x.date)}</td><td>${x.category||'-'}</td><td>${x.description||'-'}</td><td class="text-right font-bold">₹${Math.round(x.amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        targetTab = kind === 'aavak' ? 'aavak' : 'javak';
+      }
+      body.innerHTML = rows || '<p class="text-slate-400">કોઈ એન્ટ્રી નથી.</p>';
+      jump.onclick = () => { m.classList.add('hidden'); switchApp4Tab(targetTab); };
+      m.classList.remove('hidden');
+    }
     let currentApp4Tab = 'purchase';
     let availableInventory = [];
     let app4Sales = [];

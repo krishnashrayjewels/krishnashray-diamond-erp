@@ -114,36 +114,36 @@
 
       <!-- 4 Monthly Carry Forward Summary Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div onclick="openApp3KpiSource('opening')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-cyan-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>શરૂઆતની બાકી (Opening Pending)</span>
+            <span>શરૂઆતની બાકી (Opening Pending) 🔍</span>
             <span class="text-[10px] text-cyan-400 font-semibold">C/F IN</span>
           </div>
           <p id="statOpeningPending" class="text-base font-bold text-cyan-400 mt-1">₹0</p>
           <span class="text-[10px] text-slate-400">પાછલા મહિનાની બાકી મજૂરી</span>
         </div>
 
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div onclick="openApp3KpiSource('work')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-slate-500 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>આ મહિનાનું કામ (Month Work)</span>
+            <span>આ મહિનાનું કામ (Month Work) 🔍</span>
             <span class="text-[10px] text-white font-semibold">TOTAL WORK</span>
           </div>
           <p id="statTotalWork" class="text-base font-bold text-white mt-1">₹0</p>
           <span class="text-[10px] text-slate-400">કુલ કારીગરોનું કામ</span>
         </div>
 
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div onclick="openApp3KpiSource('paid')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-emerald-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>આ મહિનાની ચૂકવણી (Month Paid)</span>
+            <span>આ મહિનાની ચૂકવણી (Month Paid) 🔍</span>
             <span class="text-[10px] text-emerald-400 font-semibold">PAID</span>
           </div>
           <p id="statTotalPaid" class="text-base font-bold text-emerald-400 mt-1">₹0</p>
           <span class="text-[10px] text-slate-400">કારીગર ઉપાડ / રોકડ</span>
         </div>
 
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div onclick="openApp3KpiSource('pending')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-rose-500/60 cursor-pointer transition">
           <div class="flex items-center justify-between text-slate-400">
-            <span>આખર બાકી મજૂરી (Closing Balance)</span>
+            <span>આખર બાકી મજૂરી (Closing Balance) 🔍</span>
             <span class="text-[10px] text-rose-400 font-semibold">C/F NEXT</span>
           </div>
           <p id="statTotalPending" class="text-base font-bold text-rose-400 mt-1">₹0</p>
@@ -497,8 +497,38 @@
     </div>
   </div>
 
+  <div id="kpiSourceModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between p-4 border-b border-slate-800">
+        <div>
+          <h3 id="kpiSourceTitle" class="font-bold text-white text-sm">કારીગર હિસાબ સ્ત્રોત</h3>
+          <p id="kpiSourceSub" class="text-[11px] text-slate-400 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="document.getElementById('kpiSourceModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold">✖</button>
+      </div>
+      <div id="kpiSourceBody" class="p-4 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
   <script>
 
+  function openApp3KpiSource(kind) {
+    const m = document.getElementById('kpiSourceModal');
+    const t = document.getElementById('kpiSourceTitle');
+    const sub = document.getElementById('kpiSourceSub');
+    const body = document.getElementById('kpiSourceBody');
+    const titles = {
+      opening: '📥 શરૂઆતની બાકી — કારીગર મુજબ વિગત',
+      work: '🛠️ આ મહિનાનું કામ — કારીગર મુજબ વિગત',
+      paid: '💵 આ મહિનાની ચૂકવણી — કારીગર મુજબ વિગત',
+      pending: '📌 આખર બાકી મજૂરી — કારીગર મુજબ વિગત'
+    };
+    t.innerText = titles[kind] || 'કારીગર વિગત';
+    sub.innerText = `${app3Karigars.length} કારીગરો`;
+    body.innerHTML = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">કારીગર</th><th>કામ</th><th>ચૂકવણી</th><th class="text-right">બાકી</th></tr></thead><tbody>` +
+      app3Karigars.map(k => `<tr class="border-b border-slate-800/60"><td class="py-1.5 font-bold text-white">${k.name||'-'}</td><td>₹${Math.round(k.total_earned||k.month_work||0).toLocaleString('en-IN')}</td><td class="text-emerald-400">₹${Math.round(k.total_paid||k.month_paid||0).toLocaleString('en-IN')}</td><td class="text-right text-rose-400 font-bold">₹${Math.round(k.balance_pending||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+    m.classList.remove('hidden');
+  }
   function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
     function scrollBox(id, px) { const el = document.getElementById(id); if (el) el.scrollBy({ left: px, behavior: 'smooth' }); }
     function scrollBoxV(id, px) { const el = document.getElementById(id); if (el) el.scrollBy({ top: px, behavior: 'smooth' }); }

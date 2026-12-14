@@ -102,20 +102,20 @@
 
       <!-- KPI STATS -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-        <div class="glass-card p-3 rounded-xl border border-slate-800">
-          <span class="text-slate-400 text-[11px]">Total Lots</span>
+        <div onclick="openApp2KpiSource('all_lots')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-slate-500 cursor-pointer transition">
+          <span class="text-slate-400 text-[11px]">Total Lots 🔍</span>
           <p id="statApp2Lots" class="text-lg font-bold text-white mt-0.5">0</p>
         </div>
-        <div class="glass-card p-3 rounded-xl border border-slate-800">
-          <span class="text-slate-400 text-[11px]">Ready Polish Pieces</span>
+        <div onclick="openApp2KpiSource('ready_pcs')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-emerald-500/60 cursor-pointer transition">
+          <span class="text-slate-400 text-[11px]">Ready Polish Pieces 🔍</span>
           <p id="statApp2ReadyPcs" class="text-lg font-bold text-emerald-400 mt-0.5">0 pcs</p>
         </div>
-        <div class="glass-card p-3 rounded-xl border border-slate-800">
-          <span class="text-slate-400 text-[11px]">Sold to Kamlesh (@ ₹50)</span>
+        <div onclick="openApp2KpiSource('sold_lots')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-cyan-500/60 cursor-pointer transition">
+          <span class="text-slate-400 text-[11px]">Sold to Kamlesh (@ ₹50) 🔍</span>
           <p id="statApp2SoldLots" class="text-lg font-bold text-cyan-400 mt-0.5">0 lots</p>
         </div>
-        <div class="glass-card p-3 rounded-xl border border-slate-800">
-          <span class="text-slate-400 text-[11px]">Available to Sell</span>
+        <div onclick="openApp2KpiSource('avail_lots')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-amber-500/60 cursor-pointer transition">
+          <span class="text-slate-400 text-[11px]">Available to Sell 🔍</span>
           <p id="statApp2AvailLots" class="text-lg font-bold text-amber-400 mt-0.5">0 lots</p>
         </div>
       </div>
@@ -215,36 +215,36 @@
 
         <!-- 4 Monthly Carry Forward Summary Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div onclick="openApp2KpiSource('acc_aavak')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-cyan-500/60 cursor-pointer transition">
             <div class="flex items-center justify-between text-slate-400">
-              <span>શરૂઆતની સિલક (Opening Cash)</span>
+              <span>શરૂઆતની સિલક (Opening Cash) 🔍</span>
               <span class="text-[10px] text-emerald-400 font-semibold">C/F IN</span>
             </div>
             <p id="statAccOpeningCash" class="text-base font-bold text-cyan-400 mt-1">₹0</p>
             <span class="text-[10px] text-slate-400">પાછલા મહિનાની બાકી સિલક</span>
           </div>
 
-          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div onclick="openApp2KpiSource('acc_aavak')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-emerald-500/60 cursor-pointer transition">
             <div class="flex items-center justify-between text-slate-400">
-              <span>આ મહિનાની આવક (Aavak)</span>
+              <span>આ મહિનાની આવક (Aavak) 🔍</span>
               <span class="text-[10px] text-emerald-400 font-semibold">CREDIT</span>
             </div>
             <p id="statAccMonthAavak" class="text-base font-bold text-emerald-400 mt-1">₹0</p>
             <span class="text-[10px] text-slate-400">ઉછીના + જમા થયેલ</span>
           </div>
 
-          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div onclick="openApp2KpiSource('acc_javak')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-rose-500/60 cursor-pointer transition">
             <div class="flex items-center justify-between text-slate-400">
-              <span>આ મહિનાની જાવક (Javak)</span>
+              <span>આ મહિનાની જાવક (Javak) 🔍</span>
               <span class="text-[10px] text-rose-400 font-semibold">DEBIT</span>
             </div>
             <p id="statAccMonthJavak" class="text-base font-bold text-rose-400 mt-1">₹0</p>
             <span class="text-[10px] text-slate-400">ઉપાડ + ખર્ચ + પગાર</span>
           </div>
 
-          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+          <div onclick="openApp2KpiSource('acc_all')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-purple-500/60 cursor-pointer transition">
             <div class="flex items-center justify-between text-slate-400">
-              <span>આખર રોકડ સિલક (Closing Cash)</span>
+              <span>આખર રોકડ સિલક (Closing Cash) 🔍</span>
               <span class="text-[10px] text-purple-400 font-semibold">C/F NEXT</span>
             </div>
             <p id="statAccClosingCash" class="text-base font-bold text-purple-300 mt-1">₹0</p>
@@ -984,8 +984,48 @@
     </div>
   </div>
 
+  <div id="kpiSourceModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between p-4 border-b border-slate-800">
+        <div>
+          <h3 id="kpiSourceTitle" class="font-bold text-white text-sm">સ્ત્રોત વિગત</h3>
+          <p id="kpiSourceSub" class="text-[11px] text-slate-400 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="document.getElementById('kpiSourceModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold">✖</button>
+      </div>
+      <div id="kpiSourceBody" class="p-4 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
   <script>
 
+  function openApp2KpiSource(kind) {
+    const m = document.getElementById('kpiSourceModal');
+    const t = document.getElementById('kpiSourceTitle');
+    const sub = document.getElementById('kpiSourceSub');
+    const body = document.getElementById('kpiSourceBody');
+    if (kind.startsWith('acc_')) {
+      const isAavak = kind === 'acc_aavak';
+      const isJavak = kind === 'acc_javak';
+      const list = app2Entries.filter(e => isAavak ? e.entry_type === 'credit' : (isJavak ? e.entry_type === 'debit' : true));
+      const tot = list.reduce((a, e) => a + Number(e.amount || 0), 0);
+      t.innerText = isAavak ? '📥 આવક (Aavak) સ્ત્રોત' : (isJavak ? '📤 જાવક (Javak) સ્ત્રોત' : '💰 રોજમેળ વિગત');
+      sub.innerText = `${list.length} એન્ટ્રી • કુલ: ₹${Math.round(tot).toLocaleString('en-IN')}`;
+      body.innerHTML = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>પ્રકાર</th><th>વિગત</th><th class="text-right">રકમ</th></tr></thead><tbody>` +
+        list.map(e => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(e.date)}</td><td class="${e.entry_type==='credit'?'text-emerald-400':'text-rose-400'} font-bold">${e.entry_type==='credit'?'આવક':'જાવક'}</td><td>${e.description||e.category||'-'}</td><td class="text-right font-bold">₹${Math.round(e.amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+    } else {
+      let list = app2Lots;
+      if (kind === 'ready_pcs') list = app2Lots.filter(l => Number(l.actual_pieces || 0) > 0);
+      else if (kind === 'sold_lots') list = app2Lots.filter(l => l.is_sold_to_kamlesh);
+      else if (kind === 'avail_lots') list = app2Lots.filter(l => Number(l.actual_pieces || 0) > 0 && !l.is_sold_to_kamlesh);
+      const titles = {all_lots:'📦 Total Lots', ready_pcs:'✨ Ready Polish Pieces', sold_lots:'✅ Sold to Kamlesh', avail_lots:'🟡 Available to Sell'};
+      t.innerText = titles[kind] || 'Lots';
+      sub.innerText = `${list.length} Lots`;
+      body.innerHTML = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>Lot</th><th>તૈયાર Pcs / Ct</th><th>સ્થિતિ</th></tr></thead><tbody>` +
+        list.map(l => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(l.date)}</td><td class="text-cyan-300 font-mono">${l.lot_no||'-'}</td><td>${l.actual_pieces||0} pcs / ${l.actual_polish_carat||0} ct</td><td class="${l.is_sold_to_kamlesh?'text-cyan-400':'text-amber-400'} font-bold">${l.is_sold_to_kamlesh?'Sold':'In Factory'}</td></tr>`).join('') + `</tbody></table>`;
+    }
+    m.classList.remove('hidden');
+  }
   function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
     let app2Lots = [];
     let app2Entries = [];
