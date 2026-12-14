@@ -2087,7 +2087,7 @@
       const totSoldBilledCt = (app4BalSummary && app4BalSummary.total_billed_ct_sold !== undefined) ? Number(app4BalSummary.total_billed_ct_sold || 0) : totSoldOrigCt;
       const totSoldCt = totSoldOrigCt;
       const totSoldPcs = Math.max(0, totPcs - totRemPcs);
-      const avgCost50 = totCt > 0 ? Math.round(totPur50 / totCt) : 0;
+      const avgCost50 = totCt > 0 ? Math.round(totSell70 / totCt) : 0;
       const remCost50Rounded = Math.round(totRemCost50);
       const effRemCt = (app4BalSummary && app4BalSummary.stock_balance_ct !== undefined) ? Number(app4BalSummary.stock_balance_ct || 0) : totRemCt;
       const remVal70 = (app4BalSummary && app4BalSummary.balance_stock_value !== undefined) ? Number(app4BalSummary.balance_stock_value || 0) : Math.round(totRemVal70);
@@ -2102,7 +2102,7 @@
         <tr class="py-2.5 bg-slate-900 border-t-2 border-cyan-500/50">
           <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-bold">૧. કુલ ખરીદી / ઓપનિંગ:</td>
           <td class="text-cyan-400 font-bold">${totCt.toFixed(2)} ct</td>
-          <td class="text-slate-300 font-sans">₹${avgCost50.toLocaleString('en-IN')}/ct</td>
+          <td class="text-emerald-300 font-bold font-sans">@72/62: ₹${avgCost50.toLocaleString('en-IN')}/ct</td>
           <td class="text-slate-200 font-bold">${totPcs.toLocaleString('en-IN')}</td>
           <td class="text-rose-300 font-bold">${totPurLess > 0 ? '₹' + totPurLess.toLocaleString('en-IN') : '-'}</td>
           <td>-</td>
