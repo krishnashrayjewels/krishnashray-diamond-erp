@@ -679,6 +679,9 @@
 
     async function submitKarigarWork(e) {
       e.preventDefault();
+      const wBtn = e.target.querySelector('button[type="submit"]');
+      const wRestore = () => { if (wBtn) { wBtn.disabled = false; wBtn.textContent = wBtn.dataset.origText || wBtn.textContent; } };
+      if (wBtn) { wBtn.dataset.origText = wBtn.textContent; wBtn.textContent = 'સેવ થાય છે...'; wBtn.disabled = true; }
       const payload = {
         date: document.getElementById('wDate').value,
         karigar_name: document.getElementById('wKarigarName').value.trim(),
@@ -704,6 +707,8 @@
         await loadAllApp3();
       } catch (err) {
         alert(err.message);
+      } finally {
+        wRestore();
       }
     }
 
@@ -714,6 +719,9 @@
 
     async function submitKarigarPayment(e) {
       e.preventDefault();
+      const pBtn = e.target.querySelector('button[type="submit"]');
+      const pRestore = () => { if (pBtn) { pBtn.disabled = false; pBtn.textContent = pBtn.dataset.origText || pBtn.textContent; } };
+      if (pBtn) { pBtn.dataset.origText = pBtn.textContent; pBtn.textContent = 'સેવ થાય છે...'; pBtn.disabled = true; }
       const payload = {
         date: document.getElementById('pDate').value,
         karigar_name: document.getElementById('pKarigarName').value.trim(),
@@ -734,6 +742,8 @@
         await loadAllApp3();
       } catch (err) {
         alert(err.message);
+      } finally {
+        pRestore();
       }
     }
 

@@ -863,7 +863,25 @@ def create_app3_entry(req: App3KarigarEntry):
     cursor = conn.cursor()
     
     balance = round(req.amount - (req.paid_amount or 0.0), 2)
-    
+
+    # Dec 14 Boss fix: double/triple save-click guard — identical entry saved within 2 min = reject
+    cursor.execute("""
+    SELECT id FROM karigar_entries
+    WHERE date = ? AND TRIM(karigar_name) = TRIM(?) AND TRIM(process_type) = TRIM(?)
+      AND COALESCE(pcs, 0) = COALESCE(?, 0)
+      AND COALESCE(rate_per_pc, 0.0) = COALESCE(?, 0.0)
+      AND COALESCE(amount, 0.0) = COALESCE(?, 0.0)
+      AND COALESCE(paid_amount, 0.0) = COALESCE(?, 0.0)
+      AND created_at >= datetime('now', '-120 seconds')
+    LIMIT 1
+    """, (req.date, req.karigar_name, req.process_type, req.pcs or 0,
+          req.rate_per_pc or 0.0, req.amount, req.paid_amount or 0.0))
+    dup_row = cursor.fetchone()
+    if dup_row:
+        conn.close()
+        raise HTTPException(status_code=409, detail="ડુપ્લિકેટ રોક્યું: આ જ એન્ટ્રી બરાબર આ સમયે સેવ થઈ ચૂકી છે (ડબલ ક્લિક લાગે છે). ફરી સેવ કરવાની જરૂર નથી — કારીગર ખાતામાં ✏️ સુધારો થી જોઈ લો.")
+        
+
     cursor.execute('''
     INSERT INTO karigar_entries (
         date, karigar_name, process_type, lot_no, pcs, rate_per_pc,
@@ -905,7 +923,20 @@ def create_app3_entry(req: App3KarigarEntry):
 def pay_app3_karigar(req: App3KarigarPayment):
     conn = get_db()
     cursor = conn.cursor()
-    
+
+    # Dec 14 Boss fix: double-click guard for payments too
+    cursor.execute("""
+    SELECT id FROM karigar_entries
+    WHERE date = ? AND TRIM(karigar_name) = TRIM(?) AND TRIM(process_type) = 'કારીગર ઉપાડ'
+      AND COALESCE(amount, 0.0) = 0.0 AND COALESCE(paid_amount, 0.0) = COALESCE(?, 0.0)
+      AND created_at >= datetime('now', '-120 seconds')
+    LIMIT 1
+    """, (req.date, req.karigar_name, req.amount))
+    pdup = cursor.fetchone()
+    if pdup:
+        conn.close()
+        raise HTTPException(status_code=409, detail="ડુપ્લિકેટ રોક્યું: આ જ ઉપાડ બરાબર આ સમયે નોંધાઈ ગયો છે (ડબલ ક્લિક લાગે છે).")
+        
     # Insert a payment-only record
     cursor.execute('''
     INSERT INTO karigar_entries (
@@ -3076,7 +3107,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-14-karigaredit", "note": "dec13b: app1 GHAT badge + rough/ghat filter in lot register; ghatconv + shaileshpay + ghat flow"}
+    return {"version": "erp-2026-12-14-dupguard", "note": "app3 karigar sudharo + reason live; NEW: app3 double/triple save-click guard (entry + upad, 2-min duplicate reject)"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
