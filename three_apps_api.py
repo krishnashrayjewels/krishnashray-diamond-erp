@@ -315,6 +315,23 @@ def get_app1_lots(month: Optional[str] = None):
         d["cost50"] = cost50
         d["cost40_per_ct"] = cost40_per_ct
         d["cost50_per_ct"] = cost50_per_ct
+        # Dec 15 Boss rule: ghat lot ka App 4 (kv) payment status attach — frontend TOTAL/paid/baki isse dikhayega
+        kv = kv_by_lot.get(d["id"])
+        if kv:
+            tot_c = round(float(kv.get("total_cost") or 0.0))
+            paid_c = round(float(kv.get("paid_amount") or 0.0))
+            bal_c = round(float(kv["balance_amount"]) if kv.get("balance_amount") is not None else max(0.0, tot_c - paid_c))
+            d["kv_inv_id"] = kv["id"]
+            d["kamlesh_total_50"] = tot_c
+            d["kamlesh_credit_paid"] = paid_c
+            d["kamlesh_credit_balance"] = bal_c
+            d["kamlesh_payment_status"] = kv.get("payment_status") or ("paid" if bal_c <= 1 else ("partial" if paid_c > 0 else "unpaid"))
+        else:
+            d["kv_inv_id"] = None
+            d["kamlesh_total_50"] = 0
+            d["kamlesh_credit_paid"] = 0
+            d["kamlesh_credit_balance"] = 0
+            d["kamlesh_payment_status"] = "not_sold"
         lots.append(d)
         
     conn.close()
@@ -3169,6 +3186,26 @@ def get_app2_rough_payments():
         ORDER BY id DESC
     """)
     payments = [dict(r) for r in cursor.fetchall()]
+    # Dec 15 Boss rule: ghat lots ko App 4 (kv) payment status attach — khata-vahi me ₹0/galat chukvel nahi dikhe
+    cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
+    kv_by_lot = {kr["lot_id"]: dict(kr) for kr in cursor.fetchall()}
+    for d in lots:
+        kv = kv_by_lot.get(d["id"])
+        if kv:
+            tot_c = round(float(kv.get("total_cost") or 0.0))
+            paid_c = round(float(kv.get("paid_amount") or 0.0))
+            bal_c = round(float(kv["balance_amount"]) if kv.get("balance_amount") is not None else max(0.0, tot_c - paid_c))
+            d["kv_inv_id"] = kv["id"]
+            d["kamlesh_total_50"] = tot_c
+            d["kamlesh_credit_paid"] = paid_c
+            d["kamlesh_credit_balance"] = bal_c
+            d["kamlesh_payment_status"] = kv.get("payment_status") or ("paid" if bal_c <= 1 else ("partial" if paid_c > 0 else "unpaid"))
+        else:
+            d["kv_inv_id"] = None
+            d["kamlesh_total_50"] = 0
+            d["kamlesh_credit_paid"] = 0
+            d["kamlesh_credit_balance"] = 0
+            d["kamlesh_payment_status"] = "not_sold"
     conn.close()
     return {"lots": lots, "payments": payments}
 
@@ -3224,7 +3261,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-15-ghattotal", "note": "ghat TOTAL fix (App2 sell register: ghat lot TOTAL = mal+40/pc, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
+    return {"version": "erp-2026-12-15-ghatfull", "note": "ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():

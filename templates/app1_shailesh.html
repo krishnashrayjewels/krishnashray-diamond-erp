@@ -904,6 +904,24 @@
       renderTable(filtered);
     }
 
+    // Dec 15 Boss rule: ghat lot ka TOTAL = mal + 40/pc labour (App 4 kv basis) — koi ₹0 nahi.
+    // Paid/baki badge ghat lot ke liye App 4 (kv) payment se: baki = red, pura bharne par green + asli amount.
+    function app1DispTotal(l) {
+      const isGhat = (l.lot_type === 'ghat');
+      if (isGhat) {
+        if (l.kv_inv_id && l.kamlesh_total_50 > 0) return Math.round(l.kamlesh_total_50);
+        return Math.round((parseFloat(l.total_rough_amount || l.total) || Math.round((parseFloat(l.rough_carat) || 0) * (parseFloat(l.rate) || 0))) + (parseFloat(l.labour40) || 0));
+      }
+      return Math.round(parseFloat(l.total_rough_amount || l.total) || Math.round((parseFloat(l.rough_carat) || 0) * (parseFloat(l.rate) || 0)));
+    }
+    function app1DispBal(l) {
+      const isGhat = (l.lot_type === 'ghat');
+      if (isGhat) {
+        if (l.kv_inv_id) return Math.round(l.kamlesh_credit_balance || 0);
+        return Math.max(0, app1DispTotal(l) - Math.round(parseFloat(l.paid_amount) || 0));
+      }
+      return Math.round((l.balance_amount !== undefined && l.balance_amount !== null) ? parseFloat(l.balance_amount) : Math.max(0, app1DispTotal(l) - Math.round(parseFloat(l.paid_amount) || 0)));
+    }
     function renderTable(lots) {
       const tbody = document.getElementById('lotsTableBody');
       const tfoot = document.getElementById('lotsTableFoot');
@@ -926,6 +944,8 @@
         const cost50PerCt = l.cost50_per_ct ? Math.round(l.cost50_per_ct) : (estPol > 0 ? Math.round(cost50 / estPol) : 0);
 
         const isGhat = (l.lot_type === 'ghat');
+        const dispTot = app1DispTotal(l);
+        const dispBal = app1DispBal(l);
         return `
           <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition ${isGhat ? 'bg-violet-950/40' : ''}">
             <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${fmtD(l.date)}</td>
@@ -942,9 +962,9 @@
             <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">₹${Math.round(l.rate).toLocaleString('en-IN')}</td>
             <td class="py-2.5 px-3 text-emerald-400 whitespace-nowrap font-bold">${(l.pieces || 0).toLocaleString('en-IN')}</td>
             <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.terms_days || 30}d</td>
-            <td class="py-2.5 px-3 font-bold text-rose-400 whitespace-nowrap">
-              ₹${Math.round(totalRough).toLocaleString('en-IN')}
-              ${balAmt <= 1 ? '<span class="block text-[9px] text-emerald-400 font-sans font-normal">✓ પૂર્ણ ચૂકવેલ</span>' : `<span class="block text-[9px] text-amber-300 font-sans font-normal">બાકી: ₹${Math.round(balAmt).toLocaleString('en-IN')}</span>`}
+            <td class="py-2.5 px-3 font-bold ${dispBal <= 1 ? 'text-emerald-400' : 'text-rose-400'} whitespace-nowrap">
+              ₹${dispTot.toLocaleString('en-IN')}
+              ${dispBal <= 1 ? '<span class="block text-[9px] text-emerald-400 font-sans font-normal">✓ પૂર્ણ ચૂકવેલ</span>' : `<span class="block text-[9px] text-amber-300 font-sans font-normal">બાકી: ₹${dispBal.toLocaleString('en-IN')}</span>`}
             </td>
             <td class="py-2.5 px-3 text-orange-400 whitespace-nowrap">₹${Math.round(l.labour40).toLocaleString('en-IN')}</td>
             <td class="py-2.5 px-3 text-cyan-300 whitespace-nowrap">₹${Math.round(l.labour50).toLocaleString('en-IN')}</td>
@@ -973,7 +993,7 @@
       // Calculate totals for footer
       const totCarat = lots.reduce((acc, l) => acc + (parseFloat(l.rough_carat) || 0), 0);
       const totPcs = lots.reduce((acc, l) => acc + (parseInt(l.pieces) || 0), 0);
-      const totAmt = lots.reduce((acc, l) => acc + (parseFloat(l.total_rough_amount || l.total) || ((parseFloat(l.rough_carat) || 0) * (parseFloat(l.rate) || 0))), 0);
+      const totAmt = lots.reduce((acc, l) => acc + app1DispTotal(l), 0);
       const totLab40 = lots.reduce((acc, l) => acc + (parseFloat(l.labour40) || 0), 0);
       const totLab50 = lots.reduce((acc, l) => acc + (parseFloat(l.labour50) || 0), 0);
       const totPolish = lots.reduce((acc, l) => acc + (parseFloat(l.est_polish_carat) || ((parseFloat(l.rough_carat) || 0) * 0.3)), 0);

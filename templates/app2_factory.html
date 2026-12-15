@@ -1074,21 +1074,25 @@
         const pays = data.payments || [];
         const lb = document.getElementById('roughPayLotsBody');
         lb.innerHTML = lots.length ? lots.map(l => {
-          const tot = Math.round(l.total_rough_amount || 0);
-          const paid = Math.round(l.paid_amount || 0);
-          const bal = Math.round(l.balance_amount !== undefined && l.balance_amount !== null ? l.balance_amount : Math.max(0, tot - paid));
+          const isGhatRow = (l.lot_type || 'own_rough') === 'ghat';
+          const tot = isGhatRow ? app2DispTotal(l) : Math.round(l.total_rough_amount || 0);
+          const paid = isGhatRow ? Math.round(l.kamlesh_credit_paid || 0) : Math.round(l.paid_amount || 0);
+          const bal = isGhatRow ? app2DispBal(l) : Math.round(l.balance_amount !== undefined && l.balance_amount !== null ? l.balance_amount : Math.max(0, tot - paid));
+          const malBal = Math.round((l.balance_amount !== undefined && l.balance_amount !== null) ? l.balance_amount : Math.max(0, Math.round(l.total_rough_amount || 0) - Math.round(l.paid_amount || 0)));
+          const ghatMalLine = (isGhatRow && malBal > 1) ? `<span class="block text-[9px] text-slate-400 font-normal">માલ હિસ્સો: ₹${malBal.toLocaleString('en-IN')} બાકી (રફ પાર્ટી)</span>` : '';
+          const ghatTag = isGhatRow ? '<span class="px-1 py-0.5 rounded text-[9px] font-bold bg-violet-500/30 text-violet-200 border border-violet-400/50 ml-1">⚡GHAT</span>' : '';
           return `
             <tr class="hover:bg-slate-800/40">
               <td class="py-2 px-3 text-slate-400">${fmtD(l.date)}</td>
-              <td class="py-2 px-3 font-bold text-cyan-400">${l.lot_no}</td>
+              <td class="py-2 px-3 font-bold text-cyan-400">${l.lot_no}${ghatTag}</td>
               <td class="py-2 px-3 text-white font-sans font-bold">${l.party_name || '-'}</td>
               <td class="py-2 px-3 text-amber-300 font-sans">${l.broker_name || '-'}</td>
               <td class="py-2 px-3 text-slate-300">${l.due_date || '-'}</td>
               <td class="py-2 px-3 text-white font-bold">₹${tot.toLocaleString('en-IN')}</td>
               <td class="py-2 px-3 text-emerald-400 font-bold">₹${paid.toLocaleString('en-IN')}</td>
-              <td class="py-2 px-3 font-black ${bal <= 1 ? 'text-emerald-400' : 'text-rose-400'}">${bal <= 1 ? '✓ પૂર્ણ ચૂકવેલ' : '₹' + bal.toLocaleString('en-IN')}</td>
+              <td class="py-2 px-3 font-black ${bal <= 1 ? 'text-emerald-400' : 'text-rose-400'}">${bal <= 1 ? '✓ પૂર્ણ ચૂકવેલ' : '₹' + bal.toLocaleString('en-IN')}${ghatMalLine}</td>
               <td class="py-2 px-3 text-right">
-                ${bal > 1 ? `<button onclick="openPayRoughModal2(${l.id})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">💸 પેમેન્ટ આપો</button>` : '<span class="text-emerald-400 text-[10px]">✓ Paid</span>'}
+                ${(isGhatRow ? malBal > 1 : bal > 1) ? `<button onclick="openPayRoughModal2(${l.id})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">💸 પેમેન્ટ આપો</button>` : (bal <= 1 ? '<span class="text-emerald-400 text-[10px]">✓ Paid</span>' : '')}
               </td>
             </tr>
           `;
