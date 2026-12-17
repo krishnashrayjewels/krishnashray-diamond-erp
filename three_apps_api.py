@@ -272,6 +272,19 @@ class SafeCashReq(BaseModel):
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
 
+# Dec 17 Boss fix (Kamlesh photo): ghat lots jo rate-0 rule se bane the unke DB me
+# balance_amount 0 pada he (rate edit par sync nahi hota tha) - isliye App 1/App 2 me
+# payment button aur khata-vahi ka mal-hissa chhup jata he. Read-time heal:
+# ghat lot + mal > 1 + paid 0 + balance <= 1 -> balance = mal. Paid lots untouched.
+def _ghat_mal_bal_heal(d):
+    try:
+        if (d.get("lot_type") or "") == "ghat" and (d.get("total_rough_amount") or 0) > 1 \
+           and (d.get("paid_amount") or 0) <= 1 and (d.get("balance_amount") or 0) <= 1:
+            d["balance_amount"] = round(float(d["total_rough_amount"]), 2)
+    except Exception:
+        pass
+    return d
+
 # ==========================================
 # 1. APP 1: SHAILESH ANDAJIT ROUGH API
 # ==========================================
@@ -307,6 +320,7 @@ def get_app1_lots(month: Optional[str] = None):
         d["total_rough_amount"] = total_rough
         d["paid_amount"] = round(d.get("paid_amount") or 0.0, 2)
         d["balance_amount"] = round(d.get("balance_amount") if d.get("balance_amount") is not None else max(0.0, total_rough - (d.get("paid_amount") or 0.0)), 2)
+        _ghat_mal_bal_heal(d)
         d["pieces"] = pcs
         d["est_polish_carat"] = est_polish_ct
         d["labour40"] = labour40
@@ -485,6 +499,7 @@ def get_app2_lots(month: Optional[str] = None):
         d["cost40_per_ct"] = cost40_per_ct
         d["cost50_per_ct"] = cost50_per_ct
         d["is_sold"] = (d.get("sold_status") == "sold") or (d.get("status") == "transferred")
+        _ghat_mal_bal_heal(d)
         kv = kv_by_lot.get(d["id"])
         if kv:
             tot_c = round(float(kv.get("total_cost") or 0.0))
@@ -2493,6 +2508,8 @@ def update_app1_lot(lot_id: int, req: App1RoughUpdate):
         terms_days, due_date, req.notes, req.edited_by or "Shailesh Bhai", edit_time,
         lot_id
     ))
+    # Dec 17: rate edit par balance_amount bhi sync (rate-0 ghat lots ka 0 pada reh gaya tha)
+    cursor.execute("UPDATE rough_lots SET balance_amount = ROUND(? - COALESCE(paid_amount, 0.0), 2) WHERE id = ?", (total_rough, lot_id))
     conn.commit()
     conn.close()
     
@@ -3190,6 +3207,7 @@ def get_app2_rough_payments():
     cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
     kv_by_lot = {kr["lot_id"]: dict(kr) for kr in cursor.fetchall()}
     for d in lots:
+        _ghat_mal_bal_heal(d)
         kv = kv_by_lot.get(d["id"])
         if kv:
             tot_c = round(float(kv.get("total_cost") or 0.0))
@@ -3261,7 +3279,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-15-ghatfull", "note": "ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
+    return {"version": "erp-2026-12-17-ghatpay", "note": "ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
