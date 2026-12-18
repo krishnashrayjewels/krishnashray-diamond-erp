@@ -1092,7 +1092,7 @@
               <td class="py-2 px-3 text-emerald-400 font-bold">₹${paid.toLocaleString('en-IN')}</td>
               <td class="py-2 px-3 font-black ${bal <= 1 ? 'text-emerald-400' : 'text-rose-400'}">${bal <= 1 ? '✓ પૂર્ણ ચૂકવેલ' : '₹' + bal.toLocaleString('en-IN')}${ghatMalLine}</td>
               <td class="py-2 px-3 text-right">
-                ${(isGhatRow ? malBal > 1 : bal > 1) ? `<button onclick="openPayRoughModal2(${l.id})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">💸 પેમેન્ટ આપો</button>` : (bal <= 1 ? '<span class="text-emerald-400 text-[10px]">✓ Paid</span>' : '')}
+                ${(isGhatRow ? malBal > 1 : bal > 1) ? `<button onclick="openPayRoughModal2(${l.id})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">💸 પેમેન્ટ આપો</button>` : ((l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) ? `<button onclick="openReceiveFromKamleshModal(${l.kv_inv_id}, '${l.lot_no}', ${Math.round(l.kamlesh_total_50 || 0)}, ${Math.round(l.kamlesh_credit_paid || 0)}, ${Math.round(l.kamlesh_credit_balance || 0)})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">જમા નોંધો</button>` : (bal <= 1 ? '<span class="text-emerald-400 text-[10px]">✓ Paid</span>' : ''))}
               </td>
             </tr>
           `;
@@ -1280,6 +1280,14 @@
           actionCol += `
             <button onclick="openPayRoughModal2(${l.id})" class="p-1 px-2 rounded bg-emerald-950/80 hover:bg-emerald-700 text-emerald-300 border border-emerald-700/60 transition text-[10px] font-sans font-bold" title="રફ પાર્ટી પેમેન્ટ આપો (Partial Pay)">
               💸 પેમેન્ટ
+            </button>
+          `;
+        } else if (isSold && l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) {
+          // Dec 18 Boss rule: mal rate pending ho (rate-0 ghat lot) par Kamleshbhai ka paisa baki ho
+          // to bhi payment action dikhna chahiye — જમા નોંધો (App 4 pay, paid hote hi ✓ ચૂકવેબ)
+          actionCol += `
+            <button onclick="openReceiveFromKamleshModal(${l.kv_inv_id}, '${l.lot_no}', ${Math.round(l.kamlesh_total_50 || 0)}, ${Math.round(l.kamlesh_credit_paid || 0)}, ${Math.round(l.kamlesh_credit_balance || 0)})" class="p-1 px-2 rounded bg-emerald-950/80 hover:bg-emerald-700 text-emerald-300 border border-emerald-700/60 transition text-[10px] font-sans font-bold" title="Kamleshbhai ni jama (payment) note karo — App 4 ma auto">
+              💸 જમા નોંધો
             </button>
           `;
         }
