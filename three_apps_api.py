@@ -146,7 +146,7 @@ class App4PurchaseCreate(BaseModel):
     date: str
     lot_no: str
     carats: float
-    pcs: int
+    pcs: Optional[int] = 0
     price: float
     terms_days: Optional[int] = 30
     party_name: Optional[str] = "Market Supplier"
