@@ -292,7 +292,7 @@
         </div>
 
         <!-- Bucket 7: Cash & Safes -->
-        <div onclick="openBucketModal('cash_and_safes')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-blue-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between sm:col-span-2">
+        <div onclick="openBucketModal('cash_and_safes')" class="glass-card p-4 rounded-2xl border border-slate-800 hover:border-blue-500/50 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between">
               <span class="font-bold text-slate-200 group-hover:text-blue-400 transition flex items-center gap-1.5">
@@ -308,6 +308,21 @@
             </div>
           </div>
           <span class="text-[10px] text-blue-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">રોકડ & બેંક વિગત જુઓ →</span>
+        </div>
+
+        <!-- Bucket 8: Payables (Chukavavanu Baki Devu) -->
+        <div onclick="openBucketModal('payables')" class="glass-card p-4 rounded-2xl border border-rose-500/30 hover:border-rose-400/60 hover:bg-slate-800/40 transition cursor-pointer group shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 group-hover:text-rose-400 transition flex items-center gap-1.5">
+                <span>🧾 ૮. ચૂકવવાનું બાકી દેવું (Payables)</span>
+              </span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-rose-300">વિગત 🔍</span>
+            </div>
+            <p id="bucketPayablesTotal" class="text-xl font-black text-rose-400 mt-2">₹0</p>
+            <p id="bucketPayablesSub" class="text-[11px] text-slate-400 mt-1">રફ + બહારની ખરીદી + કારીગર બાકી</p>
+          </div>
+          <span class="text-[10px] text-rose-400/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">દેવાની પૂરી વિગત જુઓ →</span>
         </div>
       </div>
     </section>
@@ -929,6 +944,16 @@
         document.getElementById('bucketSuratSafe').innerText = `💵 રોકડ (Cash): ₹${Number(cs.cash_haath ?? cs.surat_safe ?? 0).toLocaleString('en-IN')}`;
         document.getElementById('bucketNavsariSafe').innerText = `🏦 BoB Bank: ₹${Number(cs.bob_bank ?? cs.navsari_safe ?? 0).toLocaleString('en-IN')}`;
 
+        // 8. Payables (Chukavavanu Baki Devu)
+        const pb = data.payables_breakdown || {};
+        const totalPay = Number(data.total_payables || 0);
+        const payEl = document.getElementById('bucketPayablesTotal');
+        const paySubEl = document.getElementById('bucketPayablesSub');
+        if (payEl) payEl.innerText = '₹' + totalPay.toLocaleString('en-IN');
+        if (paySubEl) {
+          paySubEl.innerText = `રફ: ₹${Number(pb.rough_payable || 0).toLocaleString('en-IN')} • બહાર: ₹${Number(pb.outside_polish_payable || 0).toLocaleString('en-IN')} • કારીગર: ₹${Number(pb.karigar_payable || 0).toLocaleString('en-IN')}`;
+        }
+
       } catch (err) {
         console.error("Capital breakdown error:", err);
       }
@@ -990,7 +1015,41 @@
     }
 
     function openBucketModal(bucketKey) {
-      if (!cachedBreakdown || !cachedBreakdown.buckets) return;
+      if (!cachedBreakdown) return;
+
+      if (bucketKey === 'payables') {
+        const pb = cachedBreakdown.payables_breakdown || {};
+        const totalPay = Number(cachedBreakdown.total_payables || 0);
+        const modal = document.getElementById('modalBucketDetail');
+        const title = document.getElementById('bucketModalTitle');
+        const sub = document.getElementById('bucketModalSub');
+        const body = document.getElementById('bucketModalBody');
+
+        title.innerText = '🧾 ૮. ચૂકવવાનું બાકી દેવું (Total Payables)';
+        sub.innerText = `કુલ બજાર & કારીગર દેવું: ₹${totalPay.toLocaleString('en-IN')}`;
+
+        const rows = [
+          { label: '૧. રફ ખરીદીનું બાકી દેવું (App 1 / Rough Payable)', val: Number(pb.rough_payable || 0) },
+          { label: '૨. બહારની તૈયાર ખરીદી દેવું (App 4 / Outside Polish)', val: Number(pb.outside_polish_payable || 0) },
+          { label: '૩. કારીગર મજૂરી બાકી (App 3 / Karigar Payable)', val: Number(pb.karigar_payable || 0) },
+        ];
+        let html = `<div class="space-y-3">`;
+        rows.forEach(r => {
+          html += `<div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+            <span class="text-sm text-slate-300">${r.label}</span>
+            <span class="text-base font-bold ${r.val > 0 ? 'text-rose-400' : 'text-emerald-400'}">₹${r.val.toLocaleString('en-IN')}</span>
+          </div>`;
+        });
+        html += `<div class="flex items-center justify-between p-3 rounded-xl bg-rose-950/30 border border-rose-500/40 mt-2">
+          <span class="text-sm font-bold text-rose-200">કુલ ચૂકવવાનું બાકી દેવું (Total Payables)</span>
+          <span class="text-lg font-black text-rose-400">₹${totalPay.toLocaleString('en-IN')}</span>
+        </div></div>`;
+        body.innerHTML = html;
+        modal.classList.remove('hidden');
+        return;
+      }
+
+      if (!cachedBreakdown.buckets) return;
       const b = cachedBreakdown.buckets[bucketKey];
       if (!b) return;
 
