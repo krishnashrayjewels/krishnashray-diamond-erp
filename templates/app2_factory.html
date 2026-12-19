@@ -1154,11 +1154,11 @@
       try {
         const res = await fetch('/api/app4/shailesh_payment_summary');
         const d = await res.json();
-        window.shaileshKamleshDueRows = d.open_lots || [];
+        window.shaileshKamleshDueRows = d.open_rows || d.open_lots || [];
         const elK = document.getElementById('shaileshDueFromKamlesh');
         const elKS = document.getElementById('shaileshDueFromKamleshSub');
-        if (elK) elK.innerText = '₹' + Math.round(d.total_due || 0).toLocaleString('en-IN');
-        if (elKS) elKS.innerText = `${(d.open_lots||[]).length} લોટ બાકી • ક્લિક કરીને વિગત જુઓ`;
+        if (elK) elK.innerText = '₹' + Math.round(d.total_baki ?? d.total_due ?? 0).toLocaleString('en-IN');
+        if (elKS) elKS.innerText = `${(window.shaileshKamleshDueRows).length} લોટ બાકી • ક્લિક કરીને વિગત જુઓ`;
       } catch(e) {}
       try {
         const rRows = app2Lots.filter(l => (l.lot_type || 'own_rough') === 'own_rough' && Number(l.balance_amount ?? l.total_rough_amount ?? 0) > 1);
