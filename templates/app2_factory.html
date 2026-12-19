@@ -100,6 +100,26 @@
     <!-- ================= SECTION 1: ROUGH (REAL ROUGH RESULT & SELL TO KAMLESH) ================= -->
     <div id="sec-rough" class="space-y-4">
 
+      <!-- SHAILESH TOP RECEIVABLE & PAYABLE STRIP -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div onclick="openApp2KpiSource('kamlesh_due')" class="glass-card p-3.5 rounded-xl border border-emerald-500/40 hover:border-emerald-400 hover:bg-emerald-950/20 cursor-pointer transition">
+          <div class="flex items-center justify-between">
+            <span class="text-emerald-300 text-[11px] font-bold">💰 કમલેશભાઈ પાસેથી લેવાના (Due from Kamlesh) 🔍</span>
+            <span class="text-[10px] text-emerald-400 font-semibold">RECEIVABLE</span>
+          </div>
+          <p id="shaileshDueFromKamlesh" class="text-xl font-black text-emerald-400 mt-1">₹0</p>
+          <span id="shaileshDueFromKamleshSub" class="text-[10px] text-slate-400">લોડ થઈ રહ્યું છે...</span>
+        </div>
+        <div onclick="openApp2KpiSource('rough_payable')" class="glass-card p-3.5 rounded-xl border border-rose-500/40 hover:border-rose-400 hover:bg-rose-950/20 cursor-pointer transition">
+          <div class="flex items-center justify-between">
+            <span class="text-rose-300 text-[11px] font-bold">🏭 રફ વાળાને ચૂકવવાના બાકી (Rough Payable) 🔍</span>
+            <span class="text-[10px] text-rose-400 font-semibold">PAYABLE</span>
+          </div>
+          <p id="shaileshRoughPayable" class="text-xl font-black text-rose-400 mt-1">₹0</p>
+          <span id="shaileshRoughPayableSub" class="text-[10px] text-slate-400">લોડ થઈ રહ્યું છે...</span>
+        </div>
+      </div>
+
       <!-- KPI STATS -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
         <div onclick="openApp2KpiSource('all_lots')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-slate-500 cursor-pointer transition">
@@ -1026,6 +1046,20 @@
       sub.innerText = `${list.length} એન્ટ્રી • કુલ: ₹${Math.round(tot).toLocaleString('en-IN')}`;
       body.innerHTML = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5">તારીખ</th><th>પ્રકાર</th><th>વિગત</th><th class="text-right">રકમ</th></tr></thead><tbody>` +
         list.map(e => `<tr class="border-b border-slate-800/60"><td class="py-1.5">${fmtD(e.date)}</td><td class="${e.entry_type==='credit'?'text-emerald-400':'text-rose-400'} font-bold">${e.entry_type==='credit'?'આવક':'જાવક'}</td><td>${e.description||e.category||'-'}</td><td class="text-right font-bold">₹${Math.round(e.amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+    } else if (kind === 'kamlesh_due') {
+      t.innerText = '💰 કમલેશભાઈ પાસેથી લેવાના — લોટ મુજબ વિગત';
+      const rows = (window.shaileshKamleshDueRows || []);
+      const tot = rows.reduce((a, r) => a + Number(r.balance_amount || 0), 0);
+      sub.innerText = `${rows.length} લોટ • કુલ લેવાના: ₹${Math.round(tot).toLocaleString('en-IN')}`;
+      body.innerHTML = `<table class="w-full min-w-[520px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">Lot</th><th class="pr-3">કુલ @50</th><th class="pr-3">જમા</th><th class="text-right">લેવાના બાકી</th></tr></thead><tbody>` +
+        rows.map(r => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(r.inward_date||r.date)}</td><td class="pr-3 text-cyan-300 font-mono whitespace-nowrap">${r.lot_no||'-'}</td><td class="pr-3 whitespace-nowrap">₹${Math.round(r.total_cost||0).toLocaleString('en-IN')}</td><td class="pr-3 text-emerald-400 whitespace-nowrap">₹${Math.round(r.paid_amount||0).toLocaleString('en-IN')}</td><td class="text-right text-amber-400 font-bold whitespace-nowrap">₹${Math.round(r.balance_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+    } else if (kind === 'rough_payable') {
+      t.innerText = '🏭 રફ વાળાને ચૂકવવાના બાકી — પાર્ટી / લોટ વિગત';
+      const rows = app2Lots.filter(l => (l.lot_type || 'own_rough') === 'own_rough' && Number(l.balance_amount ?? l.total_rough_amount ?? 0) > 1);
+      const tot = rows.reduce((a, l) => a + Number(l.balance_amount ?? l.total_rough_amount ?? 0), 0);
+      sub.innerText = `${rows.length} લોટ • કુલ ચૂકવવાના બાકી: ₹${Math.round(tot).toLocaleString('en-IN')}`;
+      body.innerHTML = `<table class="w-full min-w-[520px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">Lot</th><th class="pr-3">પાર્ટી</th><th class="pr-3">કુલ રકમ</th><th class="text-right">ચૂકવવાના બાકી</th></tr></thead><tbody>` +
+        rows.map(l => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(l.date)}</td><td class="pr-3 text-cyan-300 font-mono whitespace-nowrap">${l.lot_no||'-'}</td><td class="pr-3 whitespace-nowrap">${l.party_name||l.supplier_party||'-'}</td><td class="pr-3 whitespace-nowrap">₹${Math.round(l.total_rough_amount||0).toLocaleString('en-IN')}</td><td class="text-right text-rose-400 font-bold whitespace-nowrap">₹${Math.round(l.balance_amount ?? l.total_rough_amount ?? 0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
     } else {
       let list = app2Lots;
       if (kind === 'ready_pcs') list = app2Lots.filter(l => Number(l.actual_pieces || 0) > 0);
@@ -1116,8 +1150,76 @@
       }
     }
 
+    async function loadShaileshTopSummary() {
+      try {
+        const res = await fetch('/api/app4/shailesh_payment_summary');
+        const d = await res.json();
+        window.shaileshKamleshDueRows = d.open_lots || [];
+        const elK = document.getElementById('shaileshDueFromKamlesh');
+        const elKS = document.getElementById('shaileshDueFromKamleshSub');
+        if (elK) elK.innerText = '₹' + Math.round(d.total_due || 0).toLocaleString('en-IN');
+        if (elKS) elKS.innerText = `${(d.open_lots||[]).length} લોટ બાકી • ક્લિક કરીને વિગત જુઓ`;
+      } catch(e) {}
+      try {
+        const rRows = app2Lots.filter(l => (l.lot_type || 'own_rough') === 'own_rough' && Number(l.balance_amount ?? l.total_rough_amount ?? 0) > 1);
+        const rTot = rRows.reduce((a, l) => a + Number(l.balance_amount ?? l.total_rough_amount ?? 0), 0);
+        const elR = document.getElementById('shaileshRoughPayable');
+        const elRS = document.getElementById('shaileshRoughPayableSub');
+        if (elR) elR.innerText = '₹' + Math.round(rTot).toLocaleString('en-IN');
+        if (elRS) elRS.innerText = `${rRows.length} રફ લોટ બાકી • ક્લિક કરીને વિગત જુઓ`;
+      } catch(e) {}
+    }
+
+    async function settleUchhinaEntry(id) {
+      const e = app2Entries.find(x => x.id === id);
+      if (!e) return;
+      const isLent = (e.type === 'uchhina_aapya');
+      const pName = (e.partner_name || e.party_name || 'Party').trim();
+      const origAmt = Math.round(parseFloat(e.amount) || 0);
+      const ans = prompt(
+        (isLent ? `💰 "${pName}" પાસેથી ઉછીના પરત જમા કરો` : `💸 "${pName}" ને ઉછીના પરત ચૂકવો`) + `\nરકમ (₹):`,
+        String(origAmt)
+      );
+      if (ans === null) return;
+      const payAmt = parseFloat(ans) || 0;
+      if (payAmt <= 0) return;
+      const today = new Date().toISOString().split('T')[0];
+      try {
+        await fetch('/api/app2/account/entry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: today,
+            type: isLent ? 'aavak' : 'javak',
+            partner_name: pName,
+            category: isLent ? 'uchhina_vapas' : 'uchhina_parat',
+            amount: payAmt,
+            notes: (isLent ? 'ઉછીના પરત જમા' : 'ઉછીના પરત ચૂકવ્યા') + ` (Ref #${id})`,
+            user_name: 'Shaileshbhai'
+          })
+        });
+        const newNotes = ((e.notes || '') + ' [SETTLED]').trim();
+        await fetch(`/api/app2/account/entry/${id}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: e.date,
+            type: e.type,
+            partner_name: e.partner_name || e.party_name || '',
+            category: e.category || e.type,
+            amount: origAmt,
+            notes: newNotes,
+            edited_by: 'Shaileshbhai'
+          })
+        });
+        alert(`✅ ${pName} ના ₹${payAmt.toLocaleString('en-IN')} ${isLent ? 'પરત જમા' : 'પરત ચૂકતે'} થઈ ગયા!`);
+        await loadAllApp2();
+      } catch(err) { alert('Error: ' + err.message); }
+    }
+
     async function loadAllApp2() {
       await Promise.all([loadLots(), loadAccountSummary(), loadAccountEntries()]);
+      await loadShaileshTopSummary();
     }
 
     async function onRoughMonthChangeApp2() {
@@ -1693,6 +1795,14 @@
           </span>
         ` : '';
 
+        const isUchhina = (e.type === 'uchhina_aapya' || e.type === 'uchhina_lidha');
+        const isSettled = (e.notes || '').includes('[SETTLED]');
+        const settleBtn = isUchhina
+          ? (isSettled
+              ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold mr-1">✓ ${e.type === 'uchhina_aapya' ? 'પરત જમા' : 'ચૂકતે'}</span>`
+              : `<button onclick="settleUchhinaEntry(${e.id})" class="px-2 py-1 rounded mr-1 ${e.type === 'uchhina_aapya' ? 'bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 border-emerald-500/50' : 'bg-rose-600/30 hover:bg-rose-600 text-rose-300 border-rose-500/50'} hover:text-white border text-[10px] font-sans font-bold transition">${e.type === 'uchhina_aapya' ? '💰 જમા કરો' : '💸 ચૂકવો'}</button>`)
+          : '';
+
         return `
           <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
             <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${fmtD(e.date)}</td>
@@ -1704,7 +1814,7 @@
             <td class="py-2.5 px-3 whitespace-nowrap">${debitCol}</td>
             <td class="py-2.5 px-3 whitespace-nowrap">${creditCol}</td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap">
-              <button onclick="openEditAccountModalApp2(${e.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-sans font-bold transition">
+              ${settleBtn}<button onclick="openEditAccountModalApp2(${e.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-sans font-bold transition">
                 ✏️ સુધારો
               </button>
             </td>
