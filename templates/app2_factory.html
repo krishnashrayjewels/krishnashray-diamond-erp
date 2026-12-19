@@ -1210,19 +1210,19 @@
         const elDiff = document.getElementById('shaileshKvDiffCt');
         const elBadge = document.getElementById('shaileshStockTargetBadge');
         if (elCt) elCt.innerText = `${Number(m.stock_ct||0).toFixed(2)} ct (${Number(m.stock_pcs||0).toLocaleString('en-IN')} pcs)`;
-        if (elCost) elCost.innerText = `₹${Number(m.costing_per_ct||0).toLocaleString('en-IN')} / ct`;
+        if (elCost) elCost.innerHTML = `₹${Number(m.costing_per_ct||0).toLocaleString('en-IN')} / ct <span class="block text-[10px] text-slate-400 font-normal">કુલ: ₹${Number(m.costing_total||0).toLocaleString('en-IN')}</span>`;
         if (m.actual_rate_per_ct > 0) {
-          if (elAct) elAct.innerText = `₹${Number(m.actual_rate_per_ct).toLocaleString('en-IN')} / ct (₹${Number(m.actual_total).toLocaleString('en-IN')})`;
+          if (elAct) elAct.innerHTML = `₹${Number(m.actual_rate_per_ct).toLocaleString('en-IN')} / ct <span class="block text-[10px] text-slate-400 font-normal">કુલ: ₹${Number(m.actual_total).toLocaleString('en-IN')}</span>`;
           const pos = m.diff_per_ct >= 0;
           if (elDiff) {
             elDiff.className = 'text-sm font-black mt-0.5 ' + (pos ? 'text-emerald-400' : 'text-rose-400');
-            elDiff.innerText = `${pos ? '+' : '-'}₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')} / ct`;
+            elDiff.innerHTML = `${pos ? '+' : '-'}₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')} / ct <span class="block text-[11px] font-bold">કુલ: ${pos ? '+' : '-'}₹${Math.abs(m.diff_total).toLocaleString('en-IN')}</span>`;
           }
           if (elBadge) {
             elBadge.className = 'px-2.5 py-0.5 rounded-lg text-[10px] font-bold border ' + (pos ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40');
             elBadge.innerText = pos
-              ? `✅ સ્ટોક +₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')}/ct ગ્રોથમાં છે`
-              : `🎯 શૈલેષભાઈ ટાર્ગેટ: ₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')}/ct સસ્તો માલ આપવો પડશે!`;
+              ? `✅ સ્ટોક +₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')}/ct (+₹${Math.abs(m.diff_total).toLocaleString('en-IN')}) ગ્રોથમાં છે`
+              : `🎯 ટાર્ગેટ: ${Number(m.stock_ct||0).toFixed(2)} ct પર ₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')}/ct (કુલ ₹${Math.abs(m.diff_total).toLocaleString('en-IN')}) માઇનસ છે — આ મુજબ સસ્તો માલ લાવવો પડશે!`;
           }
         } else {
           if (elAct) elAct.innerText = 'સેટ નથી';
