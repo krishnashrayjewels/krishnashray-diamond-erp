@@ -268,7 +268,7 @@
           <p id="statUpadShailesh" class="text-base font-bold text-cyan-300 mt-0.5">₹0</p>
         </div>
         <div class="glass-card p-3 rounded-xl border border-blue-800/40 bg-blue-950/20">
-          <span class="text-blue-300 text-[10px] font-bold">Fixed Staff Pagar (8 Staff)</span>
+          <span class="text-blue-300 text-[10px] font-bold">Fixed Staff Pagar (11 Staff)</span>
           <p id="statManagerDinesh" class="text-base font-bold text-blue-300 mt-0.5">₹0</p>
         </div>
         <div class="glass-card p-3 rounded-xl border border-slate-800">
@@ -298,7 +298,7 @@
             <span>+ શૈલેષભાઈ ઉપાડ</span>
           </button>
           <button onclick="openStaffSalaryModal()" class="px-3 py-2 bg-blue-700/90 hover:bg-blue-600 text-white rounded-xl shadow transition flex items-center gap-1">
-            <span>+ સ્ટાફ / મેનેજર પગાર (8 Staff)</span>
+            <span>+ સ્ટાફ / મેનેજર પગાર (11 Staff)</span>
           </button>
           <button onclick="openFactoryBillModal('galaxy_bill')" class="px-3 py-2 bg-rose-800/90 hover:bg-rose-700 text-white rounded-xl shadow transition flex items-center gap-1">
             <span>+ GALAXY બિલ</span>
@@ -490,7 +490,7 @@
         </div>
 
         <div id="accStaffField" class="hidden">
-          <label class="text-[11px] font-semibold text-blue-300">મેનેજર / સ્ટાફ પસંદ કરો (8 Fixed Staff)</label>
+          <label class="text-[11px] font-semibold text-blue-300">મેનેજર / સ્ટાફ પસંદ કરો (11 Fixed Staff)</label>
           <select id="accStaffSelect" onchange="onStaffSelectChange()" class="w-full bg-slate-950 border border-blue-700/60 rounded-xl p-2 text-blue-200 font-bold">
             <option value="દિનેશભાઈ (Dineshbhai - Senior Technical Manager)">૧. દિનેશભાઈ (Senior Technical Manager)</option>
             <option value="દયાભાઈ (Dayabhai - Mathala Manager)">૨. દયાભાઈ (મથાળા મેનેજર - Mathala Dept)</option>
@@ -499,7 +499,10 @@
             <option value="મનોજભાઈ (Manojbhai - Aathpel Manager)">૫. મનોજભાઈ (આઠપેલ મેનેજર - Aathpel Dept)</option>
             <option value="વજન કાંટા બેન (Weight Scale Staff)">૬. વજન કાંટા બેન (Weight Scale Woman)</option>
             <option value="ડાઈ ફિક્સિંગ બેન (Die Fixing Ladies)">૭. ડાઈ ફિક્સિંગ બેન (Diamond Fixing in Die)</option>
-            <option value="CUSTOM">૮. અન્ય ફિક્સ સ્ટાફ (નીચે નામ લખવું)</option>
+            <option value="શૈલેશભાઈ (Shaileshbhai - Factory Manager)">૯. શૈલેશભાઈ (ફેક્ટરી મેનેજર)</option>
+            <option value="વલ્લભભાઈ (Vallabhbhai - Pappa)">૧૦. વલ્લભભાઈ (પાપા)</option>
+            <option value="કમલેશભાઈ (Kamleshbhai - Owner)">૧૧. કમલેશભાઈ (માલિક)</option>
+            <option value="CUSTOM">૧૨. અન્ય ફિક્સ સ્ટાફ (નીચે નામ લખવું)</option>
           </select>
         </div>
 
@@ -1926,7 +1929,7 @@
       document.getElementById('accPartner').value = '';
       document.getElementById('accAmount').value = '';
       document.getElementById('accNotes').value = '';
-      document.getElementById('accModalTitle').textContent = 'સ્ટાફ / મેનેજર ફિક્સ પગાર (8 Staff)';
+      document.getElementById('accModalTitle').textContent = 'સ્ટાફ / મેનેજર ફિક્સ પગાર (11 Staff)';
       document.getElementById('accCategoryField').classList.add('hidden');
       document.getElementById('accStaffField').classList.remove('hidden');
       document.getElementById('accStaffSelect').selectedIndex = 0;
