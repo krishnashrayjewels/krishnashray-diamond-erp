@@ -2307,6 +2307,11 @@
         const amt = Math.round(parseFloat(a.payment) || 0);
         totAavak += amt;
         const edBadge = '';
+        const isUchA = (a.category || '').toLowerCase().includes('uchhina') && !(a.category || '').toLowerCase().includes('vapas');
+        const isSetA = (a.notes || '').includes('[SETTLED]');
+        const settleA = isUchA ? (isSetA
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold mr-1">✓ ચૂકતે</span>`
+          : `<button onclick="settleApp4Uchhina('aavak', ${a.id})" class="px-2 py-1 rounded mr-1 bg-rose-600/30 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/50 text-[10px] font-bold">💸 ચૂકવો</button>`) : '';
         return `
           <tr class="hover:bg-slate-800/40 transition">
             <td class="whitespace-nowrap">${fmtD(a.date) || '-'}</td>
@@ -2320,7 +2325,7 @@
             <td class="text-slate-300">${a.notes || '-'}</td>
             <td class="text-slate-400 whitespace-nowrap">${a.created_by || 'Kamlesh Dobariya'}</td>
             <td class="text-right whitespace-nowrap">
-              <button onclick="openEditApp4Account('aavak', ${a.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-bold">✏️ સુધારો</button>
+              ${settleA}<button onclick="openEditApp4Account('aavak', ${a.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-bold">✏️ સુધારો</button>
             </td>
           </tr>
         `;
@@ -2364,6 +2369,11 @@
         const amt = Math.round(parseFloat(j.amount) || 0);
         totJavak += amt;
         const edBadge = '';
+        const isUchJ = (j.category || '').toLowerCase().includes('uchhina') && !(j.category || '').toLowerCase().includes('parat');
+        const isSetJ = (j.notes || '').includes('[SETTLED]');
+        const settleJ = isUchJ ? (isSetJ
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold mr-1">✓ પરત જમા</span>`
+          : `<button onclick="settleApp4Uchhina('javak', ${j.id})" class="px-2 py-1 rounded mr-1 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-bold">💰 જમા કરો</button>`) : '';
         return `
           <tr class="hover:bg-slate-800/40 transition">
             <td class="whitespace-nowrap">${fmtD(j.date) || '-'}</td>
@@ -2377,7 +2387,7 @@
             <td class="text-slate-300">${j.notes || '-'}</td>
             <td class="text-slate-400 whitespace-nowrap">${j.created_by || 'Kamlesh Dobariya'}</td>
             <td class="text-right whitespace-nowrap">
-              <button onclick="openEditApp4Account('javak', ${j.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-bold">✏️ સુધારો</button>
+              ${settleJ}<button onclick="openEditApp4Account('javak', ${j.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-bold">✏️ સુધારો</button>
             </td>
           </tr>
         `;
@@ -3386,6 +3396,50 @@
       } catch (err) {
         alert(err.message);
       }
+    }
+
+    async function settleApp4Uchhina(kind, id) {
+      const list = kind === 'aavak' ? app4Aavak : app4Javak;
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+      const isBorrowed = (kind === 'aavak');
+      const pName = (item.party || 'Party').trim();
+      const origAmt = Math.round(parseFloat(isBorrowed ? item.payment : item.amount) || 0);
+      const ans = prompt((isBorrowed ? `💸 "${pName}" ને ઉછીના પરત ચૂકવો` : `💰 "${pName}" પાસેથી ઉછીના પરત જમા કરો`) + `\nરકમ (₹):`, String(origAmt));
+      if (ans === null) return;
+      const payAmt = parseFloat(ans) || 0;
+      if (payAmt <= 0) return;
+      const today = new Date().toISOString().split('T')[0];
+      try {
+        await fetch(isBorrowed ? '/api/app4/javak' : '/api/app4/aavak', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: today,
+            party_name: pName,
+            amount: payAmt,
+            category: isBorrowed ? 'uchhina_parat' : 'uchhina_vapas',
+            notes: (isBorrowed ? 'ઉછીના પરત ચૂકવ્યા' : 'ઉછીના પરત જમા') + ` (Ref #${id})`,
+            user_name: 'Kamlesh Dobariya'
+          })
+        });
+        await fetch(`/api/app2/account/entry/${id}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: item.date,
+            type: isBorrowed ? 'uchhina_lidha' : 'uchhina_aapya',
+            partner_name: pName,
+            party_name: pName,
+            category: item.category || (isBorrowed ? 'uchhina_aavak' : 'uchhina_javak'),
+            amount: origAmt,
+            notes: ((item.notes || '') + ' [SETTLED]').trim(),
+            edited_by: 'Kamlesh Dobariya'
+          })
+        });
+        alert(`✅ ${pName} ના ₹${payAmt.toLocaleString('en-IN')} ${isBorrowed ? 'પરત ચૂકતે' : 'પરત જમા'} થઈ ગયા!`);
+        await loadApp4Data();
+      } catch(e) { alert('Error: ' + e.message); }
     }
 
     function openEditApp4Account(kind, id) {
