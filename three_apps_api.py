@@ -1841,6 +1841,74 @@ def get_app4_sell_balance_summary():
         "stock_value_per_carat": per_carat_val,
     }
 
+
+class App4MarketStockValUpdate(BaseModel):
+    actual_rate_per_ct: float
+    updated_by: Optional[str] = "Kamlesh Dobariya"
+
+
+def _compute_market_stock_position():
+    bal = get_app4_sell_balance_summary()
+    stock_ct = float(bal.get("stock_balance_ct") or 0.0)
+    stock_pcs = int(bal.get("stock_balance_pcs") or 0)
+    cost_total = float(bal.get("balance_stock_value") or 0.0)
+    cost_per_ct = float(bal.get("stock_value_per_carat") or 0.0)
+
+    conn = get_db()
+    conn.execute("""CREATE TABLE IF NOT EXISTS app4_market_valuation (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        actual_rate_per_ct REAL DEFAULT 0,
+        updated_at TEXT,
+        updated_by TEXT)""")
+    row = conn.execute("SELECT actual_rate_per_ct, updated_at, updated_by FROM app4_market_valuation WHERE id = 1").fetchone()
+    conn.close()
+
+    actual_rate = round(float(row["actual_rate_per_ct"] or 0.0)) if row else 0
+    actual_total = round(stock_ct * actual_rate) if actual_rate > 0 else 0
+    diff_per_ct = round(actual_rate - cost_per_ct) if actual_rate > 0 else 0
+    diff_total = round(actual_total - cost_total) if actual_rate > 0 else 0
+
+    return {
+        "stock_ct": round(stock_ct, 2),
+        "stock_pcs": stock_pcs,
+        "costing_total": round(cost_total),
+        "costing_per_ct": round(cost_per_ct),
+        "actual_rate_per_ct": actual_rate,
+        "actual_total": actual_total,
+        "diff_per_ct": diff_per_ct,
+        "diff_total": diff_total,
+        "updated_at": row["updated_at"] if row else None,
+        "updated_by": row["updated_by"] if row else None,
+    }
+
+
+@router.get("/api/app4/market_stock_value")
+def get_app4_market_stock_value():
+    return _compute_market_stock_position()
+
+
+@router.post("/api/app4/market_stock_value")
+def set_app4_market_stock_value(req: App4MarketStockValUpdate):
+    conn = get_db()
+    conn.execute("""CREATE TABLE IF NOT EXISTS app4_market_valuation (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        actual_rate_per_ct REAL DEFAULT 0,
+        updated_at TEXT,
+        updated_by TEXT)""")
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn.execute(
+        "INSERT OR REPLACE INTO app4_market_valuation (id, actual_rate_per_ct, updated_at, updated_by) VALUES (1, ?, ?, ?)",
+        (float(req.actual_rate_per_ct or 0.0), now_str, req.updated_by or "Kamlesh Dobariya"),
+    )
+    conn.commit()
+    conn.close()
+    try:
+        import cloud_vault
+        cloud_vault.trigger_auto_sync("app4_market_stock_val")
+    except Exception:
+        pass
+    return {"status": "success", **_compute_market_stock_position()}
+
 # ==========================================
 # 6. MASTER CAPITAL ALLOCATION & ASSET BREAKDOWN
 # ==========================================

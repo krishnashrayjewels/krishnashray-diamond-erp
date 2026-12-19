@@ -120,6 +120,32 @@
         </div>
       </div>
 
+      <!-- KAMLESH LIVE SELL COSTING vs ACTUAL MARKET VALUE (FOR SHAILESH TARGET) -->
+      <div class="glass-card p-3.5 rounded-xl border border-cyan-500/40 bg-gradient-to-r from-slate-900 via-cyan-950/20 to-slate-900 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-cyan-300 font-bold">📊 કમલેશભાઈનો લાઇવ સ્ટોક & ટાર્ગેટ પડતર (Live Position for Shailesh)</span>
+          <span id="shaileshStockTargetBadge" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300">લોડ થઈ રહ્યું છે...</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-[10px] text-slate-400">બાકી સ્ટોક (App 4)</span>
+            <p id="shaileshKvStockCt" class="text-sm font-black text-cyan-300 mt-0.5">0.00 ct</p>
+          </div>
+          <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-[10px] text-slate-400">વેચાણ પડતર (@ ₹72/62)</span>
+            <p id="shaileshKvCostCt" class="text-sm font-black text-amber-400 mt-0.5">₹0 / ct</p>
+          </div>
+          <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-[10px] text-slate-400">અસલ બજાર વેલ્યુ (Kamlesh)</span>
+            <p id="shaileshKvActualCt" class="text-sm font-black text-emerald-400 mt-0.5">₹0 / ct</p>
+          </div>
+          <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-[10px] text-slate-400">ફરક / પ્રોડક્શન ટાર્ગેટ</span>
+            <p id="shaileshKvDiffCt" class="text-sm font-black text-white mt-0.5">-</p>
+          </div>
+        </div>
+      </div>
+
       <!-- KPI STATS -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
         <div onclick="openApp2KpiSource('all_lots')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-slate-500 cursor-pointer transition">
@@ -1174,6 +1200,35 @@
         const elRS = document.getElementById('shaileshRoughPayableSub');
         if (elR) elR.innerText = '₹' + Math.round(rTot).toLocaleString('en-IN');
         if (elRS) elRS.innerText = `${rRows.length} રફ લોટ બાકી • ક્લિક કરીને વિગત જુઓ`;
+      } catch(e) {}
+      try {
+        const rm = await fetch('/api/app4/market_stock_value');
+        const m = await rm.json();
+        const elCt = document.getElementById('shaileshKvStockCt');
+        const elCost = document.getElementById('shaileshKvCostCt');
+        const elAct = document.getElementById('shaileshKvActualCt');
+        const elDiff = document.getElementById('shaileshKvDiffCt');
+        const elBadge = document.getElementById('shaileshStockTargetBadge');
+        if (elCt) elCt.innerText = `${Number(m.stock_ct||0).toFixed(2)} ct (${Number(m.stock_pcs||0).toLocaleString('en-IN')} pcs)`;
+        if (elCost) elCost.innerText = `₹${Number(m.costing_per_ct||0).toLocaleString('en-IN')} / ct`;
+        if (m.actual_rate_per_ct > 0) {
+          if (elAct) elAct.innerText = `₹${Number(m.actual_rate_per_ct).toLocaleString('en-IN')} / ct (₹${Number(m.actual_total).toLocaleString('en-IN')})`;
+          const pos = m.diff_per_ct >= 0;
+          if (elDiff) {
+            elDiff.className = 'text-sm font-black mt-0.5 ' + (pos ? 'text-emerald-400' : 'text-rose-400');
+            elDiff.innerText = `${pos ? '+' : '-'}₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')} / ct`;
+          }
+          if (elBadge) {
+            elBadge.className = 'px-2.5 py-0.5 rounded-lg text-[10px] font-bold border ' + (pos ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40');
+            elBadge.innerText = pos
+              ? `✅ સ્ટોક +₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')}/ct ગ્રોથમાં છે`
+              : `🎯 શૈલેષભાઈ ટાર્ગેટ: ₹${Math.abs(m.diff_per_ct).toLocaleString('en-IN')}/ct સસ્તો માલ આપવો પડશે!`;
+          }
+        } else {
+          if (elAct) elAct.innerText = 'સેટ નથી';
+          if (elDiff) elDiff.innerText = '-';
+          if (elBadge) elBadge.innerText = 'કમલેશભાઈ App 4 માં અસલ ભાવ નાખે એટલે અહીં દેખાશે';
+        }
       } catch(e) {}
     }
 

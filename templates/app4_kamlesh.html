@@ -168,13 +168,19 @@
           <span id="balOnHandSub" class="text-[10px] text-slate-400">આવક: ₹0 | જાવક: ₹0</span>
         </div>
 
-        <div onclick="openApp4KpiSource('stock')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-amber-500/60 cursor-pointer transition">
+        <div onclick="openApp4KpiSource('stock')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-amber-500/60 cursor-pointer transition space-y-1.5">
           <div class="flex items-center justify-between text-slate-400">
             <span>Stock Value (બાકી સ્ટોક મૂલ્ય) 🔍</span>
             <span class="text-[10px] text-amber-400 font-semibold">VALUE / CT</span>
           </div>
           <p id="balStockValue" class="text-base font-bold text-amber-400 mt-1">₹0</p>
-          <span id="balStockPerCt" class="text-[10px] text-slate-400">સરેરાશ પડતર: ₹0 / ct</span>
+          <span id="balStockPerCt" class="text-[10px] text-slate-400 block">સરેરાશ પડતર: ₹0 / ct</span>
+          <div onclick="event.stopPropagation()" class="pt-1.5 border-t border-slate-800/80 flex items-center gap-1.5">
+            <span class="text-[10px] text-cyan-300 font-semibold whitespace-nowrap">અસલ ભાવ/ct:</span>
+            <input type="number" step="1" id="app4ActualRateInput" placeholder="₹/ct" class="w-24 bg-slate-900 border border-cyan-600/50 rounded-lg px-2 py-1 text-xs font-bold text-cyan-300">
+            <button type="button" onclick="saveApp4MarketStockVal()" class="px-2.5 py-1 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-[10px] font-bold whitespace-nowrap">💾 સેવ</button>
+          </div>
+          <div id="app4MarketGrowthStatus" class="text-[10px] font-bold text-slate-400"></div>
         </div>
       </div>
     </div>
@@ -1919,6 +1925,7 @@
         document.getElementById('kpiKamleshUpad').innerText = '₹' + Number(a.kamlesh_upad || 0).toLocaleString('en-IN');
         window.app4LastSummary = sum;
         updateBalanceSummaryCards(sum);
+        loadApp4MarketStockVal();
 
         // 2. Purchases (Respecting selected month for Opening Stock C/F view)
         const selMonth = document.getElementById('rolloverMonthSelect') ? document.getElementById('rolloverMonthSelect').value : 'all';
@@ -1935,6 +1942,7 @@
             document.getElementById('dailyTelePcsCt').innerText = `${p.stock_pcs || 0} pcs | ${Number(app4BalSummary.stock_balance_ct || 0).toFixed(2)} ct`;
             document.getElementById('dailyTeleVal70').innerText = '₹' + Number(app4BalSummary.balance_stock_value || 0).toLocaleString('en-IN');
             updateBalanceSummaryCards(sum);
+        loadApp4MarketStockVal();
           }
         } catch (e) { app4BalSummary = {}; }
         renderPurchases(purData.purchases || []);
@@ -2720,6 +2728,45 @@
       if (elCS) elCS.innerText = `આવક: ₹${Math.round(totAav).toLocaleString('en-IN')} | જાવક: ₹${Math.round(totJav).toLocaleString('en-IN')}`;
       if (elSV) elSV.innerHTML = '₹' + Math.round(stockVal).toLocaleString('en-IN') + ` <span class="text-xs text-amber-200/90 font-semibold">/ ₹${perCt.toLocaleString('en-IN')} per ct</span>`;
       if (elSP) elSP.innerText = `પ્રતિ કેરેટ વેચાણ પડતર (Sell Cost @ ₹72/62): ₹${perCt.toLocaleString('en-IN')} / ct`;
+    }
+
+    async function loadApp4MarketStockVal() {
+      try {
+        const res = await fetch('/api/app4/market_stock_value');
+        const d = await res.json();
+        const inp = document.getElementById('app4ActualRateInput');
+        if (inp && d.actual_rate_per_ct > 0 && document.activeElement !== inp) {
+          inp.value = d.actual_rate_per_ct;
+        }
+        const st = document.getElementById('app4MarketGrowthStatus');
+        if (st) {
+          if (d.actual_rate_per_ct > 0) {
+            const pos = d.diff_per_ct >= 0;
+            st.className = 'text-[10px] font-bold ' + (pos ? 'text-emerald-400' : 'text-rose-400');
+            st.innerText = pos
+              ? `✅ પ્લસ: +₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct (+₹${Math.abs(d.diff_total).toLocaleString('en-IN')}) • અસલ: ₹${Number(d.actual_total).toLocaleString('en-IN')}`
+              : `⚠️ ડાઉન: -₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct (-₹${Math.abs(d.diff_total).toLocaleString('en-IN')}) • શૈલેષભાઈને ₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct સસ્તો માલ લાવવો પડશે`;
+          } else {
+            st.className = 'text-[10px] text-slate-400';
+            st.innerText = 'અસલ બજાર ભાવ નાખો એટલે App 2 માં શૈલેષભાઈને ટાર્ગેટ દેખાશે';
+          }
+        }
+      } catch(e) {}
+    }
+
+    async function saveApp4MarketStockVal() {
+      const val = parseFloat(document.getElementById('app4ActualRateInput').value) || 0;
+      if (val <= 0) { alert('મહેરબાની કરીને અસલ બજાર ભાવ (₹/ct) નાખો.'); return; }
+      try {
+        const res = await fetch('/api/app4/market_stock_value', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actual_rate_per_ct: val, updated_by: 'Kamlesh Dobariya' })
+        });
+        if (!res.ok) throw new Error('Save failed');
+        await loadApp4MarketStockVal();
+        alert('✅ અસલ બજાર ભાવ સેવ થઈ ગયો — હવે App 2 માં શૈલેષભાઈને પણ લાઇવ દેખાશે!');
+      } catch(e) { alert('Error: ' + e.message); }
     }
 
     async function loadMonthlyRollover() {
