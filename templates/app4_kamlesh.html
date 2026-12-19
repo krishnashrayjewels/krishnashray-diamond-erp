@@ -2017,7 +2017,8 @@
         totPur50 += pur50;
         totSell70 += sell70;
         totPaid += paidAmt;
-        totPurBal += (isPurPaid ? 0 : balAmt);
+        const isSelfStock = (r.party||'').toUpperCase().includes('SELF') || (r.party||'').toUpperCase().includes('OPENING') || (r.lot_no||'').toUpperCase().includes('BD STOCK');
+        totPurBal += ((isPurPaid || isSelfStock) ? 0 : balAmt);
         totPurLess += lessAmt;
         totRemCt += remCt;
         totRemPcs += remPcs;
@@ -2070,12 +2071,17 @@
             </td>
             <td class="text-slate-200 whitespace-nowrap">${r.party || 'Factory (Shailesh)'}</td>
             <td class="whitespace-nowrap">
-              <div class="font-bold ${paidAmt > 0 ? 'text-emerald-400' : 'text-slate-400'}">ચૂકવેલ: ₹${paidAmt.toLocaleString('en-IN')}</div>
-              <div class="text-[10px] font-bold ${isPurPaid ? 'text-emerald-300' : 'text-rose-400'}">${isPurPaid ? '✓ પૂર્ણ ચૂકવેલ' : 'બાકી: ₹' + balAmt.toLocaleString('en-IN')}</div>
+              ${(r.party||'').toUpperCase().includes('SELF') || (r.party||'').toUpperCase().includes('OPENING') || (r.lot_no||'').toUpperCase().includes('BD STOCK')
+                ? `<div class="font-bold text-emerald-400">પોતાનો સ્ટોક</div><div class="text-[10px] font-bold text-emerald-300">✓ ઓપનિંગ (નો પેમેન્ટ)</div>`
+                : `<div class="font-bold ${paidAmt > 0 ? 'text-emerald-400' : 'text-slate-400'}">ચૂકવેલ: ₹${paidAmt.toLocaleString('en-IN')}</div><div class="text-[10px] font-bold ${isPurPaid ? 'text-emerald-300' : 'text-rose-400'}">${isPurPaid ? '✓ પૂર્ણ ચૂકવેલ' : 'બાકી: ₹' + balAmt.toLocaleString('en-IN')}</div>`
+              }
             </td>
             <td class="whitespace-nowrap">
               <div class="flex items-center gap-1">
-                ${!isPurPaid ? `<button onclick="openPayPurchaseModal(${r.id})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-bold transition shadow">💸 પેમેન્ટ</button>` : `<span class="text-[10px] font-bold text-emerald-400">✓ ચૂકવાઈ ગયું</span>`}
+                ${(r.party||'').toUpperCase().includes('SELF') || (r.party||'').toUpperCase().includes('OPENING') || (r.lot_no||'').toUpperCase().includes('BD STOCK')
+                  ? `<span class="text-[10px] font-bold text-emerald-400">✓ ઓપનિંગ સ્ટોક</span>`
+                  : (!isPurPaid ? `<button onclick="openPayPurchaseModal(${r.id})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-bold transition shadow">💸 પેમેન્ટ</button>` : `<span class="text-[10px] font-bold text-emerald-400">✓ ચૂકવાઈ ગયું</span>`)
+                }
               </div>
             </td>
           </tr>

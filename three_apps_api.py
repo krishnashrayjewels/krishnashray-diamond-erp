@@ -1368,10 +1368,16 @@ def create_app4_purchase(req: App4PurchaseCreate):
     total_cost = round(gross_cost - less_amount, 2)
     dalali_pct = float(getattr(req, "dalali_pct", 0.0) or 0.0)
     dalali_amount = round((total_cost * dalali_pct) / 100.0, 2)
-    paid_now = min(round(float(req.paid_now or 0.0)), total_cost)
-    bal_amt = round(max(0.0, total_cost - paid_now))
-    pay_st = "paid" if bal_amt <= 1 else ("partial" if paid_now > 0 else "unpaid")
     party_clean = req.party_name or "Market Supplier"
+    is_self_opening = any(k in (party_clean + " " + (req.lot_no or "")).lower() for k in ("self", "opening", "bd stock", "before diwali"))
+    if is_self_opening:
+        paid_now = total_cost
+        bal_amt = 0.0
+        pay_st = "paid"
+    else:
+        paid_now = min(round(float(req.paid_now or 0.0)), total_cost)
+        bal_amt = round(max(0.0, total_cost - paid_now))
+        pay_st = "paid" if bal_amt <= 1 else ("partial" if paid_now > 0 else "unpaid")
     
     # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
     reject_duplicate_save(cursor, "kv_inventory", {
@@ -1392,8 +1398,8 @@ def create_app4_purchase(req: App4PurchaseCreate):
     ))
     inv_id = cursor.lastrowid
     
-    # Only record partial/initial payment actually paid now into App 4 Javak (and App 2 Aavak if Factory)
-    if paid_now > 0:
+    # Only record partial/initial payment actually paid now into App 4 Javak (skip for self opening stock)
+    if paid_now > 0 and not is_self_opening:
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, notes, app_scope, ref_type, ref_id, created_by)
             VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, 'kamlesh', 'purchase_payment', ?, ?)
@@ -1969,7 +1975,7 @@ def get_master_capital_breakdown():
     # 8b. Market Payables / Liabilities (ચૂકવવાનું બાકી દેવું: પોતાની રફ પાર્ટી + બહારની ખરીદી + કારીગર બાકી)
     cursor.execute("SELECT SUM(COALESCE(balance_amount, total_rough_amount)) as bal FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') = 'own_rough' AND (COALESCE(is_real_app2, 0) = 1 OR actual_polish_carat > 0 OR status IN ('ready', 'transferred'))")
     rough_payable = round(float((cursor.fetchone()["bal"] or 0.0)), 2)
-    cursor.execute("SELECT SUM(COALESCE(balance_amount, total_cost)) as bal FROM kv_inventory WHERE lot_id IS NULL AND LOWER(COALESCE(party_name, '')) NOT LIKE '%factory%' AND LOWER(COALESCE(party_name, '')) NOT LIKE '%shailesh%'")
+    cursor.execute("SELECT SUM(COALESCE(balance_amount, total_cost)) as bal FROM kv_inventory WHERE lot_id IS NULL AND LOWER(COALESCE(party_name, '')) NOT LIKE '%factory%' AND LOWER(COALESCE(party_name, '')) NOT LIKE '%shailesh%' AND LOWER(COALESCE(party_name, '')) NOT LIKE '%self%' AND LOWER(COALESCE(party_name, '')) NOT LIKE '%opening%'")
     outside_polish_payable = round(float((cursor.fetchone()["bal"] or 0.0)), 2)
     cursor.execute("SELECT SUM(COALESCE(balance, 0)) as bal FROM karigar_entries")
     karigar_payable = round(float((cursor.fetchone()["bal"] or 0.0)), 2)
