@@ -629,7 +629,8 @@
           </div>
           <div>
             <label class="block text-slate-400 mb-1">મુદત (Terms Days)</label>
-            <input type="number" id="purTerms" value="30" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <input type="number" id="purTerms" oninput="updatePurDuePreview()" placeholder="દા.ત. 30 (બદલી શકો)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <span id="purDuePreview" class="block text-[10px] text-emerald-300 mt-1">ડ્યૂ ડેટ: મુદત લખો - ખાલી છોડો તો 30 દિવસ</span>
           </div>
         </div>
 
@@ -2068,7 +2069,7 @@
             <td class="font-bold text-white whitespace-nowrap">₹${roundedPrice.toLocaleString('en-IN')}</td>
             <td class="text-slate-300 font-bold whitespace-nowrap">${pcs.toLocaleString('en-IN')}</td>
             <td class="text-rose-300 font-bold whitespace-nowrap">${lessPct > 0 ? '₹' + lessAmt.toLocaleString('en-IN') + ' (' + lessPct + '%)' : '-'}</td>
-            <td class="text-slate-400 whitespace-nowrap">${r.terms || 30} days</td>
+            <td class="text-slate-400 whitespace-nowrap">${r.terms || 30} din${r.due_date ? ' • ડ્યૂ ' + fmtD(r.due_date) : ''}</td>
             <td class="whitespace-nowrap">
               <span class="font-black text-cyan-300 text-sm block">₹${cost50PerCt.toLocaleString('en-IN')} / ct</span>
               <span class="text-[10px] text-slate-400 block font-normal font-sans">(કુલ: ₹${pur50.toLocaleString('en-IN')})</span>
@@ -2848,6 +2849,21 @@
     }
 
     // Legacy alias
+    function updatePurDuePreview() {
+      const dEl = document.getElementById('purDate');
+      const tEl = document.getElementById('purTerms');
+      const out = document.getElementById('purDuePreview');
+      if (!out) return;
+      const days = parseInt(tEl && tEl.value);
+      const base = (dEl && dEl.value) ? dEl.value : new Date().toISOString().split('T')[0];
+      const eff = (!days || days <= 0) ? 30 : days;
+      try {
+        const dt = new Date(base + 'T00:00:00');
+        dt.setDate(dt.getDate() + eff);
+        out.innerText = 'ડ્યૂ ડેટ: ' + fmtD(dt.toISOString().split('T')[0]) + ' (' + eff + ' દિવસ)';
+      } catch (e) { out.innerText = 'ડ્યૂ ડેટ: ' + eff + ' દિવસ'; }
+    }
+
     function sendReminder(party, amount, dueDate, mobile) {
       sendSmartReminder({ party, balance: amount, due_date: dueDate, mobile });
     }

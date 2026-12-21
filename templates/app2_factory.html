@@ -64,6 +64,25 @@
     </div>
   </header>
 
+  <!-- MONTHLY TARGET BANNER (Dec 21 Boss rule: 35,000 pcs/month ready - Shailesh ko hamesha dikhe) -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-3">
+    <div class="rounded-2xl p-4 border border-amber-500/40 bg-gradient-to-r from-amber-950/60 via-slate-900 to-emerald-950/40 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-[10px] uppercase font-black text-amber-400 tracking-widest">🎯 MONTHLY TARGET (શૈલેષભાઈ)</span>
+          <p class="text-lg sm:text-2xl font-black text-white mt-0.5">આ મહિને વેચાયું (Ready): <span id="tgtMonthSold" class="text-amber-300">0</span> / 35,000 pcs</p>
+          <p class="text-[11px] text-slate-400">કુલ અત્યાર સુધીમાં (App 2 વેચાણ): <span id="tgtTotalSold" class="text-emerald-300 font-bold">0</span> pcs</p>
+        </div>
+        <div class="text-right">
+          <p class="text-sm sm:text-base font-black text-rose-300">આ મહિને બાકી: <span id="tgtRemaining">35,000</span> pcs</p>
+        </div>
+      </div>
+      <div class="mt-2 h-3 w-full bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+        <div id="tgtProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 text-[9px] font-black text-slate-950 text-center leading-3" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
   <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
 
     <!-- APP 2 HEADER BANNER -->
@@ -1117,6 +1136,16 @@
       if (document.getElementById('accDate')) document.getElementById('accDate').value = today;
       if (document.getElementById('lotDate2')) document.getElementById('lotDate2').value = today;
       loadAllApp2();
+      fetch('/api/app2/target_stats').then(r => r.json()).then(t => {
+        const ms = t.month_sold || 0, rem = t.month_remaining || 0, tot = t.total_sold || 0, tgt = t.target || 35000;
+        const el = id => document.getElementById(id);
+        if (el('tgtMonthSold')) el('tgtMonthSold').innerText = ms.toLocaleString('en-IN');
+        if (el('tgtRemaining')) el('tgtRemaining').innerText = rem.toLocaleString('en-IN');
+        if (el('tgtTotalSold')) el('tgtTotalSold').innerText = tot.toLocaleString('en-IN');
+        const pct = Math.min(100, Math.round((ms / tgt) * 100));
+        const bar = el('tgtProgressBar');
+        if (bar) { bar.style.width = pct + '%'; bar.textContent = pct + '%'; }
+      }).catch(() => {});
     });
 
     function switchApp2Tab(tab) {

@@ -149,6 +149,7 @@ class App4PurchaseCreate(BaseModel):
     pcs: Optional[int] = 0
     price: float
     terms_days: Optional[int] = 30
+    due_date: Optional[str] = None  # Direct due-date override (party ki apni muddat)
     party_name: Optional[str] = "Market Supplier"
     paid_now: Optional[float] = 0.0
     less_pct: Optional[float] = 0.0  # Purchase LESS % (supplier gives less)
@@ -1278,6 +1279,7 @@ def get_app4_purchases(month: Optional[str] = None):
         d["cost_per_ct_50"] = cost_50_per_ct
         d["cost_per_ct_70"] = cost_70_per_ct
         d["terms"] = d.get("terms_days") or 30
+        d["due_date"] = d.get("due_date") or ""
         d["total_purchase_50"] = round(tot_cost)
         d["sell_costing_70"] = sell_70
         party_val = d.get("party_name") or ("Factory (Shailesh)" if d.get("lot_id") else (d.get("rough_party") or "Market Supplier"))
@@ -1378,6 +1380,15 @@ def create_app4_purchase(req: App4PurchaseCreate):
         paid_now = min(round(float(req.paid_now or 0.0)), total_cost)
         bal_amt = round(max(0.0, total_cost - paid_now))
         pay_st = "paid" if bal_amt <= 1 else ("partial" if paid_now > 0 else "unpaid")
+    # Dec 21 Boss rule: flexible muddat - 30 din default nahi, jo party de vo; direct due date bhi chale
+    terms_days_eff = int(req.terms_days) if (req.terms_days is not None and int(req.terms_days) > 0) else 30
+    try:
+        _pdt = datetime.strptime(req.date, "%Y-%m-%d")
+        due_date_eff = (_pdt + timedelta(days=terms_days_eff)).strftime("%Y-%m-%d")
+    except Exception:
+        due_date_eff = req.date
+    if getattr(req, "due_date", None):
+        due_date_eff = req.due_date
     
     # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
     reject_duplicate_save(cursor, "kv_inventory", {
@@ -1389,12 +1400,12 @@ def create_app4_purchase(req: App4PurchaseCreate):
             lot_no, inward_date, month_year, total_pcs, polish_carat, less_pct, dalali_pct, dalali_amount,
             labour_cost_per_pc, rough_cost_share, total_cost,
             sold_pcs, sold_carats, remaining_pcs, remaining_carat, status,
-            party_name, paid_amount, balance_amount, payment_status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', ?, ?, ?, ?, ?)
+            party_name, paid_amount, balance_amount, payment_status, terms_days, due_date, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?)
     """, (
         req.lot_no, req.date, month_year, req.pcs, req.carats,
         less_pct, dalali_pct, dalali_amount, rough_share, total_cost, req.pcs, req.carats,
-        party_clean, paid_now, bal_amt, pay_st, req.user_name
+        party_clean, paid_now, bal_amt, pay_st, terms_days_eff, due_date_eff, req.user_name
     ))
     inv_id = cursor.lastrowid
     
@@ -3301,6 +3312,21 @@ def get_app2_rough_payments():
     conn.close()
     return {"lots": lots, "payments": payments}
 
+@router.get("/api/app2/target_stats")
+def get_app2_target_stats():
+    # Dec 21 Boss rule: monthly target 35,000 pcs ready (App 2 sell = mal Shailesh -> Kamlesh) - Shailesh ko banner me dikhta rahe
+    conn = get_db()
+    cursor = conn.cursor()
+    month = datetime.now().strftime("%Y-%m")
+    cursor.execute("SELECT COALESCE(SUM(total_pcs),0) FROM kv_inventory WHERE lot_id IS NOT NULL")
+    total_sold = int(cursor.fetchone()[0] or 0)
+    cursor.execute("SELECT COALESCE(SUM(total_pcs),0) FROM kv_inventory WHERE lot_id IS NOT NULL AND inward_date LIKE ?", (month + "%",))
+    month_sold = int(cursor.fetchone()[0] or 0)
+    conn.close()
+    target = 35000
+    return {"target": target, "month": month, "month_sold": month_sold,
+            "month_remaining": max(0, target - month_sold), "total_sold": total_sold}
+
 @router.get("/api/app4/ughrani_due")
 def get_app4_ughrani_due():
     conn = get_db()
@@ -3353,7 +3379,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-19-partnerlbl", "note": "staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
+    return {"version": "erp-2026-12-21-targetpurch", "note": "App2 monthly target banner 35000 pcs + App4 flexible purchase muddat (Dec 21: sold pcs total+month baki Shailesh ko banner me; purchase terms ab sach me save hota he, koi bhi din likh shako) + pichla: staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
