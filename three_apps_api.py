@@ -1267,8 +1267,13 @@ def get_app4_purchases(month: Optional[str] = None):
         pcs = d.get("total_pcs") or 0
         carats = d.get("polish_carat") or 0.0
         tot_cost = d.get("total_cost") or 0.0
+        # Dec 21 Boss rule: manual purchase (lot_id NULL + labour 0) ki entry asli money he, par
+        # costing @72 me +72/pc provision (50 majoori + 22 margin) dikhta rahe taki sell-floor bana rahe.
+        # Shailesh/factory auto rows (lot_id set) me jaisa tha waisa hi: cost + 22/pc. Kuch nahi badla unme.
+        is_manual = (d.get("lot_id") is None) and (float(d.get("labour_cost_per_pc") or 0.0) == 0.0)
+        cost_extra_pc = 72.0 if is_manual else 22.0
         cost_50_per_ct = round(tot_cost / carats) if carats > 0 else 0
-        sell_70 = round(tot_cost + (pcs * 22.0))
+        sell_70 = round(tot_cost + (pcs * cost_extra_pc))
         cost_70_per_ct = round(sell_70 / carats) if carats > 0 else 0
 
         d["lot_no"] = d.get("lot_no") or f"LOT-{d['id']}"
@@ -1282,6 +1287,7 @@ def get_app4_purchases(month: Optional[str] = None):
         d["due_date"] = d.get("due_date") or ""
         d["total_purchase_50"] = round(tot_cost)
         d["sell_costing_70"] = sell_70
+        d["costing_extra_per_pc"] = int(cost_extra_pc)
         party_val = d.get("party_name") or ("Factory (Shailesh)" if d.get("lot_id") else (d.get("rough_party") or "Market Supplier"))
         paid_amt = round(float(d.get("paid_amount") or 0.0))
         bal_amt = round(float(d.get("balance_amount") if d.get("balance_amount") is not None else max(0.0, tot_cost - paid_amt)))
@@ -1364,7 +1370,9 @@ def create_app4_purchase(req: App4PurchaseCreate):
     cursor = conn.cursor()
     month_year = req.date[:7]
     rough_share = round(req.price / req.pcs, 2) if req.pcs > 0 else req.price
-    gross_cost = round((req.carats * req.price) + (req.pcs * 50.0))
+    # Dec 21 Boss rule: MANUAL purchase (bahar ki kharidi) me majoori auto add BAND - entry/party baki asli money
+    # (Shailesh ka auto-fetch App 2 flow alag he, usko koi asar nahi)
+    gross_cost = round(req.carats * req.price)
     less_pct = float(getattr(req, "less_pct", 0.0) or 0.0)
     less_amount = round((gross_cost * less_pct) / 100.0, 2)
     total_cost = round(gross_cost - less_amount, 2)
@@ -1401,7 +1409,7 @@ def create_app4_purchase(req: App4PurchaseCreate):
             labour_cost_per_pc, rough_cost_share, total_cost,
             sold_pcs, sold_carats, remaining_pcs, remaining_carat, status,
             party_name, paid_amount, balance_amount, payment_status, terms_days, due_date, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 50.0, ?, ?, 0, 0.0, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, 0, 0.0, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?)
     """, (
         req.lot_no, req.date, month_year, req.pcs, req.carats,
         less_pct, dalali_pct, dalali_amount, rough_share, total_cost, req.pcs, req.carats,
@@ -2804,6 +2812,38 @@ def update_app4_purchase(inv_id: int, req: dict = None):
     return {"status": "success", "id": inv_id, "updated": req}
 
 
+@router.post("/api/app4/purchases/{inv_id}/remove_manual_labour")
+def remove_manual_labour(inv_id: int):
+    # Dec 21 Boss rule: purani manual purchase rows me ₹50/pc majoori galti se baked thi - asli entry par lao.
+    # Sirf lot_id NULL (manual) rows pe; Shailesh/factory auto rows pe kabhi nahi (Boss order: unko kuch nahi hona chahiye).
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM kv_inventory WHERE id = ?", (inv_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Purchase not found")
+    d = dict(row)
+    if d.get("lot_id") is not None:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Ye Shailesh/factory auto entry he - ise chhuona nahi (Boss order Dec 21)")
+    if float(d.get("labour_cost_per_pc") or 0.0) == 0.0:
+        conn.close()
+        return {"status": "already_done", "id": inv_id, "total_cost": d.get("total_cost")}
+    pcs = d.get("total_pcs") or 0
+    less = float(d.get("less_pct") or 0.0)
+    loading = round(pcs * 50.0 * (1 - less / 100.0), 2)
+    new_total = round((d.get("total_cost") or 0.0) - loading, 2)
+    paid = float(d.get("paid_amount") or 0.0)
+    bal = round(max(0.0, new_total - paid), 2)
+    pay_st = "paid" if bal <= 1 else ("partial" if paid > 0 else "unpaid")
+    cursor.execute("UPDATE kv_inventory SET total_cost = ?, balance_amount = ?, payment_status = ?, labour_cost_per_pc = 0.0 WHERE id = ?", (new_total, bal, pay_st, inv_id))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "UPDATE", "kv_inventory", str(inv_id), f"Manual purchase ₹50/pc loading hataya: -₹{loading} -> total ₹{new_total}, baki ₹{bal} ({pay_st})")
+    return {"status": "success", "id": inv_id, "removed": loading, "new_total": new_total, "balance": bal, "payment_status": pay_st}
+
+
 @router.post("/api/app4/purchases/{inv_id}/pay")
 def pay_app4_purchase(inv_id: int, req: PurchasePayReq):
     if req.amount <= 0:
@@ -3379,7 +3419,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-21-targetpurch", "note": "App2 monthly target banner 35000 pcs + App4 flexible purchase muddat (Dec 21: sold pcs total+month baki Shailesh ko banner me; purchase terms ab sach me save hota he, koi bhi din likh shako) + pichla: staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
+    return {"version": "erp-2026-12-21-manualclean", "note": "Manual App4 purchase me ₹50/pc majoori auto-add BAND (asli entry; @72 costing me +72/pc provision dikhta rahe; Shailesh auto rows untouched) + App2 35000-pcs target banner + App4 flexible muddat (Dec 21) + staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
