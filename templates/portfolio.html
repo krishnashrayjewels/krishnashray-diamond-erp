@@ -307,7 +307,10 @@
               <span id="bucketNavsariSafe">🏦 BoB Bank: ₹0</span>
             </div>
           </div>
-          <span class="text-[10px] text-blue-500/80 font-semibold mt-3 pt-2 border-t border-slate-800/60 block">રોકડ & બેંક વિગત જુઓ →</span>
+          <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-800/60">
+            <span class="text-[10px] text-blue-500/80 font-semibold">રોકડ & બેંક વિગત જુઓ →</span>
+            <button type="button" onclick="event.stopPropagation(); openSafeCashModal();" class="px-2 py-0.5 rounded bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/40 text-[10px] font-bold">⇄ ટ્રાન્સફર</button>
+          </div>
         </div>
 
         <!-- Bucket 8: Payables (Chukavavanu Baki Devu) -->
@@ -738,11 +741,11 @@
   </div>
 
 
-  <!-- MODAL: NAVSARI / SURAT SAFE CASH DEPOSIT / TRANSFER -->
+  <!-- MODAL: CASH ON HAND / BoB BANK DEPOSIT / TRANSFER -->
   <div id="modalSafeCash" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
     <div class="glass-card bg-slate-900 border border-cyan-500/50 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-        <h3 class="font-bold text-white text-sm">🏦 નવસારી & સુરત સેફ કેશ મેનેજમેન્ટ</h3>
+        <h3 class="font-bold text-white text-sm">🏦 રોકડ ⇄ BoB Bank ટ્રાન્સફર & જમા/ઉપાડ</h3>
         <button onclick="closeModal('modalSafeCash')" class="text-slate-400 hover:text-white">✕</button>
       </div>
       <form onsubmit="submitSafeCash(event)" class="space-y-3 text-xs">
@@ -754,25 +757,25 @@
           <div>
             <label class="block text-cyan-300 mb-1 font-bold">પ્રક્રિયા (Action)</label>
             <select id="safeAction" onchange="onSafeActionChange()" class="w-full bg-slate-950 border border-cyan-700/60 rounded-lg p-2 text-cyan-300 font-bold">
-              <option value="deposit">સેફમાં રોકડ જમા કરો (Deposit)</option>
-              <option value="transfer">સેફ ટ્રાન્સફર (સુરત ⇄ નવસારી)</option>
-              <option value="withdraw">સેફમાંથી રોકડ ઉપાડો (Withdraw)</option>
+              <option value="transfer">ટ્રાન્સફર (રોકડ ⇄ BoB Bank)</option>
+              <option value="deposit">જમા કરો (Deposit)</option>
+              <option value="withdraw">ઉપાડો (Withdraw)</option>
             </select>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div id="safeFromWrap" class="hidden">
-            <label class="block text-slate-400 mb-1">કયા સેફમાંથી? (From)</label>
+            <label class="block text-slate-400 mb-1">કયા ખાતામાંથી? (From)</label>
             <select id="safeFrom" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
-              <option value="surat_safe">🏢 સુરત સેફ (Surat Safe)</option>
-              <option value="navsari_safe">🏠 નવસારી સેફ (Navsari Safe)</option>
+              <option value="cash_haath">💵 રોકડ હાથ પર (Cash)</option>
+              <option value="bob_bank">🏦 BoB Bank (Current A/c)</option>
             </select>
           </div>
           <div id="safeToWrap" class="col-span-2">
-            <label id="safeToLabel" class="block text-slate-400 mb-1">કયો સેફ? (Safe Location)</label>
+            <label id="safeToLabel" class="block text-slate-400 mb-1">કયા ખાતામાં? (Account)</label>
             <select id="safeTo" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
-              <option value="navsari_safe">🏠 નવસારી સેફ (Navsari Safe)</option>
-              <option value="surat_safe">🏢 સુરત સેફ (Surat Safe)</option>
+              <option value="bob_bank">🏦 BoB Bank (Current A/c)</option>
+              <option value="cash_haath">💵 રોકડ હાથ પર (Cash)</option>
             </select>
           </div>
         </div>
@@ -782,10 +785,10 @@
         </div>
         <div>
           <label class="block text-slate-400 mb-1">નોંધ (Notes)</label>
-          <input type="text" id="safeNotes" placeholder="ઓપનિંગ રોકડ / સુરતથી નવસારી મોકલ્યા..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          <input type="text" id="safeNotes" placeholder="રોકડ બેંકમાં ભરી / બેંકમાંથી ઉપાડી..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
         </div>
         <div class="pt-2">
-          <button type="submit" class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl shadow">સેફ એન્ટ્રી સેવ કરો</button>
+          <button type="submit" class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl shadow">એન્ટ્રી સેવ કરો (Auto Sync)</button>
         </div>
       </form>
     </div>
@@ -1363,11 +1366,11 @@
       if (act === 'transfer') {
         fromWrap.classList.remove('hidden');
         toWrap.className = '';
-        toLbl.textContent = 'કયા સેફમાં? (To Safe)';
+        toLbl.textContent = 'કયા ખાતામાં? (To Account)';
       } else {
         fromWrap.classList.add('hidden');
         toWrap.className = 'col-span-2';
-        toLbl.textContent = act === 'deposit' ? 'કયા સેફમાં જમા કરવી?' : 'કયા સેફમાંથી ઉપાડવી?';
+        toLbl.textContent = act === 'deposit' ? 'કયા ખાતામાં જમા કરવી?' : 'કયા ખાતામાંથી ઉપાડવી?';
       }
     }
 
@@ -1392,9 +1395,9 @@
           body: JSON.stringify(payload)
         });
         const d = await res.json();
-        if (!res.ok) throw new Error(d.detail || 'Error saving safe cash');
+        if (!res.ok) throw new Error(d.detail || 'Error saving transfer');
         closeModal('modalSafeCash');
-        alert('✅ નવસારી / સુરત સેફ કેશ અપડેટ થઈ ગઈ!');
+        alert('✅ રોકડ / BoB Bank બેલેન્સ ઓટો-અપડેટ થઈ ગયું!');
         await loadPortfolioData();
       } catch (err) {
         alert(err.message);

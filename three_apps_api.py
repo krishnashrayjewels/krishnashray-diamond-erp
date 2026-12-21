@@ -44,7 +44,7 @@ class App2AccountUpdate(BaseModel):
     category: Optional[str] = "general"
     party_name: Optional[str] = ""
     amount: float
-    location: Optional[str] = "surat_safe"
+    location: Optional[str] = ""
     notes: Optional[str] = ""
     edited_by: Optional[str] = "Shailesh Bhai"
 
@@ -161,7 +161,7 @@ class PurchasePayReq(BaseModel):
     date: str
     amount: float
     payment_mode: Optional[str] = "Cash"
-    location: Optional[str] = "surat_safe"
+    location: Optional[str] = "cash_haath"
     sync_to_factory: Optional[bool] = True
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
@@ -170,6 +170,7 @@ class ShaileshPaymentPart(BaseModel):
     date: str
     amount: float
     payment_mode: Optional[str] = "Cash"
+    location: Optional[str] = "cash_haath"
     notes: Optional[str] = ""
 
 class ShaileshPaymentReq(BaseModel):
@@ -188,7 +189,7 @@ class SaleReceiveReq(BaseModel):
     date: str
     amount: float
     payment_mode: Optional[str] = "Cash"
-    location: Optional[str] = "surat_safe"
+    location: Optional[str] = "cash_haath"
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
 
@@ -251,7 +252,7 @@ class App4AavakCreate(BaseModel):
     amount: float
     party_name: str
     category: str
-    location: Optional[str] = "surat_safe"
+    location: Optional[str] = "cash_haath"
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
 
@@ -260,18 +261,40 @@ class App4JavakCreate(BaseModel):
     amount: float
     party_name: str
     category: str
-    location: Optional[str] = "surat_safe"
+    location: Optional[str] = "cash_haath"
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
 
 class SafeCashReq(BaseModel):
     date: str
     action: str  # 'deposit', 'withdraw', 'transfer'
-    from_safe: Optional[str] = "surat_safe"
-    to_safe: Optional[str] = "navsari_safe"
+    from_safe: Optional[str] = "cash_haath"
+    to_safe: Optional[str] = "bob_bank"
     amount: float
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
+
+def _norm_loc(loc: Optional[str]) -> str:
+    s = (loc or "").strip().lower()
+    if s in ("bob_bank", "bank", "bob", "current_bank", "company_bank"):
+        return "bob_bank"
+    if s in ("private_bank", "private", "saving", "savings", "personal_bank"):
+        return "private_bank"
+    return "cash_haath"
+
+def _resolve_location(location: Optional[str], payment_mode: Optional[str] = "", notes: Optional[str] = "") -> str:
+    loc_raw = (location or "").strip().lower()
+    if loc_raw in ("private_bank", "private", "saving", "savings", "personal_bank"):
+        return "private_bank"
+    if loc_raw in ("bob_bank", "bank", "bob", "current_bank", "company_bank"):
+        return "bob_bank"
+    mode_low = (payment_mode or "").strip().lower()
+    if any(k in mode_low for k in ("bank", "rtgs", "neft", "imps", "upi", "cheque", "chq", "online", "bob")):
+        return "bob_bank"
+    notes_low = (notes or "").strip().lower()
+    if any(k in notes_low for k in ("bank of baroda", "bob bank", "bob current", "current account")):
+        return "bob_bank"
+    return "cash_haath"
 
 # Dec 17 Boss fix (Kamlesh photo): ghat lots jo rate-0 rule se bane the unke DB me
 # balance_amount 0 pada he (rate edit par sync nahi hota tha) - isliye App 1/App 2 me
@@ -1195,16 +1218,31 @@ def get_app4_summary():
     cursor.execute("SELECT COUNT(*) as sales_count, SUM(pcs) as sold_pcs, SUM(carats) as sold_carats, SUM(COALESCE(net_in_hand_amount, COALESCE(grand_total, total_amount) - COALESCE(dalali_amount, 0))) as total_sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
     sales_stat = cursor.fetchone()
     
-    # 3. Aavak (Kamlesh Trading Scope, excluding private_bank personal entries)
-    cursor.execute("SELECT SUM(amount) as total_aavak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND COALESCE(location, 'cash_haath') != 'private_bank' AND (type = 'aavak' OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak'))")
-    aavak_row = cursor.fetchone()
-    total_aavak = aavak_row["total_aavak"] or 0.0
-    
-    # 4. Javak (Kamlesh Trading Scope, excluding private_bank personal entries)
-    cursor.execute("SELECT SUM(amount) as total_javak FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND COALESCE(location, 'cash_haath') != 'private_bank' AND type IN ('javak', 'upad', 'kharcho')")
-    javak_row = cursor.fetchone()
-    total_javak = javak_row["total_javak"] or 0.0
-    
+    # 3 & 4. Aavak / Javak (Kamlesh Trading Scope - split Cash vs BoB Bank vs Private Bank)
+    cursor.execute("SELECT type, category, amount, location FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh'")
+    k_rows = [dict(r) for r in cursor.fetchall()]
+
+    def _k_is_aavak(r):
+        return r.get("type") in ("aavak", "uchhina_lidha") or r.get("category") in ("party_payment", "uchhina_aavak", "investment", "aavak", "safe_deposit", "safe_transfer_in", "kamlesh_payment")
+
+    def _k_is_javak(r):
+        return (not _k_is_aavak(r)) and (r.get("type") in ("javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya") or r.get("category") in ("safe_withdraw", "safe_transfer_out", "uchhina_javak", "rough_payment", "labour_charge", "payment_to_party"))
+
+    total_aavak = sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) != "private_bank" and _k_is_aavak(r))
+    total_javak = sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) != "private_bank" and _k_is_javak(r))
+    cash_haath_bal = (
+        sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) == "cash_haath" and _k_is_aavak(r))
+        - sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) == "cash_haath" and _k_is_javak(r))
+    )
+    bob_bank_bal = (
+        sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) == "bob_bank" and _k_is_aavak(r))
+        - sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) == "bob_bank" and _k_is_javak(r))
+    )
+    private_bank_net = (
+        sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) == "private_bank" and _k_is_aavak(r))
+        - sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) == "private_bank" and _k_is_javak(r))
+    )
+
     # 5. Kamlesh personal Upad
     cursor.execute("SELECT SUM(amount) as upad FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh' AND (partner_name = 'Kamlesh' OR LOWER(party_name) LIKE '%kamlesh%') AND type IN ('upad', 'partner_upad')")
     upad_row = cursor.fetchone()
@@ -1235,6 +1273,9 @@ def get_app4_summary():
             "total_aavak": round(total_aavak, 2),
             "total_javak": round(total_javak, 2),
             "net_cash_balance": round(total_aavak - total_javak, 2),
+            "cash_haath": round(cash_haath_bal, 2),
+            "bob_bank": round(bob_bank_bal, 2),
+            "private_bank_net": round(private_bank_net, 2),
             "kamlesh_upad": round(kamlesh_upad, 2)
         }
     }
@@ -1618,7 +1659,7 @@ def get_app4_aavak():
     cursor.execute("""
         SELECT * FROM rojmel
         WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh'
-          AND (type = 'aavak' OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak'))
+          AND (type IN ('aavak', 'uchhina_lidha') OR category IN ('party_payment', 'uchhina_aavak', 'investment', 'aavak', 'safe_deposit', 'safe_transfer_in'))
         ORDER BY id DESC
     """)
     rows = cursor.fetchall()
@@ -1632,6 +1673,10 @@ def get_app4_aavak():
             cat_display = "Uchhina"
         elif "invest" in cat_lower:
             cat_display = "Investment"
+        elif "safe_transfer" in cat_lower:
+            cat_display = "Transfer In"
+        elif "safe_deposit" in cat_lower:
+            cat_display = "Deposit"
         else:
             cat_display = "Payment"
             
@@ -1641,6 +1686,7 @@ def get_app4_aavak():
             "payment": d.get("amount") or 0.0,
             "party": d.get("party_name") or "-",
             "category": cat_display,
+            "location": _norm_loc(d.get("location")),
             "notes": d.get("notes") or "",
             "created_by": d.get("created_by") or "",
             "is_edited": d.get("is_edited", 0),
@@ -1655,6 +1701,7 @@ def create_app4_aavak(req: App4AavakCreate):
     cursor = conn.cursor()
     month_year = req.date[:7]
     cat_code = "uchhina_aavak" if "uchhina" in req.category.lower() else ("investment" if "invest" in req.category.lower() else "party_payment")
+    loc = _resolve_location(req.location, "", req.notes)
     
     # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
     reject_duplicate_save(cursor, "rojmel", {
@@ -1664,7 +1711,7 @@ def create_app4_aavak(req: App4AavakCreate):
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
         VALUES (?, ?, 'aavak', ?, ?, ?, ?, ?, 'kamlesh', ?)
-    """, (req.date, month_year, req.party_name, cat_code, req.amount, req.location or 'surat_safe', req.notes or f"Aavak: {req.category}", req.user_name))
+    """, (req.date, month_year, req.party_name, cat_code, req.amount, loc, req.notes or f"Aavak: {req.category}", req.user_name))
     aid = cursor.lastrowid
     
     if cat_code == "party_payment":
@@ -1696,7 +1743,7 @@ def get_app4_javak():
     cursor.execute("""
         SELECT * FROM rojmel
         WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh'
-          AND type IN ('javak', 'upad')
+          AND type IN ('javak', 'upad', 'kharcho')
         ORDER BY id DESC
     """)
     rows = cursor.fetchall()
@@ -1713,7 +1760,11 @@ def get_app4_javak():
             cat_display = "Upad"
         elif "uchhina" in cat_lower:
             cat_display = "Uchhina"
-        elif "kharch" in cat_lower:
+        elif "safe_transfer" in cat_lower:
+            cat_display = "Transfer Out"
+        elif "safe_withdraw" in cat_lower:
+            cat_display = "Withdraw"
+        elif "kharch" in cat_lower or typ == "kharcho":
             cat_display = "Kharcho"
         else:
             cat_display = "Payment to party"
@@ -1724,6 +1775,7 @@ def get_app4_javak():
             "party": d.get("party_name") or "-",
             "amount": d.get("amount") or 0.0,
             "category": cat_display,
+            "location": _norm_loc(d.get("location")),
             "notes": d.get("notes") or "",
             "created_by": d.get("created_by") or "",
             "is_edited": d.get("is_edited", 0),
@@ -1757,6 +1809,7 @@ def create_app4_javak(req: App4JavakCreate):
         partner = ""
         
     stored_amount = -abs(req.amount) if (typ == "upad" and "vapris" in cat_lower) else req.amount
+    loc = _resolve_location(req.location, "", req.notes)
     # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
     reject_duplicate_save(cursor, "rojmel", {
         "date": req.date, "type": typ, "party_name": req.party_name,
@@ -1765,7 +1818,7 @@ def create_app4_javak(req: App4JavakCreate):
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, partner_name, location, notes, app_scope, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'kamlesh', ?)
-    """, (req.date, month_year, typ, req.party_name, cat_code, stored_amount, partner, req.location or 'surat_safe', req.notes or f"Javak: {req.category}", req.user_name))
+    """, (req.date, month_year, typ, req.party_name, cat_code, stored_amount, partner, loc, req.notes or f"Javak: {req.category}", req.user_name))
     jid = cursor.lastrowid
     
     conn.commit()
@@ -2661,14 +2714,16 @@ def update_app2_account_entry(entry_id: int, req: App2AccountUpdate):
         raise HTTPException(status_code=404, detail="Entry not found")
         
     edit_time = datetime.now().strftime("%Y-%m-%d %H:%M")
+    old_loc = dict(old).get("location") or "cash_haath"
+    new_loc = _norm_loc(req.location) if (req.location and req.location.strip()) else old_loc
     cursor.execute('''
     UPDATE rojmel
     SET date = ?, type = ?, party_name = ?, partner_name = ?, category = ?,
-        amount = ?, notes = ?, is_edited = 1, edited_by = ?, edited_at = ?
+        amount = ?, location = ?, notes = ?, is_edited = 1, edited_by = ?, edited_at = ?
     WHERE id = ?
     ''', (
         req.date, req.type, req.party_name or (f"{req.partner_name} Upad" if req.partner_name else req.type),
-        req.partner_name or "", req.category or req.type, req.amount, req.notes,
+        req.partner_name or "", req.category or req.type, req.amount, new_loc, req.notes,
         req.edited_by or "Shailesh Bhai", edit_time, entry_id
     ))
     cursor.execute("SELECT app_scope, ref_type, ref_id FROM rojmel WHERE id = ?", (entry_id,))
@@ -2882,7 +2937,7 @@ def pay_app4_purchase(inv_id: int, req: PurchasePayReq):
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
         VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, ?, 'kamlesh', 'purchase_payment', ?, ?)
-    """, (req.date, month_year, party, req.amount, req.location or 'surat_safe', note_txt, inv_id, req.user_name))
+    """, (req.date, month_year, party, req.amount, _resolve_location(req.location, req.payment_mode, req.notes), note_txt, inv_id, req.user_name))
     javak_id = cursor.lastrowid
 
     # 2. Auto-write to App 2 Factory Aavak (Shailesh) if sync_to_factory is enabled
@@ -3005,7 +3060,7 @@ def create_app4_shailesh_payment(req: ShaileshPaymentReq):
             }, what="શૈલેશ પેમેન્ટ")
             cursor.execute("""INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
                 VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, ?, 'kamlesh', 'purchase_payment', ?, ?)""",
-                (part.date, month_year, party, pay, 'surat_safe', note_txt, r["id"], req.user_name))
+                (part.date, month_year, party, pay, _resolve_location(part.location, part.payment_mode, part.notes), note_txt, r["id"], req.user_name))
             javak_id = cursor.lastrowid
             fac_note = f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: Lot {lot_no} ({part.payment_mode})" + (f" - {part.notes}" if part.notes else "")
             cursor.execute("""INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
@@ -3124,7 +3179,7 @@ def receive_sale_payment(sale_id: int, req: SaleReceiveReq):
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
         VALUES (?, ?, 'aavak', ?, 'party_payment', ?, ?, ?, 'kamlesh', 'sale_receipt', ?, ?)
-    """, (req.date, month_year, party, req.amount, req.location or 'surat_safe', note_txt, sale_id, req.user_name))
+    """, (req.date, month_year, party, req.amount, _resolve_location(req.location, req.payment_mode, req.notes), note_txt, sale_id, req.user_name))
     rid = cursor.lastrowid
 
     conn.commit()
@@ -3268,47 +3323,55 @@ def record_safe_cash(req: SafeCashReq):
     cursor = conn.cursor()
     month_year = req.date[:7]
 
+    def _safe_norm(val, fallback):
+        s = (val or fallback).strip().lower()
+        if s in ("bob_bank", "bank", "bob", "navsari_safe"):
+            return "bob_bank"
+        if s in ("private_bank", "private"):
+            return "private_bank"
+        return "cash_haath"
+
     if req.action == "transfer":
-        from_s = req.from_safe or "surat_safe"
-        to_s = req.to_safe or "navsari_safe"
+        from_s = _safe_norm(req.from_safe, "cash_haath")
+        to_s = _safe_norm(req.to_safe, "bob_bank")
         if from_s == to_s:
             conn.close()
-            raise HTTPException(status_code=400, detail="From and To safes must be different")
+            raise HTTPException(status_code=400, detail="From and To accounts must be different")
         # Dec 14 Boss rule: 1-min duplicate reject (sab app)
         reject_duplicate_save(cursor, "rojmel", {
             "date": req.date, "type": "javak", "party_name": f"Transfer to {to_s}",
             "category": "safe_transfer_out", "amount": req.amount,
-        }, what="સેફ ટ્રાન્સફર")
+        }, what="ટ્રાન્સફર")
         # Out from from_s
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
             VALUES (?, ?, 'javak', ?, 'safe_transfer_out', ?, ?, ?, 'kamlesh', ?)
-        """, (req.date, month_year, f"Transfer to {to_s}", req.amount, from_s, req.notes or f"Safe Transfer: {from_s} -> {to_s}", req.user_name))
+        """, (req.date, month_year, f"Transfer to {to_s}", req.amount, from_s, req.notes or f"Transfer: {from_s} -> {to_s}", req.user_name))
         # In to to_s
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
             VALUES (?, ?, 'aavak', ?, 'safe_transfer_in', ?, ?, ?, 'kamlesh', ?)
-        """, (req.date, month_year, f"Received from {from_s}", req.amount, to_s, req.notes or f"Safe Transfer: {from_s} -> {to_s}", req.user_name))
+        """, (req.date, month_year, f"Received from {from_s}", req.amount, to_s, req.notes or f"Transfer: {from_s} -> {to_s}", req.user_name))
     elif req.action == "deposit":
-        to_s = req.to_safe or "navsari_safe"
+        to_s = _safe_norm(req.to_safe, "bob_bank")
         reject_duplicate_save(cursor, "rojmel", {
-            "date": req.date, "type": "aavak", "party_name": f"Cash Deposit ({to_s})",
+            "date": req.date, "type": "aavak", "party_name": f"Deposit ({to_s})",
             "category": "safe_deposit", "amount": req.amount,
-        }, what="સેફ જમા")
+        }, what="જમા")
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
             VALUES (?, ?, 'aavak', ?, 'safe_deposit', ?, ?, ?, 'kamlesh', ?)
-        """, (req.date, month_year, f"Cash Deposit ({to_s})", req.amount, to_s, req.notes or f"Safe Cash Added to {to_s}", req.user_name))
+        """, (req.date, month_year, f"Deposit ({to_s})", req.amount, to_s, req.notes or f"Deposit to {to_s}", req.user_name))
     else:
-        from_s = req.from_safe or "navsari_safe"
+        from_s = _safe_norm(req.from_safe, "bob_bank")
         reject_duplicate_save(cursor, "rojmel", {
-            "date": req.date, "type": "javak", "party_name": f"Cash Withdraw ({from_s})",
+            "date": req.date, "type": "javak", "party_name": f"Withdraw ({from_s})",
             "category": "safe_withdraw", "amount": req.amount,
-        }, what="સેફ ઉપાડ")
+        }, what="ઉપાડ")
         cursor.execute("""
             INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
             VALUES (?, ?, 'javak', ?, 'safe_withdraw', ?, ?, ?, 'kamlesh', ?)
-        """, (req.date, month_year, f"Cash Withdraw ({from_s})", req.amount, from_s, req.notes or f"Safe Cash Withdrawn from {from_s}", req.user_name))
+        """, (req.date, month_year, f"Withdraw ({from_s})", req.amount, from_s, req.notes or f"Withdrawn from {from_s}", req.user_name))
 
     conn.commit()
     conn.close()
