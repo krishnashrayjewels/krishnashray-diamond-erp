@@ -4284,8 +4284,8 @@ th { background: #efefef; text-align: center; font-size: 11px; }
 .r { text-align: right; } .c { text-align: center; }
 .big { font-size: 17px; font-weight: bold; letter-spacing: 1px; }
 .small { font-size: 9px; }
-.toolbar { position: fixed; top: 6px; right: 6px; }
-.toolbar button { padding: 6px 14px; font-size: 13px; cursor: pointer; }
+.toolbar { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; max-width: 190mm; margin: 8px auto 10px auto; padding: 6px 8px; background: #0f172a; border-radius: 6px; }
+.toolbar button, .toolbar a { padding: 6px 12px; font-size: 12px; cursor: pointer; font-weight: bold; }
 @media print {
   .toolbar { display: none; }
   html, body { height: 100%; }
