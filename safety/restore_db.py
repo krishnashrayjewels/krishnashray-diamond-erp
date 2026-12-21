@@ -27,8 +27,36 @@ DL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "restore_downl
 KEY_TABLES = ["rough_lots", "kv_inventory", "sales_records", "karigar_entries",
               "rojmel", "jangad_memo", "fixed_assets", "app5_invoices", "parties"]
 
+def _cred_token():
+    """Pull the saved GitHub https credential via git credential fill (no secrets stored)."""
+    if os.environ.get("GH_TOKEN"):
+        return os.environ["GH_TOKEN"]
+    try:
+        q = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n",
+                           capture_output=True, text=True, timeout=30)
+        for line in q.stdout.splitlines():
+            if line.startswith("password="):
+                return line.split("=", 1)[1].strip()
+    except Exception:
+        pass
+    return None
+
 def gh(*args):
-    return subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=120)
+    last = None
+    for attempt in range(3):
+        env = dict(os.environ)
+        tok = _cred_token()
+        if tok:
+            env["GH_TOKEN"] = tok
+        r = subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=120, env=env)
+        if r.returncode == 0 and r.stdout.strip():
+            return r
+        last = r
+        import time as _t; _t.sleep(2 * (attempt + 1))
+    r = last
+    if r.returncode != 0:
+        sys.exit(f"gh api failed: {(r.stderr or '').strip()[:400]}")
+    sys.exit(f"gh api returned empty stdout (rc {r.returncode}): {(r.stderr or '').strip()[:400]}")
 
 def resolve(ref):
     r = gh(f"repos/{REPO}/commits/{ref}")
@@ -43,7 +71,8 @@ def fetch_db(sha):
         sys.exit(f"download failed: {r.stderr}")
     gz = base64.b64decode(json.loads(r.stdout)["content"])
     raw = gzip.decompress(gz)
-    fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(fd)
+    os.makedirs(DL_DIR, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(suffix=".db", dir=DL_DIR); os.close(fd)
     with open(tmp, "wb") as f: f.write(raw)
     c = sqlite3.connect(tmp)
     chk = c.execute("PRAGMA integrity_check").fetchone()[0]
@@ -54,7 +83,6 @@ def fetch_db(sha):
         try: counts[t] = c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
         except Exception: counts[t] = "n/a"
     c.close()
-    os.makedirs(DL_DIR, exist_ok=True)
     out = os.path.join(DL_DIR, f"{sha[:10]}.db")
     os.replace(tmp, out)
     return out, counts
