@@ -252,7 +252,10 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
       <div class="f"><label>LR / રસીદ નં.</label><input id="retLr" placeholder="Optional"></div>
     </div>
     <div class="f" style="margin-bottom:10px"><label>નોંધ (Optional)</label><input id="retNotes" placeholder="Rejection returned safely"></div>
-    <button type="button" onclick="submitChallanReturn()" style="width:100%;background:#0f766e">✅ Return Delivery Challan બનાવો (જૂનો Memo Delete નહીં થાય)</button>
+    <label id="retAutoDelWrap" style="display:none;align-items:center;gap:8px;font-size:12px;color:#fcd34d;margin-bottom:10px;cursor:pointer">
+      <input type="checkbox" id="retAutoDel" checked style="width:16px;height:16px"> માલ હાથમાં આવી ગયો છે — આ Memo લિસ્ટમાંથી પણ ઓટો-ડિલીટ કરો (Audit Log માં સેવ રહેશે)
+    </label>
+    <button type="button" onclick="submitChallanReturn()" style="width:100%;background:#0f766e">✅ Save / Confirm Return</button>
   </div>
 </div>
 
@@ -538,11 +541,22 @@ function calcRetBalance(){
   const origCt = parseFloat(F("retOrigCt").value) || 0;
   const isFull = (mode === "full");
   F("retPartialBox").style.display = isFull ? "none" : "grid";
+  if(F("retAutoDelWrap")) F("retAutoDelWrap").style.display = isFull ? "flex" : "none";
   const soldCt = isFull ? 0 : Math.max(0, Math.min(origCt, parseFloat(F("retSoldCt").value) || 0));
   const retCt = isFull ? origCt : Math.max(0, origCt - soldCt);
   F("retCalcPreview").innerHTML = isFull
-    ? ("📦 <b>આખું પરત:</b> "+origCt.toFixed(2)+" ct (Original Challan પર FULL RETURNED નોંધાશે)")
+    ? ("📦 <b>આખું પરત:</b> "+origCt.toFixed(2)+" ct (ટિક રાખશો તો Memo ઓટો-ડિલીટ થઈ જશે)")
     : ("⚖️ <b>તાળો:</b> "+origCt.toFixed(2)+" − "+soldCt.toFixed(2)+" (વેચાયેલ) = <b>"+retCt.toFixed(2)+" ct પરત પાર્સલ</b>");
+}
+
+async function markChallanReturnedDelete(id){
+  const v = SAVED.find(x => x.id === id);
+  if(!confirm("માલ પાછો આવી ગયો છે?\nઆ Memo "+(v?("("+v.invoice_no+" — "+v.buyer_name+")"):"#"+id)+" લિસ્ટમાંથી હટાવી દઉં? (Audit Log માં રેકોર્ડ સુરક્ષિત રહેશે)")) return;
+  try{
+    await api("/api/app5/invoices/" + id, {method:"DELETE"});
+    await loadSaved();
+    F("invMsg").innerHTML = "<span class='ok'>✅ માલ પરત — Memo "+((v&&v.invoice_no)||("#"+id))+" હટાવી દીધો!</span>";
+  }catch(e){ alert("Error: " + e.message); }
 }
 
 async function submitChallanReturn(){
@@ -554,6 +568,7 @@ async function submitChallanReturn(){
     tax_invoice_ref: F("retInvRef").value.trim(),
     dispatched_through: F("retVia").value.trim(),
     dispatch_doc: F("retLr").value.trim(),
+    auto_delete_orig: (F("retMode").value === "full" && F("retAutoDel") && F("retAutoDel").checked) ? true : false,
     notes: F("retNotes").value.trim(),
     user_name: "Kamlesh Dobariya"
   };
@@ -561,9 +576,13 @@ async function submitChallanReturn(){
     const r = await api("/api/app5/challan/"+id+"/return", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
     const d = await r.json();
     F("challanReturnModal").style.display = "none";
-    alert("✅ Return Challan "+d.return_no+" બની ગયું!\n"+d.recon_line);
     await loadSaved();
-    window.open("/api/app5/invoices/"+d.return_id+"/print?copy=transporter", "_blank");
+    if(d.orig_deleted){
+      alert("✅ માલ પરત — Memo લિસ્ટમાંથી ઓટો-ડિલીટ થઈ ગયો (Audit Log માં રેકોર્ડ સુરક્ષિત છે)!");
+    } else {
+      alert("✅ Return Challan "+d.return_no+" બની ગયું!\n"+d.recon_line);
+      window.open("/api/app5/invoices/"+d.return_id+"/print?copy=transporter", "_blank");
+    }
   }catch(e){ alert("Error: "+e.message); }
 }
 
@@ -578,7 +597,8 @@ async function loadSaved(){
       ? "<span style='background:#7c2d12;color:#fed7aa;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>RETURN</span>"
       : (isCh ? "<span style='background:#0f766e;color:#ccfbf1;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>MEMO/DC</span>" : v.invoice_type);
     const retBtn = (isCh && !isRet)
-      ? "<button type='button' onclick='openChallanReturnModal("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#0f766e;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>↩️ Return</button>"
+      ? "<button type='button' onclick='openChallanReturnModal("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#0f766e;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>↩️ Return</button>" +
+        "<button type='button' onclick='markChallanReturnedDelete("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#b91c1c;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>✅ પરત થયું</button>"
       : "";
     h += "<tr><td>"+v.id+"</td><td>"+typeBadge+"</td><td><b>"+v.invoice_no+"</b></td><td>"+fmtD(v.invoice_date)+"</td><td>"+
       (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td style='white-space:nowrap'>"+

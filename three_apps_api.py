@@ -3724,6 +3724,20 @@ def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
             cursor.execute("UPDATE kv_inventory SET remaining_pcs = remaining_pcs + ?, remaining_carat = remaining_carat + ? WHERE id = ?",
                            (req.returned_pcs, req.returned_carats, m["inventory_id"]))
         cursor.execute("DELETE FROM jangad_memo WHERE id = ?", (memo_id,))
+        # Also auto-remove any linked App 5 Delivery Challan / Memo (logged to audit_log first)
+        removed_dcs = []
+        memo_code = (m.get("memo_no") or "").strip()
+        if memo_code:
+            try:
+                _dcs = cursor.execute(
+                    "SELECT id, invoice_no, buyer_name, totals_json FROM app5_invoices WHERE invoice_type='challan' AND (COALESCE(other_refs,'') LIKE ? OR COALESCE(notes,'') LIKE ?)",
+                    (f"%{memo_code}%", f"%{memo_code}%")
+                ).fetchall()
+                for _dc in _dcs:
+                    removed_dcs.append((_dc["id"], _dc["invoice_no"], _dc["buyer_name"], _dc["totals_json"]))
+                    cursor.execute("DELETE FROM app5_invoices WHERE id = ?", (_dc["id"],))
+            except Exception:
+                pass
         conn.commit()
         conn.close()
         try:
@@ -3731,9 +3745,14 @@ def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
                 req.user_name or "Kamlesh Dobariya", "DELETE", "jangad_memo", str(memo_id),
                 f"Memo {m['memo_no']} FULLY returned by {m['party_name']} ({req.returned_pcs} pcs, {req.returned_carats} ct, return date {req.return_date}) - removed from memo list per Kamlesh Dec 7"
             )
+            for _did, _dno, _dbuyer, _dtot in removed_dcs:
+                log_audit(
+                    req.user_name or "Kamlesh Dobariya", "DELETE", "app5_challan_auto", str(_did),
+                    f"Auto-removed App 5 Challan {_dno} ({_dbuyer}) on full return of App 4 {memo_code} | totals={_dtot}"
+                )
         except Exception:
             pass
-        return {"status": "success", "memo_deleted": True}
+        return {"status": "success", "memo_deleted": True, "app5_challans_removed": len(removed_dcs)}
 
     # partial return: memo khullu rahe jethi baki mal no follow-up chalu rahe
     cursor.execute("""
@@ -3760,10 +3779,30 @@ def return_app4_memo(memo_id: int, req: App4MemoReturnReq):
 def mark_app4_memo_sold(memo_id: int):
     conn = get_db()
     cursor = conn.cursor()
+    m_row = cursor.execute("SELECT memo_no, party_name FROM jangad_memo WHERE id = ?", (memo_id,)).fetchone()
     cursor.execute("UPDATE jangad_memo SET status = 'sold' WHERE id = ?", (memo_id,))
+    removed_dcs = []
+    if m_row and (m_row["memo_no"] or "").strip():
+        memo_code = m_row["memo_no"].strip()
+        try:
+            _dcs = cursor.execute(
+                "SELECT id, invoice_no, buyer_name, totals_json FROM app5_invoices WHERE invoice_type='challan' AND (COALESCE(other_refs,'') LIKE ? OR COALESCE(notes,'') LIKE ?)",
+                (f"%{memo_code}%", f"%{memo_code}%")
+            ).fetchall()
+            for _dc in _dcs:
+                removed_dcs.append((_dc["id"], _dc["invoice_no"], _dc["buyer_name"], _dc["totals_json"]))
+                cursor.execute("DELETE FROM app5_invoices WHERE id = ?", (_dc["id"],))
+        except Exception:
+            pass
     conn.commit()
     conn.close()
-    return {"status": "success"}
+    for _did, _dno, _dbuyer, _dtot in removed_dcs:
+        try:
+            log_audit("Kamlesh Dobariya", "DELETE", "app5_challan_auto", str(_did),
+                      f"Auto-removed App 5 Challan {_dno} ({_dbuyer}) on mark_sold of App 4 {m_row['memo_no']} | totals={_dtot}")
+        except Exception:
+            pass
+    return {"status": "success", "app5_challans_removed": len(removed_dcs)}
 
 
 # ==========================================
@@ -4929,6 +4968,7 @@ class App5ChallanReturnReq(BaseModel):
     tax_invoice_ref: Optional[str] = ""
     dispatched_through: Optional[str] = ""
     dispatch_doc: Optional[str] = ""
+    auto_delete_orig: Optional[bool] = False
     notes: Optional[str] = ""
     user_name: Optional[str] = "Kamlesh Dobariya"
 
@@ -5018,18 +5058,28 @@ def create_app5_challan_return(inv_id: int, req: App5ChallanReturnReq):
     ))
     ret_id = cur.lastrowid
 
-    # Append return tracking tag to original challan (NEVER delete!)
-    old_n = (orig.get("notes") or "").strip()
-    tag = (f"[FULL RETURNED {req.return_date} via {ret_no}]" if is_full
-           else f"[PART-SOLD {sold_ct:g} ct | RETURNED {ret_ct:g} ct on {req.return_date} via {ret_no}]")
-    new_n = (old_n + " " + tag).strip()
-    cur.execute("UPDATE app5_invoices SET notes=?, is_edited=1 WHERE id=?", (new_n, inv_id))
+    # If user explicitly asked to auto-delete full-returned memo, archive to audit_log and delete cleanly
+    orig_deleted = False
+    if is_full and req.auto_delete_orig:
+        log_audit(req.user_name or "Kamlesh Dobariya", "DELETE", "app5_challan_full_return", str(inv_id),
+                  f"Deleted Challan {orig_no} ({orig.get('buyer_name')}, {orig_ct} ct) after FULL return | created {ret_no}")
+        cur.execute("DELETE FROM app5_invoices WHERE id=?", (inv_id,))
+        cur.execute("DELETE FROM app5_invoices WHERE id=?", (ret_id,))
+        orig_deleted = True
+    else:
+        # Append return tracking tag to original challan (safe audit trail)
+        old_n = (orig.get("notes") or "").strip()
+        tag = (f"[FULL RETURNED {req.return_date} via {ret_no}]" if is_full
+               else f"[PART-SOLD {sold_ct:g} ct | RETURNED {ret_ct:g} ct on {req.return_date} via {ret_no}]")
+        new_n = (old_n + " " + tag).strip()
+        cur.execute("UPDATE app5_invoices SET notes=?, is_edited=1 WHERE id=?", (new_n, inv_id))
     conn.commit()
     conn.close()
 
     log_audit(req.user_name or "Kamlesh Dobariya", "CREATE", "app5_challan_return", str(ret_id),
               f"Return Challan {ret_no} against {orig_no}: {recon_line}")
     return {"status": "success", "return_id": ret_id, "return_no": ret_no,
+            "orig_deleted": orig_deleted,
             "orig_ct": orig_ct, "sold_ct": sold_ct, "returned_ct": ret_ct, "recon_line": recon_line}
 
 
