@@ -46,14 +46,27 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 <div class="top">
   <a href="/portfolio">← Portfolio</a>
   <h1>App 5 · GST & Export Documents</h1>
-  <span class="badge">GST Tax Invoice · Export Invoice (LUT) · Packing List · Proforma</span>
+  <span class="badge">Rule 55 Delivery Challan / Jangad Memo · GST Tax Invoice · Export (LUT) · Signature · WhatsApp</span>
 </div>
 
 <div class="card">
-  <h2>Company Details (invoice pe chhapegi)</h2>
+  <h2>Company Details &amp; Stored Signature (બધા બિલ અને મેમો પર આપોઆપ છપાશે)</h2>
   <div class="grid" id="companyGrid"></div>
+  <div style="margin-top:10px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:10px;display:flex;flex-wrap:wrap;gap:14px;align-items:center">
+    <div>
+      <div class="small" style="margin-bottom:4px;color:#fbbf24;font-weight:700">✍️ સેવ કરેલી ડિજિટલ સાઇન (Authorised Signatory)</div>
+      <div style="background:#fff;padding:6px 10px;border-radius:6px;display:inline-flex;align-items:center;gap:8px;min-height:48px;min-width:140px;justify-content:center">
+        <img id="sigPreviewImg" src="/static/signature_krishnashray.png" alt="Signature" style="max-height:44px;max-width:150px;object-fit:contain">
+        <img id="stampPreviewImg" src="" alt="Stamp" style="max-height:44px;max-width:90px;object-fit:contain;display:none">
+      </div>
+    </div>
+    <div style="flex:1;min-width:210px;display:flex;flex-direction:column;gap:6px">
+      <label class="small">સાઇન બદલવી હોય તો નવો ફોટો અપલોડ કરો (PNG/JPG): <input type="file" id="sigUploadInput" accept="image/*" onchange="handleSigUpload(event, 'sig')" style="margin-top:2px;font-size:11px;padding:4px"></label>
+      <label class="small">કંપની સ્ટેમ્પ / સિક્કો (Optional): <input type="file" id="stampUploadInput" accept="image/*" onchange="handleSigUpload(event, 'stamp')" style="margin-top:2px;font-size:11px;padding:4px"></label>
+    </div>
+  </div>
   <div class="row" style="margin-top:10px">
-    <button onclick="saveCompany()">Save Company Details</button>
+    <button onclick="saveCompany()">Save Company Details &amp; Signature</button>
     <span id="companyMsg" class="msg"></span>
   </div>
 </div>
@@ -61,6 +74,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 <div class="card">
   <div class="tabs" id="typeTabs">
     <button class="on" data-t="gst">GST Tax Invoice</button>
+    <button data-t="challan" style="background:#0f766e">📦 Delivery Challan / Jangad Memo (Rule 55)</button>
     <button data-t="export">Export Invoice</button>
     <button data-t="packing">Packing List</button>
     <button data-t="proforma">Proforma Invoice</button>
@@ -69,6 +83,11 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
   <div class="row" style="margin-bottom:8px">
     <button class="ghost" onclick="openApp4Import()">⬇ App 4 ki sale se import</button>
     <select id="salePick" class="hidden" style="max-width:420px" onchange="fillFromSale()"></select>
+    <button class="ghost" style="background:#0f766e" onclick="openMemoImport()">⬇ App 4 ના જાંગડ/Memo માંથી લાવો</button>
+    <select id="memoPick" class="hidden" style="max-width:420px" onchange="fillFromMemo()"></select>
+  </div>
+  <div id="challanHelpBar" class="hidden" style="margin-bottom:10px;padding:9px 12px;background:rgba(15,118,110,0.22);border:1px solid #14b8a6;border-radius:8px;font-size:12px;line-height:1.5;color:#ccfbf1">
+    ✅ <b>100% Legal Rule 55 Delivery Challan / Jangad Memo:</b> Natural (`HSN 7102`) અને CVD (`HSN 7104`) હીરા <b>CGST Rule 138(14)</b> મુજબ આખા દેશમાં (દિલ્હી/પુણે/અમદાવાદ) <b>E-Way Bill માંથી Exempt</b> છે. પાર્સલ સાથે આંગડિયામાં <b>Duplicate Copy (પ્રિન્ટ)</b> મૂકો અને પાર્ટીને <b>WhatsApp PDF</b> મોકલી દો!
   </div>
 
   <div class="grid">
@@ -87,7 +106,14 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     <div class="f"><label>Invoice No. (auto number, edit kar sakte ho)</label><input id="invoiceNo"></div>
     <div class="f"><label>Date</label><input id="invoiceDate" type="date"></div>
     <div class="f exp"><label>Copy / Ke liye</label>
-      <select id="copyType"><option value="customs">FOR CUSTOMS</option><option value="buyer">FOR BUYER</option><option value="bank">FOR BANK</option><option value="transporter">ORIGINAL FOR TRANSPORTER</option></select>
+      <select id="copyType">
+        <option value="consignee">ORIGINAL FOR CONSIGNEE (Party)</option>
+        <option value="transporter">DUPLICATE FOR TRANSPORTER (Angadiya / Dalal)</option>
+        <option value="consignor">TRIPLICATE FOR CONSIGNOR (Office Copy)</option>
+        <option value="customs">FOR CUSTOMS (Export)</option>
+        <option value="buyer">FOR BUYER</option>
+        <option value="bank">FOR BANK</option>
+      </select>
     </div>
     <div class="f gstf"><label>Buyer (Bill to)</label><input id="buyerName" list="app5BuyerDatalist" oninput="autoFillBuyer(this.value)" placeholder="કંપનીનું નામ લખો (auto-fill થશે)"></div>
     <div class="f gstf"><label>Buyer Address (Editable)</label><input id="buyerAddress"></div>
@@ -109,10 +135,10 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     <div class="f expf"><label>No. & Kind of Packages</label><input id="noKindPkg"></div>
     <div class="f"><label>Buyer's Order No.</label><input id="buyerOrder"></div>
     <div class="f"><label>Reference No. & Date</label><input id="otherRefs"></div>
-    <div class="f gstf"><label>Dispatch Doc No.</label><input id="dispatchDoc"></div>
-    <div class="f gstf"><label>Delivery Note Date</label><input id="deliveryNote"></div>
-    <div class="f gstf"><label>Dispatched Through</label><input id="dispatchedThrough"></div>
-    <div class="f gstf"><label>Destination</label><input id="destination"></div>
+    <div class="f gstf"><label id="lblDispatchDoc">Dispatch Doc No. / આંગડિયા રસીદ નં. (LR)</label><input id="dispatchDoc" placeholder="e.g. Angadiya Slip / LR No."></div>
+    <div class="f gstf"><label id="lblDeliveryNote">Delivery Note Date / પરત તારીખ (Validity)</label><input id="deliveryNote" placeholder="e.g. Return within 5 days"></div>
+    <div class="f gstf"><label id="lblDispatchedThrough">Dispatched Through / આંગડિયા કે દલાલનું નામ</label><input id="dispatchedThrough" placeholder="e.g. P M Angadiya / Broker Name"></div>
+    <div class="f gstf"><label id="lblDestination">Destination / શહેર (Delhi / Pune / Ahmedabad)</label><input id="destination" placeholder="e.g. Delhi / Pune / Ahmedabad"></div>
     <div class="f expf"><label>Export under LUT (0% IGST)</label>
       <select id="lutUsed"><option value="1">YES — LUT (0% IGST)</option><option value="0">NO — IGST lagu</option></select>
     </div>
@@ -203,14 +229,34 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 <script>
 
   function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
-let DOC = "gst", COMPANY = {}, SAVED = [], SALES = [];
+let DOC = "gst", COMPANY = {}, SAVED = [], SALES = [], MEMOS = [];
+let PENDING_SIG = null, PENDING_STAMP = null;
 
 const F = id => document.getElementById(id);
-const CLS = {gst:["gstf"], export:["expf"], packing:["expf"], proforma:["gstf"]};
+const CLS = {gst:["gstf"], challan:["gstf"], export:["expf"], packing:["expf"], proforma:["gstf"]};
 
 function num(v){return (parseFloat(v)||0).toFixed(2)}
 
 async function api(u, opt){const r = await fetch(u, opt); if(!r.ok){throw new Error(await r.text())} return r;}
+
+function handleSigUpload(ev, kind){
+  const f = ev.target.files && ev.target.files[0];
+  if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const uri = String(rd.result || "");
+    if(kind === "sig"){
+      PENDING_SIG = uri;
+      F("sigPreviewImg").src = uri;
+    } else {
+      PENDING_STAMP = uri;
+      F("stampPreviewImg").src = uri;
+      F("stampPreviewImg").style.display = "inline-block";
+    }
+    F("companyMsg").innerHTML = "<span class='ok'>ફોટો તૈયાર છે — Save Company Details & Signature દબાવો!</span>";
+  };
+  rd.readAsDataURL(f);
+}
 
 async function loadCompany(){
   const r = await fetch("/api/app5/company"); COMPANY = await r.json();
@@ -220,20 +266,36 @@ async function loadCompany(){
     h += '<div class="f"><label>'+f.replace(/_/g," ")+'</label><input id="co_'+f+'" value="'+(COMPANY[f]||"")+'"></div>';
   });
   F("companyGrid").innerHTML = h;
+  if(COMPANY.signature_data){
+    F("sigPreviewImg").src = COMPANY.signature_data;
+  } else {
+    F("sigPreviewImg").src = "/static/signature_krishnashray.png";
+  }
+  if(COMPANY.stamp_data){
+    F("stampPreviewImg").src = COMPANY.stamp_data;
+    F("stampPreviewImg").style.display = "inline-block";
+  }
 }
 
 async function saveCompany(){
   const fields = ["company_name","address","gstin","state_name","state_code","phone","email","iec","lut_no","lut_date","bank_name","account_no","ifsc","branch","pan","declaration"];
   const body = {};
   fields.forEach(f=>{body[f] = F("co_"+f).value});
+  if(PENDING_SIG !== null) body.signature_data = PENDING_SIG;
+  if(PENDING_STAMP !== null) body.stamp_data = PENDING_STAMP;
   try{
     await api("/api/app5/company",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    F("companyMsg").innerHTML = '<span class="ok">saved</span>';
+    PENDING_SIG = null; PENDING_STAMP = null;
+    F("companyMsg").innerHTML = '<span class="ok">✅ saved (સાઇન & વિગત સેવ થઈ ગઈ!)</span>';
   }catch(e){F("companyMsg").innerText = "save fail: " + e.message}
 }
 
 async function prefillInvoiceNo(){
-  try{ const r = await fetch("/api/app5/next_invoice_no"); const d = await r.json(); if(d && d.next){ F("invoiceNo").value = String(d.next); } }catch(e){}
+  try{
+    const url = (DOC === "challan") ? "/api/app5/next_challan_no" : "/api/app5/next_invoice_no";
+    const r = await fetch(url); const d = await r.json();
+    if(d && d.next){ F("invoiceNo").value = String(d.next); }
+  }catch(e){}
 }
 
 const MAL_PRESETS = {
@@ -250,6 +312,10 @@ function applyMalPreset(){
   if(p.per) document.querySelectorAll(".i-per").forEach(i=>i.value = p.per);
   if(p.desc) document.querySelectorAll(".i-desc").forEach(i=>{ if(!i.value.trim()) i.value = p.desc; });
   const st = (F("buyerState").value||"").toLowerCase();
+  if(DOC === "challan"){
+    F("cgstPct").value = "0"; F("sgstPct").value = "0"; F("igstPct").value = "0";
+    recalc(); return;
+  }
   const guj = !st || st.includes("gujarat");
   if(guj){
     F("cgstPct").value = (p.total/2).toFixed(3);
@@ -266,8 +332,17 @@ function setDoc(t){
   DOC = t;
   document.querySelectorAll("#typeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
   const exp = (t==="export"||t==="packing");
+  const ch = (t==="challan");
   document.querySelectorAll(".expf").forEach(e=>e.classList.toggle("hidden",!exp));
   document.querySelectorAll(".gstf").forEach(e=>e.classList.toggle("hidden",exp));
+  if(F("challanHelpBar")) F("challanHelpBar").classList.toggle("hidden", !ch);
+  if(ch){
+    F("cgstPct").value = "0"; F("sgstPct").value = "0"; F("igstPct").value = "0";
+    if(F("copyType")) F("copyType").value = "consignee";
+    if(!F("paymentTerms").value.trim()) F("paymentTerms").value = "Sent on Approval / Viewing (Sale or Return Basis)";
+    if(!F("billDirection").value || F("billDirection").value === "sell") F("billDirection").value = "sell";
+    prefillInvoiceNo();
+  }
   recalc();
 }
 
@@ -387,16 +462,42 @@ async function saveInvoice(openPrint){
   }catch(e){F("invMsg").innerText="save fail: "+e.message}
 }
 
+function shareSavedDocWa(id){
+  const v = SAVED.find(x => x.id === id);
+  if(!v) return;
+  let grand = 0;
+  try{ grand = Number(JSON.parse(v.totals_json).grand || 0); }catch(e){}
+  const isCh = (v.invoice_type === "challan");
+  const link = window.location.origin + "/api/app5/invoices/" + id + "/print" + (isCh ? "?copy=consignee" : "");
+  const header = isCh
+    ? "*KRISHNASHRAY JEWELS — DELIVERY CHALLAN / JANGAD MEMO (Rule 55)*"
+    : "*KRISHNASHRAY JEWELS — " + (v.invoice_type||"INVOICE").toUpperCase() + "*";
+  const msg = header +
+    "\nNo: " + (v.invoice_no||"") +
+    "\nDate: " + fmtD(v.invoice_date||"") +
+    "\nParty: " + (v.buyer_name||v.consignee_name||"-") +
+    (v.destination ? ("\nCity: " + v.destination) : "") +
+    (v.dispatched_through ? ("\nAngadiya/Dalal: " + v.dispatched_through + (v.dispatch_doc ? " (LR: "+v.dispatch_doc+")" : "")) : "") +
+    "\n" + (isCh ? "Declared Value: ₹" : "Grand Total: ₹") + grand.toLocaleString("en-IN") +
+    (isCh ? "\nLegal Note: Sale on Approval / Not a Tax Invoice. E-Way Bill Exempt (CGST Rule 138(14), HSN 7102/7104)." : "") +
+    "\n📄 View / Download PDF:\n" + link;
+  window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+}
+
 async function loadSaved(){
   const r = await fetch("/api/app5/invoices"); const d = await r.json(); SAVED = d.invoices||[];
   let h="";
   SAVED.forEach(v=>{
     let grand="";try{grand=num(JSON.parse(v.totals_json).grand)}catch(e){}
-    h += "<tr><td>"+v.id+"</td><td>"+v.invoice_type+"</td><td><b>"+v.invoice_no+"</b></td><td>"+fmtD(v.invoice_date)+"</td><td>"+
+    const isCh = (v.invoice_type === "challan");
+    const typeBadge = isCh ? "<span style='background:#0f766e;color:#ccfbf1;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>MEMO/DC</span>" : v.invoice_type;
+    h += "<tr><td>"+v.id+"</td><td>"+typeBadge+"</td><td><b>"+v.invoice_no+"</b></td><td>"+fmtD(v.invoice_date)+"</td><td>"+
       (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td style='white-space:nowrap'>"+
-      "<button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:6px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button>"+
-      "<button type='button' onclick='editSavedDoc("+v.id+")' style='padding:4px 8px;margin-right:6px;background:#f59e0b;color:#111827;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Edit</button>"+
-      "<a target='_blank' href='/api/app5/invoices/"+v.id+"/print' style='margin-right:8px'>print</a>"+
+      "<button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:5px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button>"+
+      "<button type='button' onclick='shareSavedDocWa("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#16a34a;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>📲 WA</button>"+
+      (isCh ? "<a target='_blank' href='/api/app5/invoices/"+v.id+"/print?all_copies=1' style='margin-right:6px;color:#5eead4;font-size:11px;font-weight:700'>3 Copies</a>" : "")+
+      "<button type='button' onclick='editSavedDoc("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#f59e0b;color:#111827;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Edit</button>"+
+      "<a target='_blank' href='/api/app5/invoices/"+v.id+"/print' style='margin-right:6px'>print</a>"+
       "<button type='button' onclick='deleteSavedDoc("+v.id+")' title='Delete Bill' style='padding:3px 7px;background:#ef4444;color:#fff;border:0;border-radius:6px;font-size:11px;cursor:pointer'>🗑️</button>"+
       "</td></tr>";
   });
@@ -482,6 +583,41 @@ async function openApp4Import(){
     SALES.forEach(s=>{h += "<option value='"+s.id+"'>"+s.id+" | "+fmtD(s.date)+" | "+(s.customer_party||"")+" | grand "+num(s.grand_total)+"</option>"});
     sel.innerHTML=h; sel.classList.remove("hidden");
   } else { sel.classList.add("hidden"); }
+}
+
+async function openMemoImport(){
+  const sel = F("memoPick");
+  if(sel.classList.contains("hidden")){
+    const r = await fetch("/api/app4/memos"); const d = await r.json(); MEMOS = d.memos||[];
+    let h = "<option value=''>— App 4 Memo ચુનો —</option>";
+    MEMOS.forEach(m=>{
+      h += "<option value='"+m.id+"'>"+(m.memo_no||m.id)+" | "+fmtD(m.date)+" | "+(m.party_name||"")+" | "+(m.carats||0)+" ct</option>";
+    });
+    sel.innerHTML = h; sel.classList.remove("hidden");
+  } else { sel.classList.add("hidden"); }
+}
+
+function fillFromMemo(){
+  const id = F("memoPick").value; if(!id) return;
+  const m = MEMOS.find(x=>String(x.id)===id); if(!m) return;
+  setDoc("challan");
+  F("buyerName").value = m.party_name || "";
+  autoFillBuyer(m.party_name || "");
+  F("invoiceDate").value = m.date || new Date().toISOString().split("T")[0];
+  F("otherRefs").value = "App4 " + (m.memo_no||"") + (m.broker_name ? (" | Broker: "+m.broker_name+(m.broker_mobile?" ("+m.broker_mobile+")":"")) : "");
+  if(m.broker_name) F("dispatchedThrough").value = m.broker_name + (m.broker_mobile ? (" ("+m.broker_mobile+")") : "");
+  F("paymentTerms").value = "Sent on Approval / Viewing (Sale or Return Basis)";
+  F("itemsBody").innerHTML = "";
+  addItem({
+    desc: "NATURAL POLISHED DIAMONDS" + (m.lot_no ? (" — Lot "+m.lot_no) : ""),
+    hsn: "7102 39 00",
+    qty: m.pcs || "",
+    carats: m.carats || "",
+    rate: m.est_rate || "",
+    per: "CTS"
+  });
+  if(m.notes) F("notes").value = m.notes;
+  recalc();
 }
 
 function fillFromSale(){

@@ -4011,8 +4011,8 @@ APP5_DEFAULT_COMPANY = {
     "declaration": "We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.",
 }
 
-APP5_DOC_TITLES = {"gst": "TAX INVOICE", "export": "EXPORT INVOICE", "packing": "PACKING LIST", "proforma": "PROFORMA INVOICE"}
-APP5_NO_PREFIX = {"gst": "GJ/25-26/", "export": "EXP/25-26/", "packing": "PL/25-26/", "proforma": "PR/25-26/"}
+APP5_DOC_TITLES = {"gst": "TAX INVOICE", "export": "EXPORT INVOICE", "packing": "PACKING LIST", "proforma": "PROFORMA INVOICE", "challan": "DELIVERY CHALLAN / JANGAD MEMO"}
+APP5_NO_PREFIX = {"gst": "GJ/25-26/", "export": "EXP/25-26/", "packing": "PL/25-26/", "proforma": "PR/25-26/", "challan": "DC/26-27/"}
 
 
 def _app5_ensure_tables():
@@ -4044,6 +4044,14 @@ def _app5_ensure_tables():
         cols = [r[1] for r in cur.execute("PRAGMA table_info(app5_invoices)").fetchall()]
         if "bill_direction" not in cols:
             cur.execute("ALTER TABLE app5_invoices ADD COLUMN bill_direction TEXT DEFAULT 'sell'")
+    except Exception:
+        pass
+    try:
+        ccols = [r[1] for r in cur.execute("PRAGMA table_info(app5_company)").fetchall()]
+        if "signature_data" not in ccols:
+            cur.execute("ALTER TABLE app5_company ADD COLUMN signature_data TEXT DEFAULT ''")
+        if "stamp_data" not in ccols:
+            cur.execute("ALTER TABLE app5_company ADD COLUMN stamp_data TEXT DEFAULT ''")
     except Exception:
         pass
     cur.execute('''CREATE TABLE IF NOT EXISTS app5_drive_synced (
@@ -4225,7 +4233,30 @@ def _app5_compute(items, lut_used, igst_pct, cgst_pct, sgst_pct):
             "total_tax": round(cg + sg + ig, 2)}
 
 
-def _app5_print_html(inv, company, copy_type="buyer"):
+def _app5_sig_html(company):
+    """Returns inline HTML for stored Authorised Signatory signature (+ optional stamp)."""
+    sig = (company.get("signature_data") or "").strip()
+    stamp = (company.get("stamp_data") or "").strip()
+    if not sig:
+        try:
+            import base64 as _b64, os as _os
+            _p = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "static", "signature_krishnashray.png")
+            if _os.path.exists(_p):
+                with open(_p, "rb") as _f:
+                    sig = "data:image/png;base64," + _b64.b64encode(_f.read()).decode("ascii")
+        except Exception:
+            pass
+    parts = []
+    if stamp and stamp.startswith("data:image/"):
+        parts.append("<img src='%s' alt='Stamp' style='max-height:58px;max-width:110px;object-fit:contain;vertical-align:middle;margin-right:8px;opacity:0.9'>" % stamp)
+    if sig and sig.startswith("data:image/"):
+        parts.append("<img src='%s' alt='Signature' style='max-height:52px;max-width:165px;object-fit:contain;vertical-align:middle'>" % sig)
+    if not parts:
+        return "<div style='height:38px'></div>"
+    return "<div style='margin:4px 0;min-height:52px;display:flex;align-items:center;justify-content:flex-end'>%s</div>" % "".join(parts)
+
+
+def _app5_print_html(inv, company, copy_type="buyer", all_copies=0):
     inv = dict(inv)
     inv["invoice_date"] = _app5_fmt_date(inv.get("invoice_date"))
     t = inv.get("invoice_type", "gst")
@@ -4284,6 +4315,174 @@ th { background: #efefef; text-align: center; font-size: 11px; }
             i, desc_html, (it.get("hsn") or ""), qty,
             _app5_num(it.get("rate")), per, _app5_inr(it.get("amount")))
     rows_html += "<tr><td colspan='6' class='r'><b>Total</b></td><td class='r'><b>%s</b></td></tr>" % _app5_inr(taxable)
+
+    # Rule 55 Delivery Challan / Jangad Memo (100% Legal — Sale on Approval / Returnable Basis)
+    if t == "challan":
+        cmap = {
+            "consignee": "ORIGINAL FOR CONSIGNEE (PARTY)",
+            "transporter": "DUPLICATE FOR TRANSPORTER (ANGADIYA / DALAL)",
+            "consignor": "TRIPLICATE FOR CONSIGNOR (OFFICE COPY)",
+            "buyer": "ORIGINAL FOR CONSIGNEE (PARTY)",
+            "customs": "ORIGINAL FOR CONSIGNEE (PARTY)",
+            "bank": "TRIPLICATE FOR CONSIGNOR (OFFICE COPY)",
+        }
+        copies_to_render = (
+            ["ORIGINAL FOR CONSIGNEE (PARTY)", "DUPLICATE FOR TRANSPORTER (ANGADIYA / DALAL)", "TRIPLICATE FOR CONSIGNOR (OFFICE COPY)"]
+            if all_copies else [cmap.get((copy_type or "consignee").lower(), "ORIGINAL FOR CONSIGNEE (PARTY)")]
+        )
+        sig_html = _app5_sig_html(company)
+        ch_rows = ""
+        tc = 0.0
+        tp = 0.0
+        for i, it in enumerate(items, 1):
+            p = float(it.get("qty") or 0)
+            c = float(it.get("carats") or 0)
+            tp += p
+            tc += c
+            desc_html = (it.get("desc") or "NATURAL / CVD POLISHED DIAMONDS").replace("<", "&lt;")
+            if (it.get("period") or "").strip():
+                desc_html += "<br><small>%s</small>" % it["period"].replace("<", "&lt;")
+            ch_rows += (
+                "<tr><td class='c'>%d</td><td>%s</td><td class='c'><b>%s</b></td>"
+                "<td class='r'>%s</td><td class='r'>%s</td><td class='r'>%s</td><td class='r'><b>%s</b></td></tr>"
+            ) % (
+                i, desc_html, (it.get("hsn") or "7102 39 00"),
+                ("%g" % p) if p else "-", ("%g" % c) if c else "-",
+                _app5_num(it.get("rate")), _app5_inr(it.get("amount"))
+            )
+        ch_rows += (
+            "<tr><th colspan='3' class='r'>Total (Declared / Estimated Value)</th>"
+            "<th class='r'>%s</th><th class='r'>%s ct</th><th></th><th class='r'>₹ %s</th></tr>"
+        ) % (("%g" % tp) if tp else "-", ("%g" % tc) if tc else "0", _app5_inr(taxable))
+        words = _app5_amount_words(taxable, "Rupees")
+        reason_txt = (inv.get("payment_terms") or "").strip() or "Sent on Approval / Viewing (Sale or Return Basis)"
+        delivery_mode = (inv.get("dispatched_through") or "").strip() or "Hand Delivery / Angadiya"
+        dest_txt = (inv.get("destination") or inv.get("buyer_state") or "").strip()
+        inv_id_js = str(inv.get("id") or "")
+        wa_msg = (
+            "*KRISHNASHRAY JEWELS — DELIVERY CHALLAN / JANGAD MEMO (Rule 55)*\n"
+            "Challan No: %s\nDate: %s\nParty: %s\nDestination: %s\n"
+            "Carats: %g ct | Pcs: %g\nDeclared Value: Rs. %s\n"
+            "Angadiya/Dalal: %s%s\n"
+            "Legal Note: Sent on Approval / Not a Tax Invoice. E-Way Bill Exempt under CGST Rule 138(14) (Chapter 71 — HSN 7102/7104).\n"
+            "View / Download PDF: "
+        ) % (
+            inv.get("invoice_no") or "", inv.get("invoice_date") or "",
+            inv.get("buyer_name") or "-", dest_txt or "-",
+            tc, tp, _app5_inr(taxable),
+            delivery_mode, ((" (LR: " + inv.get("dispatch_doc") + ")") if (inv.get("dispatch_doc") or "").strip() else "")
+        )
+        import urllib.parse as _up
+        wa_base = _up.quote(wa_msg, safe="")
+
+        def _render_one_challan(clabel):
+            gstin_line = ("GSTIN/UIN : <b>%s</b><br>" % inv.get("buyer_gstin")) if (inv.get("buyer_gstin") or "").strip() else ""
+            state_line = ("State / Place of Supply : <b>%s</b><br>" % (inv.get("buyer_state") or dest_txt)) if (inv.get("buyer_state") or dest_txt) else ""
+            return """
+<div class='doc' style='page-break-after:always'>
+<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:4px'>
+  <div style='width:28%%'></div>
+  <div class='c' style='width:44%%'>
+    <div class='big' style='font-size:17px'>DELIVERY CHALLAN / JANGAD MEMO</div>
+    <div class='small' style='font-weight:bold'>[Under Rule 55 of CGST/SGST Rules, 2017 — NOT A TAX INVOICE]</div>
+  </div>
+  <div class='r' style='width:28%%'>
+    <div style='border:1.5px solid #000;padding:4px 6px;font-size:9.5px;font-weight:bold;display:inline-block;text-align:center'>%s</div>
+  </div>
+</div>
+<table class='nb' style='border:1px solid #000'><tr>
+  <td style='width:55%%;border-right:1px solid #000;padding:6px 8px'>
+    <div style='font-size:15px;font-weight:bold'>%s</div>
+    <div style='font-size:10px;font-weight:bold'>(Prop.: KAMLESH VALLABHBHAI DOBARIYA)</div>
+    <div style='font-size:11px'>%s</div>
+    GSTIN/UIN : <b>%s</b> &nbsp;|&nbsp; PAN : <b>%s</b><br>
+    IEC : <b>%s</b> &nbsp;|&nbsp; State : %s (Code: %s)<br>
+    Contact : <b>%s</b> &nbsp;|&nbsp; E-Mail : %s
+    <div style='margin-top:8px;padding-top:6px;border-top:1px dashed #666'>
+      <b>Consignee / Party / Broker (જનાર):</b><br>
+      <b style='font-size:13px'>%s</b><br>%s<br>
+      %s%s
+    </div>
+  </td>
+  <td style='width:45%%;padding:0'>
+    <table class='nb' style='width:100%%'>
+      <tr><td style='border-bottom:1px solid #000;border-right:1px solid #000;padding:5px'>Challan / Memo No.<br><b style='font-size:13px'>%s</b></td><td style='border-bottom:1px solid #000;padding:5px'>Dated<br><b style='font-size:13px'>%s</b></td></tr>
+      <tr><td style='border-bottom:1px solid #000;border-right:1px solid #000;padding:5px'>Dispatched Through (Angadiya/Dalal)<br><b>%s</b></td><td style='border-bottom:1px solid #000;padding:5px'>LR / Parcel Receipt No.<br><b>%s</b></td></tr>
+      <tr><td style='border-bottom:1px solid #000;border-right:1px solid #000;padding:5px'>Destination / City<br><b>%s</b></td><td style='border-bottom:1px solid #000;padding:5px'>Return Validity / Due Date<br><b>%s</b></td></tr>
+      <tr><td colspan='2' style='border-bottom:1px solid #000;padding:5px'>Purpose / Nature of Movement<br><b>%s</b></td></tr>
+      <tr><td colspan='2' style='padding:5px'>Broker / Contact / Ref<br>%s</td></tr>
+    </table>
+  </td>
+</tr></table>
+<table class='items-t' style='margin-top:0'>
+  <tr><th style='width:6%%'>Sl<br>No.</th><th style='width:38%%'>Description of Goods</th><th style='width:14%%'>HSN / SAC</th><th style='width:9%%'>Pieces</th><th style='width:10%%'>Carats</th><th style='width:10%%'>Approx Rate</th><th style='width:13%%'>Declared Value (₹)</th></tr>
+  %s
+</table>
+<table class='nb' style='border:1px solid #000;border-top:none'>
+  <tr><td style='padding:5px 8px'><b>Declared Value (in words) :</b> %s &nbsp;<span class='small'>(For transit &amp; insurance declaration only)</span></td></tr>
+</table>
+<table class='nb' style='border:1px solid #000;border-top:none'>
+  <tr><td style='padding:6px 8px;background:#f7f7f7;font-size:10px;line-height:1.45'>
+    <b>STATUTORY DECLARATION &amp; E-WAY BILL EXEMPTION:</b><br>
+    1. <b>Rule 55 Delivery Challan (Not a Tax Invoice):</b> The goods described above are strictly sent on <b>Approval / Viewing (Sale or Return Basis)</b> and remain the sole property of <b>%s</b> until confirmed purchase and issuance of a GST Tax Invoice.<br>
+    2. <b>E-Way Bill Exempt:</b> Under <b>CGST Rule 138(14), Annexure S.No. 4 &amp; 5</b>, Natural Diamonds (HSN 7102) and Lab-Grown / CVD Diamonds (HSN 7104) falling under <b>Chapter 71</b> are <b>EXEMPT from mandatory E-Way Bill</b> across India.<br>
+    3. <b>Transit / Terms:</b> Unapproved goods must be returned safely in original condition by the agreed validity date. %s Subject to Navsari (Gujarat) jurisdiction.
+  </td></tr>
+</table>
+<table class='nb' style='border:1px solid #000;border-top:none'>
+  <tr>
+    <td style='width:50%%;padding:8px;vertical-align:bottom'>
+      <div style='height:48px'></div>
+      <div style='border-top:1px solid #000;padding-top:3px;font-size:10px'><b>Receiver's / Dalal / Angadiya Signature &amp; Stamp</b><br>Name &amp; Date: ___________________________</div>
+    </td>
+    <td style='width:50%%;padding:8px;text-align:right;vertical-align:bottom;border-left:1px solid #000'>
+      <div style='font-size:11px'>for <b>%s</b></div>
+      %s
+      <div style='font-size:10.5px'><b>Authorised Signatory (Proprietor)</b></div>
+      <div class='small'>E. &amp; O.E.</div>
+    </td>
+  </tr>
+</table>
+</div>""" % (
+                clabel,
+                company["company_name"], company["address"],
+                company["gstin"], company.get("pan") or "-",
+                company.get("iec") or "-", company["state_name"], company["state_code"],
+                company.get("phone") or "-", company.get("email") or "-",
+                inv.get("buyer_name") or "", (inv.get("buyer_address") or "").replace("\n", "<br>"),
+                gstin_line, state_line,
+                inv.get("invoice_no") or "", inv.get("invoice_date") or "",
+                delivery_mode, inv.get("dispatch_doc") or "-",
+                dest_txt or "-", inv.get("delivery_note") or "-",
+                reason_txt, inv.get("other_refs") or inv.get("buyer_order") or "-",
+                ch_rows, words,
+                company["company_name"], (inv.get("notes") or "").replace("<", "&lt;"),
+                company["company_name"], sig_html
+            )
+
+        all_html = "".join(_render_one_challan(c) for c in copies_to_render)
+        # remove trailing page break on last copy
+        last_idx = all_html.rfind("page-break-after:always")
+        if last_idx != -1:
+            all_html = all_html[:last_idx] + "page-break-after:auto" + all_html[last_idx + len("page-break-after:always"):]
+        extra_toolbar = (
+            " <a href='?all_copies=1' style='padding:6px 12px;background:#334155;color:#fff;text-decoration:none;border-radius:4px;font-size:13px'>All 3 Copies</a>"
+            if not all_copies else
+            " <a href='?copy=consignee' style='padding:6px 12px;background:#334155;color:#fff;text-decoration:none;border-radius:4px;font-size:13px'>Single Copy</a>"
+        )
+        return (
+            "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Delivery Challan %s</title><style>%s .doc:last-child{page-break-after:auto!important}</style></head>"
+            "<body><div class='toolbar'><button onclick='window.print()'>Print</button> "
+            "<button onclick='downloadPdf()'>Download PDF</button>"
+            "%s "
+            "<button onclick='shareWa()' style='background:#16a34a;color:#fff;border:none;border-radius:4px'>WhatsApp Share</button>"
+            "</div>"
+            "<script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script>"
+            "<script>"
+            "function downloadPdf(){try{var el=document.body.querySelector('.doc');if(document.querySelectorAll('.doc').length>1){window.print();return;}var name=(document.title||'Challan').replace(/[^\\w\\-]+/g,'-')+'.pdf';html2pdf().set({margin:[0,8,0,8],filename:name,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(el).save();}catch(e){alert('PDF download nahi hua. Print -> Save as PDF chuno.');}}"
+            "function shareWa(){var url=window.location.href.split('?')[0];var txt=decodeURIComponent('%s')+url;window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}"
+            "</script>%s</body></html>"
+        ) % (inv.get("invoice_no") or "", css, extra_toolbar, wa_base, all_html)
 
     if t in ("gst", "proforma"):
         cur = (inv.get("currency") or "INR").upper()
@@ -4346,7 +4545,7 @@ GSTIN/UIN : <b>%s</b><br>State Name : %s</div></td>
 <td style='width:55%%'><b>Company's Bank Details</b><br>
 Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s %s<br>Branch : %s
 <div style='margin-top:5px'><b>Declaration</b><br>%s</div><div style='margin-top:5px' class='small'><b>Terms:</b><br>1. Payment to be made as per agreed terms. Kindly report any discrepancy in this bill within 7 days of receipt.<br>2. Goods once sold will be taken back only with our prior written consent.<br>3. All transactions are subject to Navsari (Gujarat) jurisdiction.</div></td>
-<td style='width:45%%' class='r'><div style='margin-top:40px'>for <b>%s</b><br><br><br>
+<td style='width:45%%' class='r'><div style='margin-top:10px'>for <b>%s</b>%s
 <b>Authorised Signatory</b></div><div class='r small'>E. &amp; O.E</div></td>
 </tr></table>
 """ % (title, company["company_name"], company["address"], company["gstin"], company["state_name"], company["state_code"],
@@ -4358,7 +4557,7 @@ Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s %s<br>Branch : %s
             inv.get("other_refs") or "",
             rows_html, words, tax_block,
             company["bank_name"], company["account_no"], company["ifsc"], "", company.get("branch") or "",
-            inv.get("notes") or company.get("declaration") or "", company["company_name"])
+            inv.get("notes") or company.get("declaration") or "", company["company_name"], _app5_sig_html(company))
         body = body.replace("<th>Amount</th>", "<th>Amount" + show_cur + "</th>", 1)
         if not (inv.get("buyer_gstin") or "").strip():
             body = body.replace("GSTIN/UIN : <b></b><br>", "")
@@ -4414,7 +4613,7 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
 %s</table>
 %s
 <table class='nb'><tr><td><b>Declaration:</b><br>We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct. The diamonds referred to above are of Indian origin. %s</div></td>
-<td class='r' style='width:35%%'><div style='margin-top:40px'>for <b>%s</b><br><br><b>Authorised Signatory</b></div></td>
+<td class='r' style='width:35%%'><div style='margin-top:10px'>for <b>%s</b>%s<b>Authorised Signatory</b></div></td>
 </tr></table>
 """ % (copy_label, company["company_name"], company["address"], company.get("iec") or "________", company["gstin"], company.get("pan") or "",
             inv.get("consignee_name") or inv.get("buyer_name") or "", inv.get("consignee_address") or inv.get("buyer_address") or "",
@@ -4424,7 +4623,7 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
             cur_label, cur_label, _app5_num(fx), inv.get("marks_pkg") or "",
             ex_rows, ("<table class='nb'><tr><td><b>Amount (in words, INR):</b> " +
                       _app5_amount_words(taxable * fx, "Rupees") + "</td></tr></table>" if taxable else "") + lut_block,
-            inv.get("notes") or "", company["company_name"])
+            inv.get("notes") or "", company["company_name"], _app5_sig_html(company))
         return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Export Invoice %s</title><style>%s</style></head>"
                 "<body><div class='toolbar'><button onclick='window.print()'>Print</button> <button onclick='downloadPdf()'>Download PDF</button></div><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script><script>function downloadPdf(){try{var el=document.querySelector('.doc');var name=(document.title||'Invoice').replace(/[^\w\-]+/g,'-')+'.pdf';html2pdf().set({margin:[0,10,0,10],filename:name,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(el).save();}catch(e){alert('PDF download nahi hua. Print button dabao aur destination me Save as PDF chuno.');}}</script><div class='doc'>%s</div></body></html>") % (
             inv.get("invoice_no") or "", css, exp_body)
@@ -4457,13 +4656,13 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
 <table><tr><th>Pkg No.</th><th>Description of Goods</th><th>Pieces</th><th>Carats</th><th>Net Wt</th><th>Gross Wt</th></tr>
 %s</table>
 <table class='nb'><tr><td>E. &amp; O.E. — %s</td>
-<td class='r' style='width:35%%'><div style='margin-top:40px'>for <b>%s</b><br><br><b>Authorised Signatory</b></div></td></tr></table>
+<td class='r' style='width:35%%'><div style='margin-top:10px'>for <b>%s</b>%s<b>Authorised Signatory</b></div></td></tr></table>
 """ % (company["company_name"], company["address"],
             inv.get("consignee_name") or inv.get("buyer_name") or "", inv.get("consignee_address") or inv.get("buyer_address") or "",
             inv.get("invoice_no") or "", inv.get("invoice_date") or "", inv.get("buyer_order") or "",
             inv.get("port_loading") or "", inv.get("port_discharge") or "", inv.get("final_destination") or "",
             inv.get("marks_pkg") or "", inv.get("no_kind_pkg") or "",
-            pk_rows, inv.get("notes") or "", company["company_name"])
+            pk_rows, inv.get("notes") or "", company["company_name"], _app5_sig_html(company))
     return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Packing List %s</title><style>%s</style></head>"
             "<body><div class='toolbar'><button onclick='window.print()'>Print</button> <button onclick='downloadPdf()'>Download PDF</button></div><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script><script>function downloadPdf(){try{var el=document.querySelector('.doc');var name=(document.title||'Invoice').replace(/[^\w\-]+/g,'-')+'.pdf';html2pdf().set({margin:[0,10,0,10],filename:name,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(el).save();}catch(e){alert('PDF download nahi hua. Print button dabao aur destination me Save as PDF chuno.');}}</script><div class='doc'>%s</div></body></html>") % (
         inv.get("invoice_no") or "", css, pk_body)
@@ -4486,6 +4685,8 @@ class App5CompanyUpdate(BaseModel):
     branch: Optional[str] = None
     pan: Optional[str] = None
     declaration: Optional[str] = None
+    signature_data: Optional[str] = None
+    stamp_data: Optional[str] = None
 
 
 class App5InvoiceCreate(BaseModel):
@@ -4700,14 +4901,31 @@ def get_app5_invoice_one(inv_id: int):
     return inv
 
 
+@router.get("/api/app5/next_challan_no")
+def next_app5_challan_no():
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT invoice_no FROM app5_invoices WHERE invoice_type='challan'")
+    mx = 0
+    import re as _re
+    for r in cur.fetchall():
+        s = (r["invoice_no"] or "").strip()
+        m = _re.search(r"(\d+)$", s)
+        if m:
+            mx = max(mx, int(m.group(1)))
+    conn.close()
+    return {"next": "DC/26-27/%03d" % (mx + 1)}
+
+
 @router.get("/api/app5/invoices/{inv_id}/print")
-def print_app5_invoice(inv_id: int, copy: Optional[str] = None):
+def print_app5_invoice(inv_id: int, copy: Optional[str] = None, all_copies: int = 0):
     inv = _app5_invoice_get(inv_id)
     if not inv:
         raise HTTPException(status_code=404, detail="Invoice not found")
     company = _app5_company_row()
     from fastapi.responses import HTMLResponse
-    return HTMLResponse(_app5_print_html(inv, company, copy or inv.get("copy_type") or "buyer"))
+    return HTMLResponse(_app5_print_html(inv, company, copy or inv.get("copy_type") or "buyer", all_copies=all_copies))
 
 
 class App5InvoiceUpdate(BaseModel):
@@ -4802,9 +5020,9 @@ def _build_app5_ca_rows(month: Optional[str] = "all"):
     cur = conn.cursor()
     m = (month or "all").strip()
     if m and m != "all":
-        cur.execute("SELECT * FROM app5_invoices WHERE invoice_date LIKE ? ORDER BY invoice_date ASC, id ASC", (f"{m}%",))
+        cur.execute("SELECT * FROM app5_invoices WHERE invoice_date LIKE ? AND COALESCE(invoice_type,'gst') NOT IN ('challan','proforma') ORDER BY invoice_date ASC, id ASC", (f"{m}%",))
     else:
-        cur.execute("SELECT * FROM app5_invoices ORDER BY invoice_date ASC, id ASC")
+        cur.execute("SELECT * FROM app5_invoices WHERE COALESCE(invoice_type,'gst') NOT IN ('challan','proforma') ORDER BY invoice_date ASC, id ASC")
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
 
