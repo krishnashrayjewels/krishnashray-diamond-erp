@@ -39,6 +39,91 @@ async def cloud_vault_auto_sync_middleware(request: Request, call_next):
             except Exception as e:
                 print(f"Cloud sync middleware note: {e}")
     return response
+
+# --- PIN LOCK (Dec 22 2026, Boss order: poora ERP 9999 PIN ke piche) ---
+import hashlib as _hashlib
+ERP_PIN = os.environ.get("ERP_PIN", "9999")
+ERP_PIN_COOKIE = "erp_unlocked"
+ERP_PIN_TOKEN = _hashlib.sha256(("krishnashray-erp-pin::" + ERP_PIN).encode()).hexdigest()[:32]
+
+@app.middleware("http")
+async def pin_gate_middleware(request: Request, call_next):
+    path = request.url.path
+    if (
+        request.method == "OPTIONS"
+        or path in ("/api/health_version", "/api/pin_unlock", "/favicon.ico")
+    ):
+        return await call_next(request)
+    if request.headers.get("x-erp-pin") == ERP_PIN:
+        return await call_next(request)
+    if request.cookies.get(ERP_PIN_COOKIE) == ERP_PIN_TOKEN:
+        return await call_next(request)
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "locked: PIN chahiye"}, status_code=401)
+    return HTMLResponse(ERP_LOCK_PAGE_HTML, status_code=200)
+
+@app.post("/api/pin_unlock")
+async def pin_unlock(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if str(body.get("pin", "")) != ERP_PIN:
+        return JSONResponse({"ok": False, "error": "ખોટો PIN"}, status_code=401)
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(ERP_PIN_COOKIE, ERP_PIN_TOKEN, max_age=60 * 60 * 24 * 30,
+                    httponly=True, samesite="lax", path="/")
+    return resp
+
+
+ERP_LOCK_PAGE_HTML = """<!doctype html>
+<html lang="gu"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>લોક છે</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:linear-gradient(160deg,#0f2027,#203a43,#2c5364);font-family:system-ui,sans-serif;}
+  .card{background:#fff;border-radius:18px;padding:34px 30px;width:290px;text-align:center;
+        box-shadow:0 18px 50px rgba(0,0,0,.4);}
+  .lock{font-size:44px}
+  h1{font-size:20px;margin:10px 0 4px;color:#1a2b3c}
+  p{margin:0 0 18px;color:#5a6b7b;font-size:13.5px}
+  input{width:100%;box-sizing:border-box;font-size:26px;letter-spacing:12px;text-align:center;
+        padding:12px 8px;border:2px solid #c9d4de;border-radius:12px;outline:none;
+        -webkit-text-security:disc;}
+  input:focus{border-color:#2c5364}
+  button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:12px;font-size:17px;
+         color:#fff;background:linear-gradient(135deg,#203a43,#2c5364);cursor:pointer}
+  button:active{transform:scale(.98)}
+  #err{color:#c0392b;font-size:13px;min-height:18px;margin-top:10px}
+</style></head><body>
+<div class="card">
+  <div class="lock">&#128274;</div>
+  <h1>એપ લોક છે</h1>
+  <p>આગળ વધવા માટે PIN નાખો</p>
+  <input id="pin" type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="****">
+  <button onclick="go()">ખોલો</button>
+  <div id="err"></div>
+</div>
+<script>
+var pinEl=document.getElementById('pin'),errEl=document.getElementById('err');
+pinEl.focus();
+pinEl.addEventListener('keydown',function(e){if(e.key==='Enter')go();});
+function go(){
+  var p=pinEl.value.trim();
+  if(!p){errEl.textContent='પહેલા PIN નાખો';return;}
+  errEl.textContent='';
+  fetch('/api/pin_unlock',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({pin:p})})
+  .then(function(r){return r.json().then(function(j){return{st:r.status,j:j};});})
+  .then(function(x){
+    if(x.j&&x.j.ok){location.reload();}
+    else{errEl.textContent=(x.j&&x.j.error)||'ખોટો PIN';}
+  })
+  .catch(function(){errEl.textContent='કનેક્શન પ્રોબ્લેમ';});
+}
+</script></body></html>"""
+
 from three_apps_api import router as three_apps_router
 app.include_router(three_apps_router)
 
