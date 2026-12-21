@@ -4376,6 +4376,9 @@ th { background: #efefef; text-align: center; font-size: 11px; }
         wa_base = _up.quote(wa_msg, safe="")
 
         def _render_one_challan(clabel):
+            is_ret = str(inv.get("invoice_no") or "").upper().startswith("RET/")
+            doc_heading = "RETURN DELIVERY CHALLAN" if is_ret else "DELIVERY CHALLAN / JANGAD MEMO"
+            doc_sub = "[Under Rule 55 of CGST/SGST Rules, 2017 — APPROVAL RETURN / NOT A TAX INVOICE]" if is_ret else "[Under Rule 55 of CGST/SGST Rules, 2017 — NOT A TAX INVOICE]"
             gstin_line = ("GSTIN/UIN : <b>%s</b><br>" % inv.get("buyer_gstin")) if (inv.get("buyer_gstin") or "").strip() else ""
             state_line = ("State / Place of Supply : <b>%s</b><br>" % (inv.get("buyer_state") or dest_txt)) if (inv.get("buyer_state") or dest_txt) else ""
             return """
@@ -4383,8 +4386,8 @@ th { background: #efefef; text-align: center; font-size: 11px; }
 <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:4px'>
   <div style='width:28%%'></div>
   <div class='c' style='width:44%%'>
-    <div class='big' style='font-size:17px'>DELIVERY CHALLAN / JANGAD MEMO</div>
-    <div class='small' style='font-weight:bold'>[Under Rule 55 of CGST/SGST Rules, 2017 — NOT A TAX INVOICE]</div>
+    <div class='big' style='font-size:17px'>%s</div>
+    <div class='small' style='font-weight:bold'>%s</div>
   </div>
   <div class='r' style='width:28%%'>
     <div style='border:1.5px solid #000;padding:4px 6px;font-size:9.5px;font-weight:bold;display:inline-block;text-align:center'>%s</div>
@@ -4444,7 +4447,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
   </tr>
 </table>
 </div>""" % (
-                clabel,
+                doc_heading, doc_sub, clabel,
                 company["company_name"], company["address"],
                 company["gstin"], company.get("pan") or "-",
                 company.get("iec") or "-", company["state_name"], company["state_code"],
@@ -4906,7 +4909,7 @@ def next_app5_challan_no():
     _app5_ensure_tables()
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT invoice_no FROM app5_invoices WHERE invoice_type='challan'")
+    cur.execute("SELECT invoice_no FROM app5_invoices WHERE invoice_type='challan' AND invoice_no NOT LIKE 'RET/%'")
     mx = 0
     import re as _re
     for r in cur.fetchall():
@@ -4916,6 +4919,118 @@ def next_app5_challan_no():
             mx = max(mx, int(m.group(1)))
     conn.close()
     return {"next": "DC/26-27/%03d" % (mx + 1)}
+
+
+class App5ChallanReturnReq(BaseModel):
+    return_date: str
+    mode: str = "full"  # 'full' or 'partial'
+    sold_carats: Optional[float] = 0.0
+    sold_pcs: Optional[float] = 0.0
+    tax_invoice_ref: Optional[str] = ""
+    dispatched_through: Optional[str] = ""
+    dispatch_doc: Optional[str] = ""
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+
+@router.post("/api/app5/challan/{inv_id}/return")
+def create_app5_challan_return(inv_id: int, req: App5ChallanReturnReq):
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM app5_invoices WHERE id=?", (inv_id,))
+    row = cur.fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Original challan not found")
+    orig = dict(row)
+    orig_items = json.loads(orig.get("items_json") or "[]")
+    orig_no = orig.get("invoice_no") or f"DC-{inv_id}"
+    orig_ct = round(sum(float(it.get("carats") or 0) for it in orig_items), 2)
+    orig_pcs = round(sum(float(it.get("qty") or 0) for it in orig_items), 2)
+    orig_val = round(sum(float(it.get("amount") or 0) for it in orig_items), 2)
+    avg_rate = round(orig_val / orig_ct, 2) if orig_ct > 0 else float((orig_items[0].get("rate") if orig_items else 0) or 0)
+    hsn = (orig_items[0].get("hsn") if orig_items else "") or "7102 39 00"
+    base_desc = (orig_items[0].get("desc") if orig_items else "") or "NATURAL POLISHED DIAMONDS"
+
+    is_full = (req.mode == "full")
+    sold_ct = 0.0 if is_full else max(0.0, min(orig_ct, round(float(req.sold_carats or 0), 2)))
+    sold_pcs = 0.0 if is_full else max(0.0, min(orig_pcs, round(float(req.sold_pcs or 0), 2)))
+    ret_ct = orig_ct if is_full else round(max(0.0, orig_ct - sold_ct), 2)
+    ret_pcs = orig_pcs if is_full else round(max(0.0, orig_pcs - sold_pcs), 2)
+    ret_val = round(ret_ct * avg_rate, 2) if orig_ct > 0 else orig_val
+
+    if ret_ct <= 0 and not is_full:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Return carats must be > 0 (otherwise mark full sale via Tax Invoice)")
+
+    # Sequential RET number
+    import re as _re
+    cur.execute("SELECT invoice_no FROM app5_invoices WHERE invoice_no LIKE 'RET/%'")
+    rmx = 0
+    for rr in cur.fetchall():
+        m = _re.search(r"(\d+)$", (rr["invoice_no"] or "").strip())
+        if m:
+            rmx = max(rmx, int(m.group(1)))
+    ret_no = "RET/26-27/%03d" % (rmx + 1)
+
+    recon_line = (
+        f"FULL RETURN against {orig_no} ({orig_ct:g} ct returned in full — not purchased)."
+        if is_full else
+        f"PARTIAL RETURN against {orig_no}: Original {orig_ct:g} ct − Confirmed/Sold {sold_ct:g} ct"
+        + (f" (Tax Inv: {req.tax_invoice_ref.strip()})" if (req.tax_invoice_ref or "").strip() else " (Tax Inv pending)")
+        + f" = Balance Returned {ret_ct:g} ct."
+    )
+    ret_items = [{
+        "desc": f"RETURNED — {base_desc}",
+        "period": recon_line,
+        "hsn": hsn,
+        "qty": ret_pcs,
+        "carats": ret_ct,
+        "rate": avg_rate,
+        "per": "CTS",
+        "less_pct": 0,
+        "amount": ret_val
+    }]
+    tot = {"taxable": ret_val, "cgst": 0.0, "sgst": 0.0, "igst": 0.0, "grand": ret_val, "total_tax": 0.0}
+    ret_notes = recon_line + (f" | {req.notes.strip()}" if (req.notes or "").strip() else "")
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cur.execute("""
+        INSERT INTO app5_invoices (
+            invoice_type, bill_direction, invoice_no, invoice_date, copy_type,
+            buyer_name, buyer_address, buyer_gstin, buyer_state,
+            currency, exchange_rate, payment_terms, other_refs,
+            dispatch_doc, delivery_note, dispatched_through, destination,
+            lut_used, igst_pct, cgst_pct, sgst_pct,
+            items_json, totals_json, notes, created_by, created_at
+        ) VALUES ('challan','sell',?,?, 'transporter', ?,?,?,?, 'INR',1.0, ?,?, ?,?,?,?, 0,0,0, ?,?,?,?,?)
+    """, (
+        ret_no, req.return_date,
+        orig.get("buyer_name") or "", orig.get("buyer_address") or "", orig.get("buyer_gstin") or "", orig.get("buyer_state") or "",
+        "Approval Return (Rule 55) — Returning Unapproved Balance to KRISHNASHRAY JEWELS",
+        f"Orig Challan: {orig_no} ({orig_ct:g} ct)" + (f" | Sold: {sold_ct:g} ct" if not is_full else ""),
+        (req.dispatch_doc or orig.get("dispatch_doc") or ""),
+        "Returned to Navsari Office",
+        (req.dispatched_through or orig.get("dispatched_through") or ""),
+        "Navsari (Return from " + (orig.get("destination") or orig.get("buyer_state") or "-") + ")",
+        json.dumps(ret_items, ensure_ascii=False), json.dumps(tot), ret_notes,
+        req.user_name or "Kamlesh Dobariya", now_s
+    ))
+    ret_id = cur.lastrowid
+
+    # Append return tracking tag to original challan (NEVER delete!)
+    old_n = (orig.get("notes") or "").strip()
+    tag = (f"[FULL RETURNED {req.return_date} via {ret_no}]" if is_full
+           else f"[PART-SOLD {sold_ct:g} ct | RETURNED {ret_ct:g} ct on {req.return_date} via {ret_no}]")
+    new_n = (old_n + " " + tag).strip()
+    cur.execute("UPDATE app5_invoices SET notes=?, is_edited=1 WHERE id=?", (new_n, inv_id))
+    conn.commit()
+    conn.close()
+
+    log_audit(req.user_name or "Kamlesh Dobariya", "CREATE", "app5_challan_return", str(ret_id),
+              f"Return Challan {ret_no} against {orig_no}: {recon_line}")
+    return {"status": "success", "return_id": ret_id, "return_no": ret_no,
+            "orig_ct": orig_ct, "sold_ct": sold_ct, "returned_ct": ret_ct, "recon_line": recon_line}
 
 
 @router.get("/api/app5/invoices/{inv_id}/print")

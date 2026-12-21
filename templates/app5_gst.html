@@ -226,6 +226,36 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
   <iframe id="billModalFrame" src="about:blank" style="flex:1;width:100%;border:1px solid #334155;border-top:0;border-radius:0 0 10px 10px;background:#fff"></iframe>
 </div>
 
+<div id="challanReturnModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.88);z-index:9999;align-items:center;justify-content:center;padding:14px">
+  <div style="background:#0f172a;border:1px solid #14b8a6;border-radius:12px;padding:16px;width:100%;max-width:440px">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:8px;margin-bottom:10px">
+      <b style="color:#5eead4;font-size:15px">↩️ Return / Part-Sale Memo (Rule 55)</b>
+      <button type="button" class="ghost" style="padding:4px 8px" onclick="F('challanReturnModal').style.display='none'">✕</button>
+    </div>
+    <div id="retModalSub" style="font-size:12px;color:#cbd5e1;margin-bottom:10px"></div>
+    <input type="hidden" id="retOrigId">
+    <input type="hidden" id="retOrigCt">
+    <div class="f" style="margin-bottom:8px"><label>રિટર્ન પ્રકાર (Mode)</label>
+      <select id="retMode" onchange="calcRetBalance()">
+        <option value="partial">થોડો વેચાયો + બાકી પરત (Part-Sale + Balance Return)</option>
+        <option value="full">આખું પેકેટ પરત (Full Return — Nothing Sold)</option>
+      </select>
+    </div>
+    <div class="f" style="margin-bottom:8px"><label>પરત આવવાની તારીખ (Return Date)</label><input type="date" id="retDate"></div>
+    <div id="retPartialBox" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+      <div class="f"><label>વેચાયેલા Carats (Sold ct)</label><input type="number" step="0.01" id="retSoldCt" oninput="calcRetBalance()" placeholder="e.g. 31.00"></div>
+      <div class="f"><label>Tax Invoice No. (જો બની ગયું હોય)</label><input id="retInvRef" placeholder="e.g. 010"></div>
+    </div>
+    <div id="retCalcPreview" style="padding:8px 10px;border-radius:8px;background:rgba(15,118,110,0.2);border:1px solid #14b8a6;font-size:12px;color:#ccfbf1;margin-bottom:8px"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+      <div class="f"><label>પરત લાવનાર (Angadiya / Dalal)</label><input id="retVia" placeholder="Name / Mobile"></div>
+      <div class="f"><label>LR / રસીદ નં.</label><input id="retLr" placeholder="Optional"></div>
+    </div>
+    <div class="f" style="margin-bottom:10px"><label>નોંધ (Optional)</label><input id="retNotes" placeholder="Rejection returned safely"></div>
+    <button type="button" onclick="submitChallanReturn()" style="width:100%;background:#0f766e">✅ Return Delivery Challan બનાવો (જૂનો Memo Delete નહીં થાય)</button>
+  </div>
+</div>
+
 <script>
 
   function fmtD(v){if(!v)return v;var s=String(v);var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:s;}
@@ -484,17 +514,77 @@ function shareSavedDocWa(id){
   window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
 }
 
+function openChallanReturnModal(id){
+  const v = SAVED.find(x => x.id === id);
+  if(!v) return;
+  let origCt = 0;
+  try{ origCt = JSON.parse(v.items_json||"[]").reduce((a,it)=>a+(parseFloat(it.carats)||0),0); }catch(e){}
+  F("retOrigId").value = id;
+  F("retOrigCt").value = origCt.toFixed(2);
+  F("retModalSub").innerHTML = "Original Challan: <b>"+(v.invoice_no||id)+"</b> • Party: <b>"+(v.buyer_name||"-")+"</b> • Original Wt: <b>"+origCt.toFixed(2)+" ct</b>";
+  F("retDate").value = new Date().toISOString().split("T")[0];
+  F("retMode").value = "partial";
+  F("retSoldCt").value = "";
+  F("retInvRef").value = "";
+  F("retVia").value = v.dispatched_through || "";
+  F("retLr").value = "";
+  F("retNotes").value = "";
+  calcRetBalance();
+  F("challanReturnModal").style.display = "flex";
+}
+
+function calcRetBalance(){
+  const mode = F("retMode").value;
+  const origCt = parseFloat(F("retOrigCt").value) || 0;
+  const isFull = (mode === "full");
+  F("retPartialBox").style.display = isFull ? "none" : "grid";
+  const soldCt = isFull ? 0 : Math.max(0, Math.min(origCt, parseFloat(F("retSoldCt").value) || 0));
+  const retCt = isFull ? origCt : Math.max(0, origCt - soldCt);
+  F("retCalcPreview").innerHTML = isFull
+    ? ("📦 <b>આખું પરત:</b> "+origCt.toFixed(2)+" ct (Original Challan પર FULL RETURNED નોંધાશે)")
+    : ("⚖️ <b>તાળો:</b> "+origCt.toFixed(2)+" − "+soldCt.toFixed(2)+" (વેચાયેલ) = <b>"+retCt.toFixed(2)+" ct પરત પાર્સલ</b>");
+}
+
+async function submitChallanReturn(){
+  const id = F("retOrigId").value;
+  const payload = {
+    return_date: F("retDate").value,
+    mode: F("retMode").value,
+    sold_carats: parseFloat(F("retSoldCt").value) || 0,
+    tax_invoice_ref: F("retInvRef").value.trim(),
+    dispatched_through: F("retVia").value.trim(),
+    dispatch_doc: F("retLr").value.trim(),
+    notes: F("retNotes").value.trim(),
+    user_name: "Kamlesh Dobariya"
+  };
+  try{
+    const r = await api("/api/app5/challan/"+id+"/return", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+    const d = await r.json();
+    F("challanReturnModal").style.display = "none";
+    alert("✅ Return Challan "+d.return_no+" બની ગયું!\n"+d.recon_line);
+    await loadSaved();
+    window.open("/api/app5/invoices/"+d.return_id+"/print?copy=transporter", "_blank");
+  }catch(e){ alert("Error: "+e.message); }
+}
+
 async function loadSaved(){
   const r = await fetch("/api/app5/invoices"); const d = await r.json(); SAVED = d.invoices||[];
   let h="";
   SAVED.forEach(v=>{
     let grand="";try{grand=num(JSON.parse(v.totals_json).grand)}catch(e){}
     const isCh = (v.invoice_type === "challan");
-    const typeBadge = isCh ? "<span style='background:#0f766e;color:#ccfbf1;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>MEMO/DC</span>" : v.invoice_type;
+    const isRet = String(v.invoice_no||"").startsWith("RET/");
+    const typeBadge = isRet
+      ? "<span style='background:#7c2d12;color:#fed7aa;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>RETURN</span>"
+      : (isCh ? "<span style='background:#0f766e;color:#ccfbf1;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>MEMO/DC</span>" : v.invoice_type);
+    const retBtn = (isCh && !isRet)
+      ? "<button type='button' onclick='openChallanReturnModal("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#0f766e;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>↩️ Return</button>"
+      : "";
     h += "<tr><td>"+v.id+"</td><td>"+typeBadge+"</td><td><b>"+v.invoice_no+"</b></td><td>"+fmtD(v.invoice_date)+"</td><td>"+
       (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td style='white-space:nowrap'>"+
       "<button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:5px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button>"+
       "<button type='button' onclick='shareSavedDocWa("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#16a34a;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>📲 WA</button>"+
+      retBtn+
       (isCh ? "<a target='_blank' href='/api/app5/invoices/"+v.id+"/print?all_copies=1' style='margin-right:6px;color:#5eead4;font-size:11px;font-weight:700'>3 Copies</a>" : "")+
       "<button type='button' onclick='editSavedDoc("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#f59e0b;color:#111827;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Edit</button>"+
       "<a target='_blank' href='/api/app5/invoices/"+v.id+"/print' style='margin-right:6px'>print</a>"+
