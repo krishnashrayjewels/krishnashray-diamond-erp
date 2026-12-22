@@ -4052,8 +4052,8 @@ def fix_purchase_13_opening():
     bal = round(max(0.0, new_total - paid), 2)
     pay_st = "unpaid" if paid <= 0.0 else "partial"
     cursor.execute(
-        "UPDATE kv_inventory SET polish_carat = ?, carats = ?, total_cost = ?, total_purchase_50 = ?, sell_costing_70 = ?, balance_amount = ?, remaining_carat = ?, payment_status = ? WHERE id = 13",
-        (new_ct, new_ct, new_total, new_total, new_total, bal, new_ct, pay_st),
+        "UPDATE kv_inventory SET polish_carat = ?, total_cost = ?, balance_amount = ?, remaining_carat = ?, payment_status = ? WHERE id = 13",
+        (new_ct, new_total, bal, new_ct, pay_st),
     )
     conn.commit()
     conn.close()
