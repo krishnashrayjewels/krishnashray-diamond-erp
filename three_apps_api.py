@@ -3482,7 +3482,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-22-pinlockv3", "note": "LOCK FIX v3 (11:50 IST): v2 middleware me cookie-check hat gaya tha -> poora ERP bina PIN khula tha; ab cookie/X-PIN check phir se lagta he (12h session, lock button sab pages, html no-store). PIN lock: poora ERP (sab 6 pages + sab API, sirf health_version public) 9999 PIN ke piche, 30-din session cookie, Boss order Dec 22 | purana: Manual App4 purchase me ₹50/pc majoori auto-add BAND (asli entry; @72 costing me +72/pc provision dikhta rahe; Shailesh auto rows untouched) + App2 35000-pcs target banner + App4 flexible muddat (Dec 21) + staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
+    return {"version": "erp-2026-12-22-pinlockv3-f13", "note": "LOCK FIX v3 (11:50 IST): v2 middleware me cookie-check hat gaya tha -> poora ERP bina PIN khula tha; ab cookie/X-PIN check phir se lagta he (12h session, lock button sab pages, html no-store). PIN lock: poora ERP (sab 6 pages + sab API, sirf health_version public) 9999 PIN ke piche, 30-din session cookie, Boss order Dec 22 | purana: Manual App4 purchase me ₹50/pc majoori auto-add BAND (asli entry; @72 costing me +72/pc provision dikhta rahe; Shailesh auto rows untouched) + App2 35000-pcs target banner + App4 flexible muddat (Dec 21) + staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
@@ -4022,6 +4022,45 @@ def wipe_all_test_data(req: WipeTestDataRequest):
     log_audit(req.user_name or "Fo (Assistant)", "WIPE", "all_test_data", "-",
               f"GO-LIVE WIPE: all test data deleted. {deleted}")
     return {"status": "success", "message": "All test data wiped. App is clean for live use.", "deleted": deleted}
+
+@router.post("/api/admin/fix_purchase_13_opening")
+def fix_purchase_13_opening():
+    # ONE-TIME (Dec 22 Boss order): opening-stock entry id 13 (MIX LOT(BD STOCK), SELF STOCK)
+    # me 2.28 ct mal add - carat 9.5 -> 11.78, paisa bhi usi rate par
+    # (rough_cost_share 19240/ct): total 1,82,780 -> 2,26,647.20. Sirf isi row pe;
+    # guards: lot_id NULL hona chahiye aur carat abhi 9.5 (warna already_done).
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM kv_inventory WHERE id = 13")
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Purchase 13 not found")
+    d = dict(row)
+    if d.get("lot_id") is not None:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Guard fail: id 13 factory-linked dikh rahi he, rok diya")
+    if abs(float(d.get("polish_carat") or 0.0) - 9.5) > 0.001:
+        conn.close()
+        return {"status": "already_done", "id": 13, "polish_carat": d.get("polish_carat"), "total_cost": d.get("total_cost")}
+    add_ct = 2.28
+    rate = float(d.get("rough_cost_share") or 19240.0)
+    add_amt = round(add_ct * rate, 2)
+    new_ct = round(9.5 + add_ct, 2)
+    new_total = round(float(d.get("total_cost") or 0.0) + add_amt, 2)
+    paid = float(d.get("paid_amount") or 0.0)
+    bal = round(max(0.0, new_total - paid), 2)
+    pay_st = "unpaid" if paid <= 0.0 else "partial"
+    cursor.execute(
+        "UPDATE kv_inventory SET polish_carat = ?, carats = ?, total_cost = ?, total_purchase_50 = ?, sell_costing_70 = ?, balance_amount = ?, remaining_carat = ?, payment_status = ? WHERE id = 13",
+        (new_ct, new_ct, new_total, new_total, new_total, bal, new_ct, pay_st),
+    )
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "UPDATE", "kv_inventory", "13",
+              f"Opening stock me 2.28 ct mal add (Boss order Dec 22): 9.5 -> {new_ct} ct @ {rate}/ct, +Rs {add_amt} -> total Rs {new_total}, baki Rs {bal} ({pay_st})")
+    return {"status": "success", "id": 13, "added_ct": add_ct, "added_amount": add_amt,
+            "polish_carat": new_ct, "new_total": new_total, "balance": bal, "payment_status": pay_st}
 
 # =========================================
 # APP 5: GST & EXPORT DOCUMENTS (added Dec 3 2026)
