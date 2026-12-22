@@ -54,13 +54,12 @@ async def pin_gate_middleware(request: Request, call_next):
         or path in ("/api/health_version", "/api/pin_unlock", "/favicon.ico")
     ):
         return await call_next(request)
-    if request.headers.get("x-erp-pin") == ERP_PIN:
-        return await call_next(request)
-    response = await call_next(request)
-    ctype = response.headers.get("content-type", "")
-    if "text/html" in ctype:
-        response.headers["Cache-Control"] = "no-store"
-    return response
+    if request.headers.get("x-erp-pin") == ERP_PIN or request.cookies.get(ERP_PIN_COOKIE) == ERP_PIN_TOKEN:
+        response = await call_next(request)
+        ctype = response.headers.get("content-type", "")
+        if "text/html" in ctype:
+            response.headers["Cache-Control"] = "no-store"
+        return response
     if path.startswith("/api/"):
         return JSONResponse({"detail": "locked: PIN chahiye"}, status_code=401)
     resp = HTMLResponse(ERP_LOCK_PAGE_HTML, status_code=200)
