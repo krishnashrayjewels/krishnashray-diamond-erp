@@ -3503,7 +3503,9 @@
         const d = await res.json();
         if (!res.ok) throw new Error(d.detail || "રકમ જમા કરવામાં ભૂલ આવી.");
         closeModal('modalReceiveSale');
-        alert(`✅ ₹${Math.round(payload.amount).toLocaleString('en-IN')} App 4 આવક માં જમા થઈ ગયા! બાકી ઉઘરાણી: ₹${Math.round(d.balance_amount).toLocaleString('en-IN')}`);
+        let recMsg = `✅ ₹${Math.round(payload.amount).toLocaleString('en-IN')} App 4 આવક માં જમા થઈ ગયા! બાકી ઉઘરાણી: ₹${Math.round(d.balance_amount).toLocaleString('en-IN')}`;
+        if (d.dalali_auto_booked > 0) recMsg += ` દલાલી ₹${Math.round(d.dalali_auto_booked).toLocaleString('en-IN')} આપોઆપ જાવકમાં નોંધાઈ.`;
+        alert(recMsg);
         await loadApp4Data();
       } catch (err) {
         alert(err.message);

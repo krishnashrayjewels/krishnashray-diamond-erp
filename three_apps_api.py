@@ -3154,11 +3154,18 @@ def receive_sale_payment(sale_id: int, req: SaleReceiveReq):
         raise HTTPException(status_code=404, detail="Sale record not found")
 
     d = dict(sale)
-    tot_amt = float(d.get("grand_total") or d.get("total_amount") or 0.0)
+    # Dec 22 Boss fix: balance basis = NET IN-HAND (Dec 11 rule, jaise _resync_sale_payments me he) —
+    # receive endpoint purane grand-basis par chal raha tha, isliye dalali-kat-ke poora payment aane
+    # par bhi dalali hissa બાકી dikhta tha aur ✓ ચૂકવેલ nahi aata tha
+    _due = d.get("net_in_hand_amount")
+    if _due is None or float(_due or 0.0) <= 0:
+        _due = d.get("grand_total") or d.get("total_amount") or 0.0
+    tot_amt = float(_due)
     old_paid = float(d.get("paid_amount") or 0.0)
     new_paid = round(old_paid + req.amount, 2)
     new_bal = round(max(0.0, tot_amt - new_paid), 2)
-    pay_st = "paid" if new_bal <= 1 else "partial"
+    new_bal = 0.0 if new_bal <= 1 else new_bal
+    pay_st = "paid" if new_bal <= 1 else ("partial" if new_paid > 0 else "unpaid")
     party = d.get("customer_party") or "Customer"
     marking = d.get("packet_marking") or d.get("lot_no") or f"SALE-{sale_id}"
     month_year = req.date[:7]
@@ -3182,18 +3189,40 @@ def receive_sale_payment(sale_id: int, req: SaleReceiveReq):
     """, (req.date, month_year, party, req.amount, _resolve_location(req.location, req.payment_mode, req.notes), note_txt, sale_id, req.user_name))
     rid = cursor.lastrowid
 
+    # Dec 22 Boss rule: agar payment ke sath dalali bhi aayi (received rakam net in-hand se aage badhe),
+    # to jitni dalali is receipt ke sath aayi wo AAPNE AAP javak me chali jaye (dalali outgo, broker ke naam se)
+    auto_javak_id = None
+    dalali_booked = 0.0
+    dalali_amt = float(d.get("dalali_amount") or 0.0)
+    if dalali_amt > 0:
+        cursor.execute("SELECT COALESCE(SUM(amount),0) FROM rojmel WHERE type='javak' AND ref_type='sale_dalali_auto' AND ref_id=?", (sale_id,))
+        already_booked = float(cursor.fetchone()[0] or 0.0)
+        remaining_net_before = max(0.0, tot_amt - old_paid)
+        dalali_booked = round(min(max(0.0, float(req.amount) - remaining_net_before), max(0.0, dalali_amt - already_booked)), 2)
+        if dalali_booked > 0:
+            j_party = d.get("broker_name") or d.get("customer_party") or party
+            j_note = f"દલાલી ઓટો-જાવક: વેચાણ {marking} ની પેમેન્ટ સાથે દલાલી આવી"
+            cursor.execute("""
+                INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+                VALUES (?, ?, 'javak', ?, 'dalali', ?, 'navsari_safe', ?, 'kamlesh', 'sale_dalali_auto', ?, ?)
+            """, (req.date, month_year, j_party, dalali_booked, j_note, sale_id, req.user_name))
+            auto_javak_id = cursor.lastrowid
+
     conn.commit()
     conn.close()
 
     log_audit(req.user_name or "Kamlesh Dobariya", "RECEIPT", "sales_record", str(sale_id),
-              f"Partial Receipt ₹{req.amount} from {party} ({marking}). Paid: ₹{new_paid}, Bal: ₹{new_bal}")
+              f"Partial Receipt ₹{req.amount} from {party} ({marking}). Paid: ₹{new_paid}, Bal: ₹{new_bal}"
+              + (f"; dalali ₹{dalali_booked} auto-javak" if dalali_booked > 0 else ""))
 
     return {
         "status": "success",
         "paid_amount": new_paid,
         "balance_amount": new_bal,
         "payment_status": pay_st,
-        "aavak_id": rid
+        "aavak_id": rid,
+        "dalali_auto_booked": dalali_booked,
+        "auto_javak_id": auto_javak_id
     }
 
 
@@ -3482,7 +3511,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-22-memodate", "note": "LOCK FIX v3 (11:50 IST): v2 middleware me cookie-check hat gaya tha -> poora ERP bina PIN khula tha; ab cookie/X-PIN check phir se lagta he (12h session, lock button sab pages, html no-store). PIN lock: poora ERP (sab 6 pages + sab API, sirf health_version public) 9999 PIN ke piche, 30-din session cookie, Boss order Dec 22 | purana: Manual App4 purchase me ₹50/pc majoori auto-add BAND (asli entry; @72 costing me +72/pc provision dikhta rahe; Shailesh auto rows untouched) + App2 35000-pcs target banner + App4 flexible muddat (Dec 21) + staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
+    return {"version": "erp-2026-12-22-salepaid", "note": "LOCK FIX v3 (11:50 IST): v2 middleware me cookie-check hat gaya tha -> poora ERP bina PIN khula tha; ab cookie/X-PIN check phir se lagta he (12h session, lock button sab pages, html no-store). PIN lock: poora ERP (sab 6 pages + sab API, sirf health_version public) 9999 PIN ke piche, 30-din session cookie, Boss order Dec 22 | purana: Manual App4 purchase me ₹50/pc majoori auto-add BAND (asli entry; @72 costing me +72/pc provision dikhta rahe; Shailesh auto rows untouched) + App2 35000-pcs target banner + App4 flexible muddat (Dec 21) + staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
