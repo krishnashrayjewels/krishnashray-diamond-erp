@@ -1452,6 +1452,10 @@
 
       <form onsubmit="submitEditMemo(event)" class="space-y-3 text-xs">
         <input type="hidden" id="editMemoId">
+        <div>
+          <label class="block text-amber-400 mb-1 font-bold">તારીખ (ફરી આપ્યાની તારીખ - Days Out આમાંથી ગણાશે)</label>
+          <input type="date" id="editMemoDate" class="w-full bg-slate-950 border border-amber-500/50 rounded-lg p-2 text-amber-200 font-mono">
+        </div>
         <div class="p-2.5 bg-slate-950 rounded-xl border border-slate-800 text-xs flex justify-between">
           <span class="text-slate-400">મેમો નંબર:</span>
           <span id="editMemoNoDisplay" class="font-bold text-white font-mono"></span>
@@ -3012,6 +3016,7 @@
       if (!m) return;
       document.getElementById('editMemoId').value = m.id;
       document.getElementById('editMemoNoDisplay').innerText = m.memo_no;
+      document.getElementById('editMemoDate').value = m.date || '';
       document.getElementById('editMemoPartyName').value = m.party_name || '';
       document.getElementById('editMemoPartyMobile').value = m.party_mobile || '';
       document.getElementById('editMemoBrokerName').value = m.broker_name || '';
@@ -3034,6 +3039,7 @@
       e.preventDefault();
       const id = document.getElementById('editMemoId').value;
       const payload = {
+        date: document.getElementById('editMemoDate').value,
         party_name: document.getElementById('editMemoPartyName').value.trim(),
         party_mobile: document.getElementById('editMemoPartyMobile').value.trim(),
         broker_name: document.getElementById('editMemoBrokerName').value.trim(),
