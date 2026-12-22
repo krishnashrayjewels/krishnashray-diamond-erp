@@ -56,11 +56,22 @@ async def pin_gate_middleware(request: Request, call_next):
         return await call_next(request)
     if request.headers.get("x-erp-pin") == ERP_PIN:
         return await call_next(request)
-    if request.cookies.get(ERP_PIN_COOKIE) == ERP_PIN_TOKEN:
-        return await call_next(request)
+    response = await call_next(request)
+    ctype = response.headers.get("content-type", "")
+    if "text/html" in ctype:
+        response.headers["Cache-Control"] = "no-store"
+    return response
     if path.startswith("/api/"):
         return JSONResponse({"detail": "locked: PIN chahiye"}, status_code=401)
-    return HTMLResponse(ERP_LOCK_PAGE_HTML, status_code=200)
+    resp = HTMLResponse(ERP_LOCK_PAGE_HTML, status_code=200)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+@app.post("/api/pin_lock")
+async def pin_lock():
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(ERP_PIN_COOKIE, path="/")
+    return resp
 
 @app.post("/api/pin_unlock")
 async def pin_unlock(request: Request):
@@ -71,7 +82,7 @@ async def pin_unlock(request: Request):
     if str(body.get("pin", "")) != ERP_PIN:
         return JSONResponse({"ok": False, "error": "ખોટો PIN"}, status_code=401)
     resp = JSONResponse({"ok": True})
-    resp.set_cookie(ERP_PIN_COOKIE, ERP_PIN_TOKEN, max_age=60 * 60 * 24 * 30,
+    resp.set_cookie(ERP_PIN_COOKIE, ERP_PIN_TOKEN, max_age=60 * 60 * 12,
                     httponly=True, samesite="lax", path="/")
     return resp
 
