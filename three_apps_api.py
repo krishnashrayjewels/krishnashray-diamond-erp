@@ -3513,7 +3513,7 @@ def get_app4_ughrani_due():
 
 @router.get("/api/health_version")
 def health_version():
-    return {"version": "erp-2026-12-22-salepaid-v2", "note": "LOCK FIX v3 (11:50 IST): v2 middleware me cookie-check hat gaya tha -> poora ERP bina PIN khula tha; ab cookie/X-PIN check phir se lagta he (12h session, lock button sab pages, html no-store). PIN lock: poora ERP (sab 6 pages + sab API, sirf health_version public) 9999 PIN ke piche, 30-din session cookie, Boss order Dec 22 | purana: Manual App4 purchase me ₹50/pc majoori auto-add BAND (asli entry; @72 costing me +72/pc provision dikhta rahe; Shailesh auto rows untouched) + App2 35000-pcs target banner + App4 flexible muddat (Dec 21) + staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
+    return {"version": "erp-2026-12-23-memonotes", "note": "LOCK FIX v3 (11:50 IST): v2 middleware me cookie-check hat gaya tha -> poora ERP bina PIN khula tha; ab cookie/X-PIN check phir se lagta he (12h session, lock button sab pages, html no-store). PIN lock: poora ERP (sab 6 pages + sab API, sirf health_version public) 9999 PIN ke piche, 30-din session cookie, Boss order Dec 22 | purana: Manual App4 purchase me ₹50/pc majoori auto-add BAND (asli entry; @72 costing me +72/pc provision dikhta rahe; Shailesh auto rows untouched) + App2 35000-pcs target banner + App4 flexible muddat (Dec 21) + staff labels all Partner (Dec 19 Boss order: Shaileshbhai/Vallabhbhai/Kamleshbhai teeno bracket me PARTNER, na Factory Manager na Pappa na Malik) + pichla: staff list 8->11 (Dec 19 Boss order: Shailesh, Vallabhbhai (Pappa) ane Kamlesh pan fixed staff monthly salary lete he -> App2 safe/manager fixed pagar dropdown ma add) + pichla: ghat jama-note button (Dec 18: rate-0 ghat lot LOT-1010 ka mal 0 par Kamleshbhai ka labour ₹36,200 baki he -> App2 sell register ACTION column aur khata-vahi me ab જમા નોંધો button bhi dikhega jab mal due nahi par App 4 payment baki ho) + pichla: ghat payment-button heal (Dec 17: rate-0 ghat lots ka DB balance_amount 0 pada tha -> App1+App2 payment button aur khata-vahi mal-hissa chhup jata tha; ab read-time heal balance=mal jab paid 0 ho, rate edit par bhi sync) + pichla: ghat FULL fix (App1 list + App2 sell register + App2 rough payment khata-vahi: ghat lot TOTAL = mal+40/pc App 4 basis, paid/baki App 4 payment se, 0-wala chukvel hataya); ghat fix (App4 purchase mal+majoori, App2 result %-carat auto link) + scroll fix (App3 upar/neeche buttons, current-month default, tall scroll boxes, touch scroll sab apps, app5 saved list scroll); 1-min duplicate-save reject ALL apps; dates DD/MM/YYYY sab jagah"}
 
 @router.get("/api/app4/memos")
 def get_app4_memos():
@@ -3673,6 +3673,7 @@ class App4MemoEditReq(BaseModel):
     est_rate: float
     notes: Optional[str] = ""
     date: Optional[str] = ""  # Dec 22 Boss: parat/re-issue date sudharna hoy to - days-out amathi ginay
+    lot_no: Optional[str] = None  # Dec 23 Boss: quality marking (SD/COLL/JEV...) sudharna hoy to
     user_name: Optional[str] = "Kamlesh Dobariya"
 
 @router.post("/api/app4/memos/{memo_id}/edit")
@@ -3708,6 +3709,9 @@ def edit_app4_memo(memo_id: int, req: App4MemoEditReq):
         changes.append(f"carats {m.get('carats')} -> {_r2(req.carats)}")
     if _r2(m.get("est_rate") or 0) != _r2(req.est_rate):
         changes.append(f"rate Rs.{m.get('est_rate')} -> Rs.{_r2(req.est_rate)}")
+    # Dec 23 Boss order: sudharo ma quality marking (lot_no: SD/COLL/JEV type) badli sakay
+    if req.lot_no is not None and (m.get("lot_no") or "") != (req.lot_no or ""):
+        changes.append(f"marking '{m.get('lot_no')}' -> '{req.lot_no}'")
 
     # Dec 22 Boss order: sudharo ma date nu option - navi issue date aapvi hoy to days-out tya thi ginay
     new_date_iso = None
@@ -3745,10 +3749,11 @@ def edit_app4_memo(memo_id: int, req: App4MemoEditReq):
             party_name = ?, party_mobile = ?, broker_name = ?, broker_mobile = ?,
             pcs = ?, carats = ?, est_rate = ?, total_val = ?,
             returned_pcs = 0, returned_carats = 0.0, return_date = NULL,
-            status = 'out_on_memo', notes = ?, date = COALESCE(?, date)
+            status = 'out_on_memo', notes = ?, date = COALESCE(?, date), lot_no = COALESCE(?, lot_no)
         WHERE id = ?
     """, (req.party_name, req.party_mobile or "", req.broker_name or "", req.broker_mobile or "",
-          int(req.pcs or 0), req.carats, req.est_rate, total_val, new_notes, new_date_iso, memo_id))
+          int(req.pcs or 0), req.carats, req.est_rate, total_val, new_notes, new_date_iso,
+          (req.lot_no or "").strip() if req.lot_no is not None and req.lot_no.strip() else None, memo_id))
     conn.commit()
     conn.close()
 
