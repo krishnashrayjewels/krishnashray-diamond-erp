@@ -3073,6 +3073,30 @@
       }
     }
 
+    function escHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    // Dec 23 Boss: nondh Instagram-style - aadhi dikhe, tap karo to puri khulay (kameri line: Parat/Edit history bhi puri me jaye)
+    function memoNotesPreview(m) {
+      const full = String(m.notes || '').trim();
+      const cut = full.split('\n')[0];
+      const base = cut.length > 45 ? cut.slice(0, 45) + '…' : cut;
+      return base;
+    }
+    function toggleMemoNotes(id) {
+      const el = document.getElementById('memoNotes_' + id);
+      if (!el) return;
+      const m = (window.app4MemosCache || []).find(x => x.id === id);
+      if (!m) return;
+      const full = String(m.notes || '').trim();
+      if (el.dataset.open === '1') {
+        el.dataset.open = '0';
+        el.textContent = 'નોંધ: ' + memoNotesPreview(m) + ' ▸';
+      } else {
+        el.dataset.open = '1';
+        el.textContent = 'નોંધ: ' + full + ' ▴';
+      }
+    }
     async function loadMemos() {
       try {
         const res = await fetch('/api/app4/memos');
@@ -3173,7 +3197,7 @@
               <td class="font-mono text-white whitespace-nowrap"><b>${m.memo_no}</b><br><span class="text-[10px] text-slate-400">${fmtD(m.date)}</span></td>
               <td class="font-bold text-white whitespace-nowrap">${m.party_name}${m.party_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${m.party_mobile}</span>` : ''}</td>
               <td class="whitespace-nowrap">${m.broker_name ? `<span class="text-orange-300 font-semibold">${m.broker_name}</span>${m.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${m.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ</span>'}</td>
-              <td class="text-cyan-300 font-mono font-bold whitespace-nowrap">${m.lot_no}${m.notes ? `<br><span class="font-normal text-amber-300/90 text-[10px] whitespace-pre-line inline-block max-w-[140px] leading-tight" title="${(m.notes||'').replace(/"/g,'&quot;').replace(/</g,'&lt;')}">નોંધ: ${m.notes}</span>` : ''}</td>
+              <td class="text-cyan-300 font-mono font-bold whitespace-nowrap">${m.lot_no}${m.notes ? `<br><span id="memoNotes_${m.id}" data-open="0" onclick="toggleMemoNotes(${m.id})" class="font-normal text-amber-300/90 text-[10px] whitespace-pre-line inline-block max-w-[140px] leading-tight cursor-pointer select-none">${escHtml('નોંધ: ' + memoNotesPreview(m) + ' ▸')}</span>` : ''}</td>
               <td class="whitespace-nowrap text-white font-mono font-semibold">${m.pcs} pcs | <span class="text-amber-300">${m.carats} ct</span></td>
               <td class="whitespace-nowrap text-slate-300">₹${Number(m.est_rate || 0).toLocaleString('en-IN')}</td>
               <td class="whitespace-nowrap font-black text-emerald-400">₹${Number(m.total_val || 0).toLocaleString('en-IN')}</td>
