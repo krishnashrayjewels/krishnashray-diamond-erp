@@ -245,6 +245,10 @@
         <span>6. Memo (જાંગડ પાવતી)</span>
         <span id="memoAlertBadge" class="hidden px-1.5 py-0.5 text-[9px] font-black rounded-full bg-rose-500 text-white animate-pulse">0</span>
       </button>
+      <button onclick="switchApp4Tab('jobwork')" id="tabBtn-jobwork" class="px-4 py-2 rounded-xl text-indigo-300 hover:text-white hover:bg-indigo-900/40 border border-indigo-500/40 transition flex items-center gap-1.5 whitespace-nowrap">
+        <i data-lucide="briefcase" class="w-4 h-4 text-indigo-400"></i>
+        <span>7. Job-Work (મજૂરી બિલ)</span>
+      </button>
     </div>
 
     <!-- ========================================== -->
@@ -578,6 +582,71 @@
             </thead>
             <tbody id="memoTableBody" class="divide-y divide-slate-800/40">
               <tr><td colspan="9" class="text-center py-8 text-slate-500">મેમો પાવતી લોડ થઈ રહી છે...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 7: VEPARI JOB-WORK BILLS (SEPARATE!)   -->
+    <!-- ========================================== -->
+    <section id="panel-jobwork" class="hidden space-y-3">
+      <div class="glass-card rounded-2xl p-4 border border-indigo-500/40 bg-gradient-to-r from-indigo-950/30 via-slate-900 to-slate-900 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span>🤝 વેપારી મજૂરી બિલ (Job-Work — મહેન્દ્ર બ્રધર્સ વગેરે)</span>
+          </h2>
+          <p class="text-[11px] text-indigo-200/80">આ બિલ તમારા Purchase, Sell કે Balance Stock માં મિક્સ થતા નથી — અહીં ફક્ત મજૂરી, દલાલી અને ચોખ્ખો નફો અલગ દેખાશે.</p>
+        </div>
+        <button onclick="loadJobWorkBills()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold">🔄 Refresh</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+        <div class="glass-card p-3 rounded-xl border border-indigo-500/30">
+          <span class="text-[10px] text-slate-400">કુલ Job-Work નંગ</span>
+          <p id="jwSumPcs" class="text-base font-black text-indigo-300 mt-0.5">0 pcs</p>
+        </div>
+        <div class="glass-card p-3 rounded-xl border border-slate-800">
+          <span class="text-[10px] text-slate-400">કુલ મજૂરી બિલ (Gross)</span>
+          <p id="jwSumGross" class="text-base font-black text-white mt-0.5">₹0</p>
+        </div>
+        <div class="glass-card p-3 rounded-xl border border-amber-500/30">
+          <span class="text-[10px] text-slate-400">જયંતીભાઈ ભાણો દલાલી</span>
+          <p id="jwSumDalali" class="text-base font-black text-amber-400 mt-0.5">₹0</p>
+        </div>
+        <div class="glass-card p-3 rounded-xl border border-cyan-500/30">
+          <span class="text-[10px] text-slate-400">શૈલેષભાઈ @ ₹50/pc</span>
+          <p id="jwSumShailesh" class="text-base font-black text-cyan-300 mt-0.5">₹0</p>
+        </div>
+        <div class="glass-card p-3 rounded-xl border border-emerald-500/40">
+          <span class="text-[10px] text-emerald-300 font-bold">ચોખ્ખો Job-Work નફો</span>
+          <p id="jwSumMargin" class="text-base font-black text-emerald-400 mt-0.5">₹0</p>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden">
+        <div class="overflow-x-auto max-h-[60vh]">
+          <table class="excel-table w-full text-left">
+            <thead class="sticky top-0 bg-slate-900 z-10">
+              <tr>
+                <th>Date</th>
+                <th>Bill No.</th>
+                <th>Lot</th>
+                <th>વેપારી પાર્ટી</th>
+                <th>દલાલ</th>
+                <th>નંગ (Pcs)</th>
+                <th>ભાવ/નંગ</th>
+                <th>કુલ બિલ</th>
+                <th>દલાલી (-)</th>
+                <th>નેટ રકમ</th>
+                <th>શૈલેષ @₹50</th>
+                <th>ચોખ્ખો નફો</th>
+                <th>બાકી</th>
+              </tr>
+            </thead>
+            <tbody id="jobWorkTableBody" class="divide-y divide-slate-800/40">
+              <tr><td colspan="13" class="text-center py-8 text-slate-500">હજુ કોઈ વેપારી Job-Work બિલ બન્યું નથી.</td></tr>
             </tbody>
           </table>
         </div>
@@ -1675,7 +1744,7 @@
 
     function switchApp4Tab(tab) {
       currentApp4Tab = tab;
-      ['purchase', 'sell', 'aavak', 'javak', 'ughrani', 'memo'].forEach(t => {
+      ['purchase', 'sell', 'aavak', 'javak', 'ughrani', 'memo', 'jobwork'].forEach(t => {
         const btn = document.getElementById(`tabBtn-${t}`);
         const panel = document.getElementById(`panel-${t}`);
         if (!btn || !panel) return;
@@ -1698,6 +1767,46 @@
       document.getElementById('quickAddBtnLabel').innerText = labelMap[tab] || '+ નવી એન્ટ્રી કરો';
       if (tab === 'ughrani') loadUghraniDue();
       if (tab === 'memo') loadMemos();
+      if (tab === 'jobwork') loadJobWorkBills();
+    }
+
+    async function loadJobWorkBills() {
+      const tb = document.getElementById('jobWorkTableBody');
+      try {
+        const res = await fetch('/api/app4/job_work_bills');
+        const d = await res.json();
+        const bills = d.bills || [];
+        const t = d.totals || {};
+        document.getElementById('jwSumPcs').innerText = Number(t.pcs || 0).toLocaleString('en-IN') + ' pcs';
+        document.getElementById('jwSumGross').innerText = '₹' + Math.round(t.gross_bill || 0).toLocaleString('en-IN');
+        document.getElementById('jwSumDalali').innerText = '₹' + Math.round(t.dalali_total || 0).toLocaleString('en-IN');
+        document.getElementById('jwSumShailesh').innerText = '₹' + Math.round(t.shailesh_labour_50 || 0).toLocaleString('en-IN');
+        document.getElementById('jwSumMargin').innerText = '₹' + Math.round(t.kamlesh_margin || 0).toLocaleString('en-IN');
+        if (!bills.length) {
+          tb.innerHTML = '<tr><td colspan="13" class="text-center py-8 text-slate-500">હજુ કોઈ વેપારી Job-Work બિલ બન્યું નથી. (App 2 માં "વેપારી મજૂરી કામ" લોટ Sell કરતા આપોઆપ અહીં આવશે!)</td></tr>';
+          return;
+        }
+        tb.innerHTML = bills.map(b => {
+          const bal = Math.round(b.balance_amount || 0);
+          return `<tr class="hover:bg-indigo-950/30 transition">
+            <td class="whitespace-nowrap">${fmtD(b.date)}</td>
+            <td class="font-bold text-indigo-300 whitespace-nowrap">${b.invoice_no || '-'}</td>
+            <td class="font-bold text-white whitespace-nowrap">${b.lot_no || '-'}</td>
+            <td class="font-semibold text-white whitespace-nowrap">${b.customer_party || '-'}</td>
+            <td class="text-amber-300 whitespace-nowrap">${b.broker_name || '-'}</td>
+            <td class="font-bold text-emerald-400 whitespace-nowrap">${Number(b.pcs || 0).toLocaleString('en-IN')}</td>
+            <td class="whitespace-nowrap">₹${Number(b.rate_per_pc || 0).toFixed(2)}</td>
+            <td class="font-bold text-white whitespace-nowrap">₹${Math.round(b.gross_bill || 0).toLocaleString('en-IN')}</td>
+            <td class="text-amber-400 whitespace-nowrap">₹${Math.round(b.dalali_amount || 0).toLocaleString('en-IN')} <span class="text-[9px] text-slate-400">(@₹${b.dalali_per_pc})</span></td>
+            <td class="font-bold text-cyan-300 whitespace-nowrap">₹${Math.round(b.net_in_hand_amount || 0).toLocaleString('en-IN')}</td>
+            <td class="text-slate-300 whitespace-nowrap">₹${Math.round(b.shailesh_labour_50 || 0).toLocaleString('en-IN')}</td>
+            <td class="font-black text-emerald-400 whitespace-nowrap">₹${Math.round(b.kamlesh_margin || 0).toLocaleString('en-IN')}</td>
+            <td class="font-bold ${bal > 1 ? 'text-rose-400' : 'text-emerald-400'} whitespace-nowrap">${bal > 1 ? '₹' + bal.toLocaleString('en-IN') : '✓ જમા'}</td>
+          </tr>`;
+        }).join('');
+      } catch (err) {
+        tb.innerHTML = '<tr><td colspan="13" class="text-center py-8 text-rose-400">લોડ કરવામાં ભૂલ: ' + err.message + '</td></tr>';
+      }
     }
 
     function openModalByActiveTab() {

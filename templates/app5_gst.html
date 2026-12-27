@@ -55,9 +55,9 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
   <div style="margin-top:10px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:10px;display:flex;flex-wrap:wrap;gap:14px;align-items:center">
     <div>
       <div class="small" style="margin-bottom:4px;color:#fbbf24;font-weight:700">✍️ સેવ કરેલી ડિજિટલ સાઇન (Authorised Signatory)</div>
-      <div style="background:#fff;padding:6px 10px;border-radius:6px;display:inline-flex;align-items:center;gap:8px;min-height:48px;min-width:140px;justify-content:center">
-        <img id="sigPreviewImg" src="/static/signature_krishnashray.png" alt="Signature" style="max-height:44px;max-width:150px;object-fit:contain">
-        <img id="stampPreviewImg" src="" alt="Stamp" style="max-height:44px;max-width:90px;object-fit:contain;display:none">
+      <div style="background:#fff;padding:6px 12px;border-radius:6px;display:inline-flex;align-items:center;gap:8px;min-height:66px;min-width:190px;justify-content:center;position:relative">
+        <img id="stampPreviewImg" src="/static/stamp_krishnashray.png" alt="Stamp" style="max-height:64px;max-width:185px;object-fit:contain;display:block">
+        <img id="sigPreviewImg" src="/static/signature_krishnashray.png" alt="Signature" style="max-height:42px;max-width:120px;object-fit:contain;position:absolute;left:50%;top:46%;transform:translate(-50%,-50%)">
       </div>
     </div>
     <div style="flex:1;min-width:210px;display:flex;flex-direction:column;gap:6px">
@@ -306,8 +306,10 @@ async function loadCompany(){
   }
   if(COMPANY.stamp_data){
     F("stampPreviewImg").src = COMPANY.stamp_data;
-    F("stampPreviewImg").style.display = "inline-block";
+  } else {
+    F("stampPreviewImg").src = "/static/stamp_krishnashray.png";
   }
+  F("stampPreviewImg").style.display = "block";
 }
 
 async function saveCompany(){

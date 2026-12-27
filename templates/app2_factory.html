@@ -176,12 +176,31 @@
           <p id="statApp2ReadyPcs" class="text-lg font-bold text-emerald-400 mt-0.5">0 pcs</p>
         </div>
         <div onclick="openApp2KpiSource('sold_lots')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-cyan-500/60 cursor-pointer transition">
-          <span class="text-slate-400 text-[11px]">Sold to Kamlesh (@ ₹50) 🔍</span>
+          <span class="text-slate-400 text-[11px]">Sold to Kamlesh (@ ₹50/40) 🔍</span>
           <p id="statApp2SoldLots" class="text-lg font-bold text-cyan-400 mt-0.5">0 lots</p>
         </div>
         <div onclick="openApp2KpiSource('avail_lots')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-amber-500/60 cursor-pointer transition">
           <span class="text-slate-400 text-[11px]">Available to Sell 🔍</span>
           <p id="statApp2AvailLots" class="text-lg font-bold text-amber-400 mt-0.5">0 lots</p>
+        </div>
+      </div>
+
+      <!-- TARGET PIECES SPLIT: ROUGH (OWN+GHAT) + VEPARI JOB-WORK = TOTAL -->
+      <div class="glass-card p-3 rounded-xl border border-indigo-500/40 bg-gradient-to-r from-emerald-950/20 via-slate-900 to-indigo-950/30 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div onclick="document.getElementById('app2LotTypeFilter').value='own_rough'; filterRoughTable();" class="bg-slate-950/70 p-2.5 rounded-lg border border-emerald-500/30 cursor-pointer hover:border-emerald-400 transition">
+          <span class="text-[10px] text-emerald-300 font-bold">💎 પોતાની રફ + ઘાટ (Target: 35,000 pcs)</span>
+          <p id="statApp2RoughPcs" class="text-base font-black text-emerald-400 mt-0.5">0 pcs</p>
+          <span id="statApp2RoughSub" class="text-[10px] text-slate-400">Own: 0 | Ghat: 0</span>
+        </div>
+        <div onclick="document.getElementById('app2LotTypeFilter').value='job_work'; filterRoughTable();" class="bg-indigo-950/40 p-2.5 rounded-lg border border-indigo-500/50 cursor-pointer hover:border-indigo-400 transition">
+          <span class="text-[10px] text-indigo-300 font-bold">🤝 વેપારી મજૂરી / Job-Work (Target: 25,000 pcs)</span>
+          <p id="statApp2JwPcs" class="text-base font-black text-indigo-300 mt-0.5">0 pcs</p>
+          <span id="statApp2JwSub" class="text-[10px] text-indigo-200/70">0 Lots (App 4 સેલમાં મિક્સ નહીં થાય)</span>
+        </div>
+        <div onclick="document.getElementById('app2LotTypeFilter').value='all'; filterRoughTable();" class="bg-slate-950/70 p-2.5 rounded-lg border border-amber-500/40 cursor-pointer hover:border-amber-400 transition">
+          <span class="text-[10px] text-amber-300 font-bold">🎯 કુલ ટાર્ગેટ નંગ (રફ + વેપારી = 60,000)</span>
+          <p id="statApp2CombinedPcs" class="text-base font-black text-amber-400 mt-0.5">0 pcs</p>
+          <span id="statApp2CombinedFormula" class="text-[10px] text-slate-300 font-semibold">રફ 0 + વેપારી 0 = 0 pcs</span>
         </div>
       </div>
 
@@ -196,11 +215,12 @@
             <p class="text-[10px] text-slate-400">તૈયાર માલનું રિઝલ્ટ નાખીને "Sell" દબાવતા સીધો માલ કમલેશભાઈને @ ₹૫૦ પડતરથી ટ્રાન્સફર થશે</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <!-- Lot Type Filter (Own Rough vs Mahendra Bros Job-Work) -->
+            <!-- Lot Type Filter (Own Rough vs Ghat vs Mahendra Bros Job-Work) -->
             <select id="app2LotTypeFilter" onchange="filterRoughTable()" class="bg-slate-900 border border-indigo-500/40 rounded-lg px-2.5 py-1 text-xs text-indigo-300 font-bold focus:outline-none">
               <option value="all">બધા લોટ (All)</option>
-              <option value="own_rough">💎 પોતાની રફ (Personal)</option>
-              <option value="job_work">🤝 વેપારી મજૂરી (Mahendra Bros)</option>
+              <option value="own_rough">💎 પોતાની રફ (Own Rough)</option>
+              <option value="ghat">🔄 ઘાટ (Ghat @ ₹40)</option>
+              <option value="job_work">🤝 વેપારી મજૂરી (Job-Work)</option>
             </select>
             <!-- Month Selector -->
             <select id="app2RoughMonthSelect" onchange="onRoughMonthChangeApp2()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-emerald-400 font-bold focus:outline-none">
@@ -1344,6 +1364,30 @@
       document.getElementById('statApp2ReadyPcs').textContent = `${readyPcs.toLocaleString('en-IN')} pcs`;
       document.getElementById('statApp2SoldLots').textContent = `${soldLots} lots`;
       document.getElementById('statApp2AvailLots').textContent = `${availLots} lots`;
+
+      // Split Target Pieces: Own Rough + Ghat = Rough pcs; Job-Work = Vepari pcs; Combined = Total
+      const pcsOf = l => parseInt(l.actual_pcs || l.display_pcs || l.est_pcs || 0);
+      const ownOnly = lots.filter(l => (l.lot_type || 'own_rough') === 'own_rough');
+      const ghatOnly = lots.filter(l => (l.lot_type || 'own_rough') === 'ghat');
+      const jwOnly = lots.filter(l => (l.lot_type || 'own_rough') === 'job_work');
+      const ownPcs = ownOnly.reduce((a, l) => a + pcsOf(l), 0);
+      const ghatPcs = ghatOnly.reduce((a, l) => a + pcsOf(l), 0);
+      const roughTot = ownPcs + ghatPcs;
+      const jwPcs = jwOnly.reduce((a, l) => a + pcsOf(l), 0);
+      const grandPcs = roughTot + jwPcs;
+
+      const elRP = document.getElementById('statApp2RoughPcs');
+      const elRS = document.getElementById('statApp2RoughSub');
+      const elJP = document.getElementById('statApp2JwPcs');
+      const elJS = document.getElementById('statApp2JwSub');
+      const elCP = document.getElementById('statApp2CombinedPcs');
+      const elCF = document.getElementById('statApp2CombinedFormula');
+      if (elRP) elRP.textContent = `${roughTot.toLocaleString('en-IN')} pcs`;
+      if (elRS) elRS.textContent = `Own: ${ownPcs.toLocaleString('en-IN')} | Ghat: ${ghatPcs.toLocaleString('en-IN')}`;
+      if (elJP) elJP.textContent = `${jwPcs.toLocaleString('en-IN')} pcs`;
+      if (elJS) elJS.textContent = `${jwOnly.length} Lots (App 4 સેલમાં મિક્સ નહીં થાય)`;
+      if (elCP) elCP.textContent = `${grandPcs.toLocaleString('en-IN')} pcs`;
+      if (elCF) elCF.textContent = `રફ ${roughTot.toLocaleString('en-IN')} + વેપારી ${jwPcs.toLocaleString('en-IN')} = ${grandPcs.toLocaleString('en-IN')} pcs`;
     }
 
     function filterRoughTable() {
@@ -1494,22 +1538,33 @@
           </button>
         </div>`;
 
+        const _lt = (l.lot_type || 'own_rough');
+        const _isJw = (_lt === 'job_work');
+        const _isGh = (_lt === 'ghat');
+        const _rowCls = _isJw ? 'bg-indigo-950/35 border-l-4 border-l-indigo-400 hover:bg-indigo-900/40' : (_isGh ? 'bg-amber-950/15 border-l-4 border-l-amber-500/70 hover:bg-slate-800/40' : 'hover:bg-slate-800/40');
+        const _typeBadge = _isJw
+          ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/60">🤝 JOB WORK ₹${Number(l.party_labour_rate || 65)}/pc</span>`
+          : (_isGh ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">🔄 ઘાટ @₹40</span>` : '');
+        const _rateCell = _isJw
+          ? `<span class="text-indigo-300 font-bold">રફ: ₹0</span><span class="block text-[9px] text-indigo-200/80">મજૂરી: ₹${Number(l.party_labour_rate || 65)}/pc</span>`
+          : `₹${Math.round(l.rate).toLocaleString('en-IN')}`;
+        const _totCell = _isJw
+          ? `<span class="text-indigo-300 font-bold">₹0 (વેપારી રફ)</span><span class="block text-[9px] text-indigo-200/80">બિલ: ₹${Math.round((l.display_pcs || 0) * (l.party_labour_rate || 65)).toLocaleString('en-IN')}</span>`
+          : `₹${dispTot.toLocaleString('en-IN')}${dispBal <= 1 ? '<span class="block text-[9px] text-emerald-400 font-sans font-normal">✓ ચૂકવેલ</span>' : `<span class="block text-[9px] text-amber-300 font-sans font-normal">બાકી: ₹${dispBal.toLocaleString('en-IN')}</span>`}`;
+
         return `
-          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
+          <tr class="border-b border-slate-800/60 transition ${_rowCls}">
             <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${fmtD(l.date)}</td>
-            <td class="py-2.5 px-3 font-bold text-cyan-400 whitespace-nowrap">${l.lot_no} ${editBadge}</td>
+            <td class="py-2.5 px-3 font-bold ${_isJw ? 'text-indigo-300' : 'text-cyan-400'} whitespace-nowrap">${l.lot_no} ${_typeBadge} ${editBadge}</td>
             <td class="py-2.5 px-3 whitespace-nowrap">
               <span class="font-bold text-white">${l.party_name || '-'}</span>
               <span class="block text-[9px] text-amber-300">દલાલ: ${l.broker_name || '-'}</span>
             </td>
             <td class="py-2.5 px-3 text-white whitespace-nowrap">${Number(l.rough_carat).toFixed(2)} ct</td>
-            <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">₹${Math.round(l.rate).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">${_rateCell}</td>
             <td class="py-2.5 px-3 font-bold ${hasResult ? 'text-emerald-400' : 'text-slate-300'} whitespace-nowrap">${Number(l.display_pcs).toLocaleString('en-IN')}</td>
             <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.terms_days || 30}d</td>
-            <td class="py-2.5 px-3 font-bold ${dispBal <= 1 ? 'text-emerald-400' : 'text-rose-400'} whitespace-nowrap">
-              ₹${dispTot.toLocaleString('en-IN')}
-              ${dispBal <= 1 ? '<span class="block text-[9px] text-emerald-400 font-sans font-normal">✓ ચૂકવેલ</span>' : `<span class="block text-[9px] text-amber-300 font-sans font-normal">બાકી: ₹${dispBal.toLocaleString('en-IN')}</span>`}
-            </td>
+            <td class="py-2.5 px-3 font-bold ${dispBal <= 1 ? 'text-emerald-400' : 'text-rose-400'} whitespace-nowrap">${_totCell}</td>
             <td class="py-2.5 px-3 text-orange-400 whitespace-nowrap">₹${Math.round(l.labour40).toLocaleString('en-IN')}</td>
             <td class="py-2.5 px-3 text-cyan-300 whitespace-nowrap">₹${Math.round(l.labour50).toLocaleString('en-IN')}</td>
             <td class="py-2.5 px-3 whitespace-nowrap">${weightCol}</td>

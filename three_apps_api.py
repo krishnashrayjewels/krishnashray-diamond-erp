@@ -623,33 +623,34 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
     WHERE id = ?
     ''', (lot_id,))
     
-    # 2. Inward automatically into Kamlesh's KV Inventory @ ₹50 labour costing
+    # 2. Inward automatically into Kamlesh's KV Inventory (ONLY own_rough @ ₹50 or ghat @ ₹40 — NEVER Vepari Job-Work!)
     is_jw = (l_type == "job_work")
-    rem_pcs = 0 if is_jw else pcs
-    rem_ct = 0.0 if is_jw else carats
-    sold_pcs_val = pcs if is_jw else 0
-    sold_ct_val = carats if is_jw else 0.0
-    inv_status = "sold" if is_jw else "available"
-    inv_party = "Factory (Shailesh) - Job Work" if is_jw else ("Factory (Shailesh) - Ghat" if is_ghat else "Factory (Shailesh)")
+    if not is_jw:
+        rem_pcs = pcs
+        rem_ct = carats
+        sold_pcs_val = 0
+        sold_ct_val = 0.0
+        inv_status = "available"
+        inv_party = "Factory (Shailesh) - Ghat" if is_ghat else "Factory (Shailesh)"
 
-    cursor.execute("SELECT id FROM kv_inventory WHERE lot_id = ?", (lot_id,))
-    existing_inv = cursor.fetchone()
-    if existing_inv:
-        cursor.execute('''
-        UPDATE kv_inventory
-        SET total_pcs = ?, polish_carat = ?, labour_cost_per_pc = ?, rough_cost_share = ?,
-            total_cost = ?, sold_pcs = ?, sold_carats = ?, remaining_pcs = ?, remaining_carat = ?, status = ?,
-            party_name = ?, balance_amount = ROUND(? - COALESCE(paid_amount, 0.0), 2)
-        WHERE id = ?
-        ''', (pcs, carats, lab_pc, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, existing_inv["id"]))
-    else:
-        cursor.execute('''
-        INSERT INTO kv_inventory (
-            lot_no, lot_id, inward_date, month_year, total_pcs, polish_carat,
-            labour_cost_per_pc, rough_cost_share, total_cost, sold_pcs, sold_carats,
-            remaining_pcs, remaining_carat, status, party_name, paid_amount, balance_amount, payment_status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, 'unpaid', ?)
-        ''', (lot_no, lot_id, today_str, month_year, pcs, carats, lab_pc, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, user_name))
+        cursor.execute("SELECT id FROM kv_inventory WHERE lot_id = ?", (lot_id,))
+        existing_inv = cursor.fetchone()
+        if existing_inv:
+            cursor.execute('''
+            UPDATE kv_inventory
+            SET total_pcs = ?, polish_carat = ?, labour_cost_per_pc = ?, rough_cost_share = ?,
+                total_cost = ?, sold_pcs = ?, sold_carats = ?, remaining_pcs = ?, remaining_carat = ?, status = ?,
+                party_name = ?, balance_amount = ROUND(? - COALESCE(paid_amount, 0.0), 2)
+            WHERE id = ?
+            ''', (pcs, carats, lab_pc, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, existing_inv["id"]))
+        else:
+            cursor.execute('''
+            INSERT INTO kv_inventory (
+                lot_no, lot_id, inward_date, month_year, total_pcs, polish_carat,
+                labour_cost_per_pc, rough_cost_share, total_cost, sold_pcs, sold_carats,
+                remaining_pcs, remaining_carat, status, party_name, paid_amount, balance_amount, payment_status, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, 'unpaid', ?)
+            ''', (lot_no, lot_id, today_str, month_year, pcs, carats, lab_pc, rough_share, total_cost, sold_pcs_val, sold_ct_val, rem_pcs, rem_ct, inv_status, inv_party, total_cost, user_name))
 
     # 3. If Vepari Job-Work (e.g. Mahendra Brothers), auto-create Labour Bill in App 4 + Jentibhai Bhano Dalali!
     jw_bill_info = None
@@ -732,12 +733,14 @@ def get_app2_wip_lots():
         lot["stages_breakdown"] = stages
         wip_list.append(lot)
 
-    # Monthly Production Target Progress (Current Month YYYY-MM)
+    # Monthly Production Target Progress (Current Month YYYY-MM: Rough [own_rough+ghat] + Vepari Job-Work = Total)
     cur_m = datetime.now().strftime("%Y-%m")
     cursor.execute("SELECT lot_type, actual_pcs, est_pcs FROM rough_lots WHERE strftime('%Y-%m', date) = ?", (cur_m,))
     m_rows = [dict(r) for r in cursor.fetchall()]
     jw_pcs = sum(int(r.get("actual_pcs") or r.get("est_pcs") or 0) for r in m_rows if (r.get("lot_type") or "own_rough") == "job_work")
-    own_pcs = sum(int(r.get("actual_pcs") or r.get("est_pcs") or 0) for r in m_rows if (r.get("lot_type") or "own_rough") == "own_rough")
+    ghat_pcs = sum(int(r.get("actual_pcs") or r.get("est_pcs") or 0) for r in m_rows if (r.get("lot_type") or "own_rough") == "ghat")
+    own_only_pcs = sum(int(r.get("actual_pcs") or r.get("est_pcs") or 0) for r in m_rows if (r.get("lot_type") or "own_rough") == "own_rough")
+    rough_total_pcs = own_only_pcs + ghat_pcs
     conn.close()
     return {
         "wip_lots": wip_list,
@@ -745,9 +748,11 @@ def get_app2_wip_lots():
             "month": cur_m,
             "job_work_pcs": jw_pcs,
             "job_work_target": 25000,
-            "own_rough_pcs": own_pcs,
+            "own_rough_pcs": rough_total_pcs,
+            "own_only_pcs": own_only_pcs,
+            "ghat_pcs": ghat_pcs,
             "own_rough_target": 35000,
-            "total_pcs": jw_pcs + own_pcs,
+            "total_pcs": jw_pcs + rough_total_pcs,
             "total_target": 60000,
         }
     }
@@ -1189,8 +1194,8 @@ def get_app4_summary():
     conn = get_db()
     cursor = conn.cursor()
     
-    # 1. Purchases & Stock (Exact Total Purchase @70 minus Sold @70 by Carat Weight Share)
-    cursor.execute("SELECT * FROM kv_inventory")
+    # 1. Purchases & Stock (EXCLUDES Vepari Job-Work — separate from own trading!)
+    cursor.execute("SELECT * FROM kv_inventory WHERE LOWER(COALESCE(party_name, '')) NOT LIKE '%job work%'")
     pur_rows = [dict(r) for r in cursor.fetchall()]
     total_lots = len(pur_rows)
     total_pcs = sum(r.get("total_pcs") or 0 for r in pur_rows)
@@ -1214,9 +1219,13 @@ def get_app4_summary():
     stock_cost_50 = round(stock_cost_50, 2)
     stock_value_70 = round(stock_value_70, 2)
     
-    # 2. Sales (Use net_in_hand_amount = net amount after Less% and Dalali)
-    cursor.execute("SELECT COUNT(*) as sales_count, SUM(pcs) as sold_pcs, SUM(carats) as sold_carats, SUM(COALESCE(net_in_hand_amount, COALESCE(grand_total, total_amount) - COALESCE(dalali_amount, 0))) as total_sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records")
+    # 2. Sales (Use net_in_hand_amount; EXCLUDE job_work_bill so Vepari labour never mixes into trading Sales!)
+    cursor.execute("SELECT COUNT(*) as sales_count, SUM(pcs) as sold_pcs, SUM(carats) as sold_carats, SUM(COALESCE(net_in_hand_amount, COALESCE(grand_total, total_amount) - COALESCE(dalali_amount, 0))) as total_sales, SUM(paid_amount) as received, SUM(balance_amount) as ugharani FROM sales_records WHERE COALESCE(sale_type,'') != 'job_work_bill' AND COALESCE(lot_type,'') != 'job_work'")
     sales_stat = cursor.fetchone()
+
+    # 2b. Separate Vepari Job-Work Summary (Mahendra Brothers etc.)
+    cursor.execute("SELECT COUNT(*) as cnt, COALESCE(SUM(pcs),0) as pcs, COALESCE(SUM(carats),0) as ct, COALESCE(SUM(grand_total),0) as gross, COALESCE(SUM(dalali_amount),0) as dalali, COALESCE(SUM(net_in_hand_amount),0) as net, COALESCE(SUM(balance_amount),0) as due, COALESCE(SUM(profit_loss),0) as margin FROM sales_records WHERE sale_type='job_work_bill' OR lot_type='job_work'")
+    jw_stat = cursor.fetchone()
     
     # 3 & 4. Aavak / Javak (Kamlesh Trading Scope - split Cash vs BoB Bank vs Private Bank)
     cursor.execute("SELECT type, category, amount, location FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh'")
@@ -1269,6 +1278,16 @@ def get_app4_summary():
             "received_cash": round(sales_stat["received"] or 0.0, 2),
             "pending_ugharani": round(sales_stat["ugharani"] or 0.0, 2)
         },
+        "job_work": {
+            "bill_count": jw_stat["cnt"] or 0,
+            "pcs": int(jw_stat["pcs"] or 0),
+            "carats": round(float(jw_stat["ct"] or 0.0), 2),
+            "gross_bill": round(float(jw_stat["gross"] or 0.0), 2),
+            "dalali_total": round(float(jw_stat["dalali"] or 0.0), 2),
+            "net_in_hand": round(float(jw_stat["net"] or 0.0), 2),
+            "pending_due": round(float(jw_stat["due"] or 0.0), 2),
+            "kamlesh_margin": round(float(jw_stat["margin"] or 0.0), 2)
+        },
         "accounts": {
             "total_aavak": round(total_aavak, 2),
             "total_javak": round(total_javak, 2),
@@ -1288,14 +1307,15 @@ def get_app4_purchases(month: Optional[str] = None):
         SELECT ki.*, rl.party_name as rough_party, rl.terms_days, rl.broker_name
         FROM kv_inventory ki
         LEFT JOIN rough_lots rl ON ki.lot_id = rl.id
+        WHERE LOWER(COALESCE(ki.party_name, '')) NOT LIKE '%job work%'
         ORDER BY ki.id DESC
     """)
     all_rows = [dict(r) for r in cursor.fetchall()]
 
     if month and month != "all":
-        cursor.execute("SELECT SUM(carats) as s_ct, SUM(original_carats) as orig_ct, SUM(total_amount) as s_amt, SUM(net_in_hand_amount) as s_net, SUM(pcs) as s_pcs FROM sales_records WHERE strftime('%Y-%m', date) = ?", (month,))
+        cursor.execute("SELECT SUM(carats) as s_ct, SUM(original_carats) as orig_ct, SUM(total_amount) as s_amt, SUM(net_in_hand_amount) as s_net, SUM(pcs) as s_pcs FROM sales_records WHERE strftime('%Y-%m', date) = ? AND COALESCE(sale_type,'') != 'job_work_bill' AND COALESCE(lot_type,'') != 'job_work'", (month,))
     else:
-        cursor.execute("SELECT SUM(carats) as s_ct, SUM(original_carats) as orig_ct, SUM(total_amount) as s_amt, SUM(net_in_hand_amount) as s_net, SUM(pcs) as s_pcs FROM sales_records")
+        cursor.execute("SELECT SUM(carats) as s_ct, SUM(original_carats) as orig_ct, SUM(total_amount) as s_amt, SUM(net_in_hand_amount) as s_net, SUM(pcs) as s_pcs FROM sales_records WHERE COALESCE(sale_type,'') != 'job_work_bill' AND COALESCE(lot_type,'') != 'job_work'")
     srow = cursor.fetchone()
     conn.close()
 
@@ -1485,10 +1505,13 @@ def create_app4_purchase(req: App4PurchaseCreate):
     return {"status": "success", "inventory_id": inv_id, "gross_cost": gross_cost, "less_amount": less_amount, "dalali_amount": dalali_amount, "total_cost": total_cost, "paid_now": paid_now, "balance": bal_amt}
 
 @router.get("/api/app4/sales")
-def get_app4_sales():
+def get_app4_sales(include_job_work: int = 0):
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM sales_records ORDER BY id DESC")
+    if include_job_work:
+        cursor.execute("SELECT * FROM sales_records ORDER BY id DESC")
+    else:
+        cursor.execute("SELECT * FROM sales_records WHERE COALESCE(sale_type,'') != 'job_work_bill' AND COALESCE(lot_type,'') != 'job_work' ORDER BY id DESC")
     rows = cursor.fetchall()
     conn.close()
     
@@ -1850,17 +1873,59 @@ def delete_app4_javak(javak_id: int):
 
 APP4_EXPENSE_CATS = ("kharcho", "office_kharch", "manufacturing_kharch", "galaxy_bill", "laser_soing_bill", "light_bill", "saran_manjavanu", "new_saran", "new_dai", "nobel_saman", "mal_boil_saman", "other_expense")
 
+@router.get("/api/app4/job_work_bills")
+def get_app4_job_work_bills():
+    """Dedicated endpoint for Vepari Job-Work labour bills (Mahendra Brothers etc.), kept separate from Sales."""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM sales_records WHERE sale_type='job_work_bill' OR lot_type='job_work' ORDER BY id DESC")
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    items = []
+    for d in rows:
+        pcs = int(d.get("pcs") or 0)
+        rate_pc = float(d.get("rate_per_pc") or 0.0)
+        gross = round(float(d.get("grand_total") or d.get("total_amount") or 0.0), 2)
+        dalali_pc = float(d.get("broker_dalali_per_pc") or (2.0 if rate_pc > 65.0 else 1.5))
+        dalali_amt = round(float(d.get("dalali_amount") if d.get("dalali_amount") is not None else pcs * dalali_pc), 2)
+        net_in = round(float(d.get("net_in_hand_amount") if d.get("net_in_hand_amount") is not None else gross - dalali_amt), 2)
+        sh_lab = round(pcs * 50.0, 2)
+        margin = round(float(d.get("profit_loss") if d.get("profit_loss") is not None else net_in - sh_lab), 2)
+        d["pcs"] = pcs
+        d["rate_per_pc"] = rate_pc
+        d["gross_bill"] = gross
+        d["dalali_per_pc"] = dalali_pc
+        d["dalali_amount"] = dalali_amt
+        d["net_in_hand_amount"] = net_in
+        d["shailesh_labour_50"] = sh_lab
+        d["kamlesh_margin"] = margin
+        items.append(d)
+    return {
+        "bills": items,
+        "totals": {
+            "count": len(items),
+            "pcs": sum(x["pcs"] for x in items),
+            "gross_bill": round(sum(x["gross_bill"] for x in items), 2),
+            "dalali_total": round(sum(x["dalali_amount"] for x in items), 2),
+            "net_in_hand": round(sum(x["net_in_hand_amount"] for x in items), 2),
+            "shailesh_labour_50": round(sum(x["shailesh_labour_50"] for x in items), 2),
+            "kamlesh_margin": round(sum(x["kamlesh_margin"] for x in items), 2),
+            "pending_due": round(sum(float(x.get("balance_amount") or 0.0) for x in items), 2),
+        }
+    }
+
+
 @router.get("/api/app4/sell_balance_summary")
 def get_app4_sell_balance_summary():
     """Dec 7 Boss rule: Sell tab total - App 4 kharcho = FINAL SELL AMOUNT.
     Dec 7 late Boss rule: purchase value @72/pc (70 se badal ke 72, kharcha lage to bhi net 70+ rahe).
     Dec 12: ghat lots labour @40/pc -> sell costing @62/pc (per-row labour_cost_per_pc + 22; rough rows 50+22=72).
-    BALANCE STOCK = purchase value @72/pc - final sell; per-carat = balance value / balance ct."""
+    Vepari Job-Work bills are EXCLUDED from Sell/Purchase/Balance Stock."""
     conn = get_db()
     cursor = conn.cursor()
     # Dec 7 Boss rule: ONLY the new-system sells/purchases count (purani udharani vigat ke sales purchase register me nahi hain).
     APP4_NEW_CUTOFF = "2026-11-29"
-    cursor.execute("SELECT COALESCE(SUM(grand_total),0) AS gross, COALESCE(SUM(net_in_hand_amount),0) AS net, COALESCE(SUM(pcs),0) AS pcs, COALESCE(SUM(original_carats),0) AS orig_ct, COALESCE(SUM(COALESCE(billed_carats, carats, original_carats)),0) AS bill_ct FROM sales_records WHERE date >= ?", (APP4_NEW_CUTOFF,))
+    cursor.execute("SELECT COALESCE(SUM(grand_total),0) AS gross, COALESCE(SUM(net_in_hand_amount),0) AS net, COALESCE(SUM(pcs),0) AS pcs, COALESCE(SUM(original_carats),0) AS orig_ct, COALESCE(SUM(COALESCE(billed_carats, carats, original_carats)),0) AS bill_ct FROM sales_records WHERE date >= ? AND COALESCE(sale_type,'') != 'job_work_bill' AND COALESCE(lot_type,'') != 'job_work'", (APP4_NEW_CUTOFF,))
     s = cursor.fetchone()
     sell_gross = round(float(s["gross"] or 0.0))
     sell_net = round(float(s["net"] or 0.0))
@@ -1868,7 +1933,7 @@ def get_app4_sell_balance_summary():
     sold_ct = round(float(s["orig_ct"] or 0.0), 2)
     sold_billed_ct = round(float(s["bill_ct"] or 0.0), 2)
 
-    cursor.execute("SELECT COALESCE(SUM(total_cost),0) AS amt, COALESCE(SUM(total_pcs),0) AS pcs, COALESCE(SUM(polish_carat),0) AS ct FROM kv_inventory WHERE COALESCE(inward_date,'') >= ?", (APP4_NEW_CUTOFF,))
+    cursor.execute("SELECT COALESCE(SUM(total_cost),0) AS amt, COALESCE(SUM(total_pcs),0) AS pcs, COALESCE(SUM(polish_carat),0) AS ct FROM kv_inventory WHERE COALESCE(inward_date,'') >= ? AND LOWER(COALESCE(party_name,'')) NOT LIKE '%job work%'", (APP4_NEW_CUTOFF,))
     p = cursor.fetchone()
     pur_total = round(float(p["amt"] or 0.0))
     pur_pcs = int(p["pcs"] or 0)
@@ -1878,14 +1943,14 @@ def get_app4_sell_balance_summary():
     cursor.execute(f"SELECT COALESCE(SUM(amount),0) AS k FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND date >= ? AND (type='kharcho' OR category IN ({qmarks}))", (APP4_NEW_CUTOFF, *APP4_EXPENSE_CATS))
     kharcha = round(float(cursor.fetchone()["k"] or 0.0))
 
-    cursor.execute("SELECT COUNT(*) AS c FROM sales_records WHERE pcs > 0 AND rate_per_pc > 0 AND rate_per_pc < 70 AND COALESCE(lot_type, '') != 'ghat'")
+    cursor.execute("SELECT COUNT(*) AS c FROM sales_records WHERE pcs > 0 AND rate_per_pc > 0 AND rate_per_pc < 70 AND COALESCE(lot_type, '') NOT IN ('ghat', 'job_work') AND COALESCE(sale_type,'') != 'job_work_bill'")
     below70 = int(cursor.fetchone()["c"] or 0)
 
-    cursor.execute("SELECT COALESCE(SUM(CASE WHEN COALESCE(lot_type,'') = 'ghat' THEN pcs * 62.0 ELSE pcs * 70.0 END),0) AS lv FROM sales_records WHERE date >= ?", (APP4_NEW_CUTOFF,))
+    cursor.execute("SELECT COALESCE(SUM(CASE WHEN COALESCE(lot_type,'') = 'ghat' THEN pcs * 62.0 ELSE pcs * 70.0 END),0) AS lv FROM sales_records WHERE date >= ? AND COALESCE(sale_type,'') != 'job_work_bill' AND COALESCE(lot_type,'') != 'job_work'", (APP4_NEW_CUTOFF,))
     labour_val = round(float(cursor.fetchone()["lv"] or 0.0))
     final_sell = round(sell_net - kharcha)
     # Dec 7 late Boss rule: purchase value @72/pc (total_cost + 22/pc) — kharcha lage to bhi net 70/pc+ rahe.
-    cursor.execute("SELECT total_cost, total_pcs FROM kv_inventory WHERE COALESCE(inward_date,'') >= ?", (APP4_NEW_CUTOFF,))
+    cursor.execute("SELECT total_cost, total_pcs FROM kv_inventory WHERE COALESCE(inward_date,'') >= ? AND LOWER(COALESCE(party_name,'')) NOT LIKE '%job work%'", (APP4_NEW_CUTOFF,))
     purchase_value_72 = round(sum(float(r["total_cost"] or 0.0) + (int(r["total_pcs"] or 0) * 22.0) for r in cursor.fetchall()))
     stock_bal_ct = round(pur_ct - sold_ct, 2)
     balance_val = round(purchase_value_72 - final_sell)
@@ -4372,26 +4437,41 @@ def _app5_compute(items, lut_used, igst_pct, cgst_pct, sgst_pct):
 
 
 def _app5_sig_html(company):
-    """Returns inline HTML for stored Authorised Signatory signature (+ optional stamp)."""
+    """Returns inline HTML for stored Company Stamp ('For, Krishnashray Jewels / Proprietor') + Authorised Signatory signature overlaid cleanly in the middle."""
+    import base64 as _b64, os as _os
+    _static_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "static")
     sig = (company.get("signature_data") or "").strip()
     stamp = (company.get("stamp_data") or "").strip()
     if not sig:
         try:
-            import base64 as _b64, os as _os
-            _p = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "static", "signature_krishnashray.png")
+            _p = _os.path.join(_static_dir, "signature_krishnashray.png")
             if _os.path.exists(_p):
                 with open(_p, "rb") as _f:
                     sig = "data:image/png;base64," + _b64.b64encode(_f.read()).decode("ascii")
         except Exception:
             pass
-    parts = []
-    if stamp and stamp.startswith("data:image/"):
-        parts.append("<img src='%s' alt='Stamp' style='max-height:58px;max-width:110px;object-fit:contain;vertical-align:middle;margin-right:8px;opacity:0.9'>" % stamp)
-    if sig and sig.startswith("data:image/"):
-        parts.append("<img src='%s' alt='Signature' style='max-height:52px;max-width:165px;object-fit:contain;vertical-align:middle'>" % sig)
-    if not parts:
-        return "<div style='height:38px'></div>"
-    return "<div style='margin:4px 0;min-height:52px;display:flex;align-items:center;justify-content:flex-end'>%s</div>" % "".join(parts)
+    if not stamp:
+        try:
+            _sp = _os.path.join(_static_dir, "stamp_krishnashray.png")
+            if _os.path.exists(_sp):
+                with open(_sp, "rb") as _f:
+                    stamp = "data:image/png;base64," + _b64.b64encode(_f.read()).decode("ascii")
+        except Exception:
+            pass
+    has_sig = bool(sig and sig.startswith("data:image/"))
+    has_stamp = bool(stamp and stamp.startswith("data:image/"))
+    if has_stamp and has_sig:
+        return (
+            "<div style='position:relative;display:inline-block;width:195px;height:76px;margin:2px 0'>"
+            "<img src='%s' alt='Stamp' style='width:195px;height:74px;object-fit:contain;display:block;opacity:0.95'>"
+            "<img src='%s' alt='Signature' style='position:absolute;left:50%%;top:46%%;transform:translate(-50%%,-50%%);max-height:46px;max-width:118px;object-fit:contain'>"
+            "</div>" % (stamp, sig)
+        )
+    if has_stamp:
+        return "<div style='margin:2px 0'><img src='%s' alt='Stamp' style='max-height:70px;max-width:195px;object-fit:contain'></div>" % stamp
+    if has_sig:
+        return "<div style='margin:4px 0;min-height:52px;display:flex;align-items:center;justify-content:flex-end'><img src='%s' alt='Signature' style='max-height:52px;max-width:165px;object-fit:contain'></div>" % sig
+    return "<div style='height:38px'></div>"
 
 
 def _app5_print_html(inv, company, copy_type="buyer", all_copies=0):
