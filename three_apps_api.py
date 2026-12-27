@@ -6119,6 +6119,25 @@ class AssortmentDefaultRatesReq(BaseModel):
     updated_by: Optional[str] = "Kamlesh Dobariya"
 
 
+APP1_BUILTIN_ASSORT_RATES = [
+    {"mark": "JEW", "r_m2": 27000, "r_p2": 21000, "r_p65": 21000},
+    {"mark": "SC", "r_m2": 22000, "r_p2": 18500, "r_p65": 18500},
+    {"mark": "COLL", "r_m2": 19000, "r_p2": 17000, "r_p65": 17000},
+    {"mark": "SD", "r_m2": 14500, "r_p2": 12000, "r_p65": 11000},
+    {"mark": "DEL", "r_m2": 12000, "r_p2": 11000, "r_p65": 11000},
+    {"mark": "RANGE", "r_m2": 10500, "r_p2": 8500, "r_p65": 8000},
+    {"mark": "EX5", "r_m2": 4000, "r_p2": 4000, "r_p65": 4000},
+    {"mark": "OWLB", "r_m2": 16000, "r_p2": 14500, "r_p65": 11000},
+    {"mark": "OLB", "r_m2": 14000, "r_p2": 12500, "r_p65": 11000},
+    {"mark": "TTLB", "r_m2": 11000, "r_p2": 11000, "r_p65": 9000},
+    {"mark": "TLB", "r_m2": 9500, "r_p2": 8500, "r_p65": 7000},
+    {"mark": "LBD", "r_m2": 4000, "r_p2": 4000, "r_p65": 4000},
+    {"mark": "TLC", "r_m2": 7000, "r_p2": 7000, "r_p65": 7000},
+    {"mark": "NATTS", "r_m2": 9000, "r_p2": 8000, "r_p65": 8000},
+    {"mark": "REPAIRING", "r_m2": 18000, "r_p2": 18000, "r_p65": 18000},
+]
+
+
 @router.get("/api/app1/assortment_default_rates")
 def get_app1_assortment_default_rates():
     conn = get_db()
@@ -6133,11 +6152,13 @@ def get_app1_assortment_default_rates():
     row = conn.execute("SELECT rates_json, updated_at, updated_by FROM assortment_default_rates WHERE id = 1").fetchone()
     conn.close()
     if not row:
-        return {"rates": [], "updated_at": None, "updated_by": None}
+        return {"rates": APP1_BUILTIN_ASSORT_RATES, "updated_at": "2026-12-27", "updated_by": "Default (Kamlesh)"}
     try:
         rates = json.loads(row["rates_json"] or "[]")
     except Exception:
         rates = []
+    if not rates:
+        return {"rates": APP1_BUILTIN_ASSORT_RATES, "updated_at": "2026-12-27", "updated_by": "Default (Kamlesh)"}
     return {"rates": rates, "updated_at": row["updated_at"], "updated_by": row["updated_by"]}
 
 

@@ -1284,7 +1284,25 @@
     // PARCEL ASSORTMENT CALCULATOR (15 Marks + -2 / +2 / +6.5 Sieve %)
     // ============================================================
     const DEFAULT_ASSORT_MARKS = ['JEW','SC','COLL','SD','DEL','RANGE','EX5','OWLB','OLB','TTLB','TLB','LBD','TLC','NATTS','REPAIRING'];
-    let assortMarks = DEFAULT_ASSORT_MARKS.map(m => ({ mark: m, wt: '', r_m2: '', r_p2: '', r_p65: '' }));
+    const BUILTIN_ASSORT_RATES = {
+      JEW: { r_m2: 27000, r_p2: 21000, r_p65: 21000 },
+      SC: { r_m2: 22000, r_p2: 18500, r_p65: 18500 },
+      COLL: { r_m2: 19000, r_p2: 17000, r_p65: 17000 },
+      SD: { r_m2: 14500, r_p2: 12000, r_p65: 11000 },
+      DEL: { r_m2: 12000, r_p2: 11000, r_p65: 11000 },
+      RANGE: { r_m2: 10500, r_p2: 8500, r_p65: 8000 },
+      EX5: { r_m2: 4000, r_p2: 4000, r_p65: 4000 },
+      OWLB: { r_m2: 16000, r_p2: 14500, r_p65: 11000 },
+      OLB: { r_m2: 14000, r_p2: 12500, r_p65: 11000 },
+      TTLB: { r_m2: 11000, r_p2: 11000, r_p65: 9000 },
+      TLB: { r_m2: 9500, r_p2: 8500, r_p65: 7000 },
+      LBD: { r_m2: 4000, r_p2: 4000, r_p65: 4000 },
+      TLC: { r_m2: 7000, r_p2: 7000, r_p65: 7000 },
+      NATTS: { r_m2: 9000, r_p2: 8000, r_p65: 8000 },
+      REPAIRING: { r_m2: 18000, r_p2: 18000, r_p65: 18000 }
+    };
+    const _makeDefaultMarks = () => DEFAULT_ASSORT_MARKS.map(m => ({ mark: m, wt: '', ...(BUILTIN_ASSORT_RATES[m] || { r_m2: '', r_p2: '', r_p65: '' }) }));
+    let assortMarks = _makeDefaultMarks();
     let savedDefaultRates = [];
     let savedAssortSheets = [];
 
@@ -1376,7 +1394,7 @@
       document.getElementById('asPctP2').value = '0';
       document.getElementById('asPctP65').value = '0';
       document.getElementById('asNotes').value = '';
-      assortMarks = DEFAULT_ASSORT_MARKS.map(m => ({ mark: m, wt: '', r_m2: '', r_p2: '', r_p65: '' }));
+      assortMarks = _makeDefaultMarks();
       if (savedDefaultRates.length) _applyDefaultRatesToMarks();
       renderAssortRows();
     }
