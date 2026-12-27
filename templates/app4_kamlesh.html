@@ -2074,7 +2074,7 @@
             <td class="text-slate-300 whitespace-nowrap text-right">₹${Math.round(b.shailesh_labour_50 || 0).toLocaleString('en-IN')}</td>
             <td class="font-black text-emerald-400 whitespace-nowrap text-right">₹${Math.round(b.kamlesh_margin || 0).toLocaleString('en-IN')}</td>
             <td class="font-bold ${bal > 1 ? 'text-rose-400' : 'text-emerald-400'} whitespace-nowrap text-right">${bal > 1 ? '₹' + bal.toLocaleString('en-IN') : '✓ જમા'}</td>
-            <td class="whitespace-nowrap text-center"><a href="/api/app4/sales/${b.id}/pdf" target="_blank" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/50 text-[10px] font-bold transition">📄 PDF</a></td>
+            <td class="whitespace-nowrap text-center"><a href="${b.app5_inv_id ? '/api/app5/invoices/' + b.app5_inv_id + '/print' : '/api/app4/sales/' + b.id + '/pdf'}" target="_blank" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/50 text-[10px] font-bold transition" title="${b.app5_inv_no ? 'App 5 GST Tax Invoice #' + b.app5_inv_no : 'Job-Work PDF Bill'}">📄 ${b.app5_inv_no ? 'GST #' + b.app5_inv_no : 'PDF'}</a></td>
           </tr>`;
         }).join('');
       } catch (err) {

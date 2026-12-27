@@ -1931,7 +1931,9 @@
         const d = await res.json();
         if (!res.ok) throw new Error(d.detail || "Sell failed");
         if (_isJw) {
-          alert(`✅ Job-Work લોટ ${lotNo} નું મજૂરી બિલ સફળતાપૂર્વક App 4 ના "Job-Work" ટેબમાં બની ગયું!`);
+          const _jwInfo = d.job_work_bill || {};
+          const _a5Txt = _jwInfo.app5_inv_no ? `\n🧾 App 5 GST Tax Invoice #${_jwInfo.app5_inv_no} (CGST 0.75% + SGST 0.75%, HSN 9988) પણ બની ગયું!` : '';
+          alert(`✅ Job-Work લોટ ${lotNo} નું મજૂરી બિલ App 4 ના "Job-Work" ટેબમાં બની ગયું!${_a5Txt}`);
         } else {
           alert(`✅ Lot ${lotNo} સફળતાપૂર્વક કમલેશભાઈને @ ₹${(_sl && _sl.lot_type === 'ghat') ? 40 : 50} મજૂરી પડતરથી વેચાઈ ગયો!`);
         }

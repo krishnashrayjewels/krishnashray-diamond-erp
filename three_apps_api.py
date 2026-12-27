@@ -704,6 +704,60 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
             user_name, dalali_amt, net_in_hand, kamlesh_margin, dalali_pc
         ))
         jw_bill_info = {"invoice_no": inv_no, "gross_bill": gross_bill, "dalali_per_pc": dalali_pc, "dalali_amount": dalali_amt, "net_in_hand": net_in_hand, "kamlesh_margin": kamlesh_margin}
+        # 4. Also auto-create GST Tax Invoice in App 5 (HSN 9988, CGST 0.75% + SGST 0.75%, matching Parmes/Jayantibhai format)
+        try:
+            _app5_ensure_tables()
+            import re as _re5
+            _mx5, _mx5_raw = 0, ""
+            for _r5 in cursor.execute("SELECT invoice_no FROM app5_invoices").fetchall():
+                _s5 = (_r5["invoice_no"] or "").strip()
+                if _re5.fullmatch(r"\d+", _s5):
+                    _v5 = int(_s5)
+                    if _v5 > _mx5:
+                        _mx5, _mx5_raw = _v5, _s5
+            _next5_no = str(_mx5 + 1).zfill(len(_mx5_raw)) if (_mx5_raw and len(_mx5_raw) > 1 and _mx5_raw[0] == "0") else str(_mx5 + 1)
+            # Auto-fill buyer GSTIN / address / state from latest prior invoice matching party name
+            _prev_p = cursor.execute(
+                "SELECT buyer_name, buyer_address, buyer_gstin, buyer_state FROM app5_invoices WHERE LOWER(TRIM(COALESCE(buyer_name,''))) LIKE ? ORDER BY id DESC LIMIT 1",
+                (f"%{v_party.strip().lower()}%",),
+            ).fetchone()
+            _b_name = (_prev_p["buyer_name"] if _prev_p else v_party) or v_party
+            _b_addr = (_prev_p["buyer_address"] if _prev_p else "") or ""
+            _b_gst = (_prev_p["buyer_gstin"] if _prev_p else "") or ""
+            _b_state = (_prev_p["buyer_state"] if _prev_p else "Gujarat, Code : 24") or "Gujarat, Code : 24"
+            _jw_items = [{
+                "description": f"DIAMOND JOB WORK (NOS) (Lot {lot_no}, {carats:.2f} CT)",
+                "hsn": "9988",
+                "qty": pcs,
+                "pcs": pcs,
+                "carats": pcs,
+                "rate": p_rate,
+                "per": "NOS",
+                "less_pct": 0,
+                "amount": gross_bill,
+            }]
+            _jw_tot = _app5_compute(_jw_items, False, 0.0, 0.75, 0.75)
+            _now5 = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            _terms5 = f"{int(lot_dict.get('terms_days') or 30)} Days"
+            cursor.execute('''
+                INSERT INTO app5_invoices (
+                    invoice_type, bill_direction, invoice_no, invoice_date, copy_type,
+                    buyer_name, buyer_address, buyer_gstin, buyer_state,
+                    payment_terms, other_refs, lut_used, igst_pct, cgst_pct, sgst_pct,
+                    exchange_rate, items_json, totals_json, notes, created_by, created_at
+                ) VALUES ('gst', 'sell', ?, ?, 'buyer', ?, ?, ?, ?, ?, ?, 0, 0.0, 0.75, 0.75, 1.0, ?, ?, ?, ?, ?)
+            ''', (
+                _next5_no, today_str, _b_name, _b_addr, _b_gst, _b_state,
+                _terms5, f"App4 {inv_no} | Lot {lot_no}",
+                json.dumps(_jw_items, ensure_ascii=False), json.dumps(_jw_tot),
+                f"Auto-created from App 2 Job-Work Lot {lot_no} (Broker: {v_broker}, Dalali ₹{dalali_pc}/pc = ₹{dalali_amt:,.0f})",
+                user_name, _now5,
+            ))
+            _app5_id = cursor.lastrowid
+            jw_bill_info["app5_inv_id"] = _app5_id
+            jw_bill_info["app5_inv_no"] = _next5_no
+        except Exception as _e5:
+            jw_bill_info["app5_error"] = str(_e5)
         
     conn.commit()
     conn.close()
@@ -1974,9 +2028,22 @@ def get_app4_job_work_bills():
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM sales_records WHERE sale_type='job_work_bill' OR lot_type='job_work' ORDER BY id DESC")
     rows = [dict(r) for r in cursor.fetchall()]
+    app5_rows = []
+    try:
+        app5_rows = [dict(r) for r in cursor.execute("SELECT id, invoice_no, other_refs FROM app5_invoices WHERE invoice_type='gst' ORDER BY id DESC").fetchall()]
+    except Exception:
+        app5_rows = []
     conn.close()
     items = []
     for d in rows:
+        inv_s = (d.get("invoice_no") or "").strip()
+        lot_s = (d.get("lot_no") or "").strip()
+        app5_hit = None
+        for r5 in app5_rows:
+            ref = (r5.get("other_refs") or "")
+            if (inv_s and inv_s in ref) or (lot_s and f"Lot {lot_s}" in ref):
+                app5_hit = r5
+                break
         pcs = int(d.get("pcs") or 0)
         rate_pc = float(d.get("rate_per_pc") or 0.0)
         gross = round(float(d.get("grand_total") or d.get("total_amount") or 0.0), 2)
@@ -1993,6 +2060,8 @@ def get_app4_job_work_bills():
         d["net_in_hand_amount"] = net_in
         d["shailesh_labour_50"] = sh_lab
         d["kamlesh_margin"] = margin
+        d["app5_inv_id"] = app5_hit["id"] if app5_hit else None
+        d["app5_inv_no"] = app5_hit["invoice_no"] if app5_hit else None
         items.append(d)
     return {
         "bills": items,
