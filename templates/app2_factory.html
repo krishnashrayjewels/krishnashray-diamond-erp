@@ -564,8 +564,8 @@
         <div><label class="block text-slate-400 mb-1">પરત તારીખ</label><input type="date" id="retRep2Date" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
         <div class="grid grid-cols-3 gap-2">
           <div><label class="block text-emerald-400 mb-1 font-bold">આ પાર્ટ ct</label><input type="number" step="0.01" id="retRep2Ct" required oninput="onRetRep2CtInput()" class="w-full bg-slate-950 border border-emerald-500/60 rounded-lg p-2 text-emerald-300 font-bold"></div>
-          <div><label class="block text-slate-400 mb-1">આ પાર્ટ Pcs</label><input type="number" step="1" id="retRep2Pcs" value="0" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
-          <div><label class="block text-amber-400 mb-1 font-bold">મજૂરી ₹</label><input type="number" step="1" id="retRep2Lab" value="0" oninput="calcRetRep2()" class="w-full bg-slate-950 border border-amber-500/60 rounded-lg p-2 text-amber-300 font-bold"></div>
+          <div><label class="block text-slate-400 mb-1">આ પાર્ટ Pcs</label><input type="number" step="1" id="retRep2Pcs" value="0" oninput="onRetRep2PcsInput()" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
+          <div><label class="block text-amber-400 mb-1 font-bold">મજૂરી ₹ <span class="text-[9px] font-normal">(₹20/pc)</span></label><input type="number" step="1" id="retRep2Lab" value="0" oninput="calcRetRep2()" class="w-full bg-slate-950 border border-amber-500/60 rounded-lg p-2 text-amber-300 font-bold"></div>
         </div>
         <div class="grid grid-cols-2 gap-2 text-[11px]">
           <label class="flex items-center gap-1.5 p-2 rounded-lg bg-amber-950/40 border border-amber-500/40 cursor-pointer">
@@ -1396,7 +1396,7 @@
             <td class="py-2 px-3 whitespace-nowrap ${isRet?'text-emerald-400 font-bold':(isPart?'text-cyan-300 font-bold':'text-slate-500')}">${retCol}</td>
             <td class="py-2 px-3 whitespace-nowrap ${isRet?'text-rose-400 font-bold':'text-slate-500'}">${isRet?`${Number(r.weight_loss_ct||0).toFixed(2)} ct (${Number(r.weight_loss_pct||0).toFixed(1)}%)`:(isPart?'<span class="text-[10px] text-slate-400">Final પછી</span>':'-')}</td>
             <td class="py-2 px-3 whitespace-nowrap text-amber-300">${(isRet||isPart)?`₹${Math.round(r.repair_labour_amount||0).toLocaleString('en-IN')}`:'-'}</td>
-            <td class="py-2 px-3 whitespace-nowrap font-bold ${isRet?'text-emerald-300':'text-slate-500'}">${isRet?`₹${Math.round(r.final_rate_per_ct||0).toLocaleString('en-IN')}/ct`:(isPart?'<span class="text-[10px] text-slate-400">Final પછી</span>':'-')}</td>
+            <td class="py-2 px-3 whitespace-nowrap font-bold ${isRet?'text-emerald-300':(isPart?'text-cyan-300':'text-slate-500')}">${isRet?`₹${Math.round(r.final_rate_per_ct||0).toLocaleString('en-IN')}/ct`:(isPart && Number(r.final_rate_per_ct||0)>0 ? `₹${Math.round(r.final_rate_per_ct||0).toLocaleString('en-IN')}/ct<span class="block text-[9px] text-amber-300 font-normal">હાલની (Part)</span>` : '-')}</td>
             <td class="py-2 px-3 whitespace-nowrap">${stBadge}</td>
             <td class="py-2 px-3 text-center whitespace-nowrap">${isRet?`<button onclick="reopenRepair2(${r.id})" class="px-2 py-1 rounded bg-amber-600/30 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-[10px] font-bold">↩️ ફરી ખોલો</button>`:`<button onclick="openReturnRepair2(${r.id})" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold">${isPart?'+ આગળનો પાર્ટ':'✓ પરત આપો'}</button>`}</td>
           </tr>`;
@@ -1415,13 +1415,19 @@
       document.getElementById('retRep2BaseRate').value = r.base_rate_per_ct || 0;
       document.getElementById('retRep2Date').value = new Date().toISOString().split('T')[0];
       document.getElementById('retRep2Ct').value = pendCt.toFixed(2);
-      document.getElementById('retRep2Pcs').value = (r.status === 'partial') ? (r.pending_pcs || 0) : (r.sent_pcs || 0);
-      document.getElementById('retRep2Lab').value = 0;
+      const defPcs2 = (r.status === 'partial') ? (r.pending_pcs || 0) : (r.sent_pcs || 0);
+      document.getElementById('retRep2Pcs').value = defPcs2;
+      document.getElementById('retRep2Lab').value = Math.round(defPcs2 * 20);
       document.getElementById('retRep2Notes').value = '';
       document.getElementById('retRep2ModeFinal').checked = true;
       document.getElementById('retRep2Sub').innerText = `${r.rep_no} • ${r.lot_no} • મળેલ: ${Number(r.sent_carats||0).toFixed(2)} ct` + (alreadyCt > 0 ? ` | અગાઉ આપેલ: ${alreadyCt.toFixed(2)} ct | બાકી: ${pendCt.toFixed(2)} ct` : '') + ` @ ₹${Math.round(r.base_rate_per_ct||0).toLocaleString('en-IN')}/ct`;
       calcRetRep2();
       document.getElementById('modalReturnRepair2').classList.remove('hidden');
+    }
+    function onRetRep2PcsInput() {
+      const p = parseInt(document.getElementById('retRep2Pcs').value) || 0;
+      document.getElementById('retRep2Lab').value = Math.round(p * 20);
+      calcRetRep2();
     }
     function onRetRep2CtInput() {
       const sCt = parseFloat(document.getElementById('retRep2SentCt').value) || 0;
@@ -1446,7 +1452,9 @@
       const rem = Math.max(0, sCt - cumCt);
       const prev = document.getElementById('retRep2Preview');
       if (!isFinal) {
-        prev.innerHTML = `🔄 <b>આંશિક પરત:</b> કુલ આપેલ: <b class="text-cyan-300">${cumCt.toFixed(2)} ct</b> / ${sCt.toFixed(2)} ct | બાકી: <b class="text-amber-300">${rem.toFixed(2)} ct</b>`;
+        const totRun = sCt * bRt + cumLab;
+        const runRt = cumCt > 0 ? Math.round(totRun / cumCt) : 0;
+        prev.innerHTML = `🔄 <b>આંશિક પરત:</b> મળેલ: <b class="text-cyan-300">${cumCt.toFixed(2)} ct</b> | બાકી: <b class="text-amber-300">${rem.toFixed(2)} ct</b><br>મજૂરી (₹20/pc): <b>₹${Math.round(cumLab).toLocaleString('en-IN')}</b> | 👉 હાલની પડતર: <b class="text-cyan-300">₹${runRt.toLocaleString('en-IN')}/ct</b>`;
       } else {
         const loss = sCt - cumCt;
         const pct = sCt > 0 ? (loss / sCt * 100) : 0;

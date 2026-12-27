@@ -6639,6 +6639,16 @@ def list_repairing_jobs():
         else:
             r["pending_carats"] = round(max(0.0, sent_ct - ret_ct), 2)
             r["pending_pcs"] = max(0, sent_pcs - ret_pcs) if sent_pcs > 0 else 0
+            # Live running/interim padtar for partial returns (NO stock loss deducted until Final!)
+            if ret_ct > 0:
+                b_rt = float(r.get("base_rate_per_ct") or 0.0)
+                b_val = round(sent_ct * b_rt, 2)
+                c_lab = float(r.get("repair_labour_amount") or 0.0)
+                i_tot = round(b_val + c_lab, 2)
+                i_rt = round(i_tot / ret_ct, 2)
+                r["total_after_repair"] = i_tot
+                r["final_rate_per_ct"] = i_rt
+                r["extra_cost_per_ct"] = round(i_rt - b_rt, 2)
     sent_open = [r for r in rows if (r.get("status") or "sent") != "returned"]
     returned = [r for r in rows if (r.get("status") or "sent") == "returned"]
     return {
@@ -6769,13 +6779,14 @@ def return_repairing_job(rep_id: int, req: RepairReturnReq):
         status_new = "partial"
         pend_ct = round(max(0.0, sent_ct - cum_ct), 2)
         pend_pcs = max(0, sent_pcs - cum_pcs) if sent_pcs > 0 else 0
-        # NEVER calculate false loss or inflated ₹/ct while part of the parcel is still with Shailesh!
+        # Keep running/interim padtar visible based on returned weight + cum labour so far;
+        # do NOT book stock loss until user explicitly marks Final!
         loss_ct = 0.0
         loss_pct = 0.0
         pcs_loss = 0
-        tot_after = 0.0
-        final_rate = 0.0
-        extra_rate = 0.0
+        tot_after = round(base_val + cum_lab, 2) if cum_ct > 0 else 0.0
+        final_rate = round(tot_after / cum_ct, 2) if cum_ct > 0 else 0.0
+        extra_rate = round(final_rate - base_rate, 2) if cum_ct > 0 else 0.0
 
     cur.execute("""
         UPDATE repairing_jobs SET
