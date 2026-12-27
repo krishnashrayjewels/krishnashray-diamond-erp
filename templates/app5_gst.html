@@ -487,8 +487,34 @@ async function previewInvoice(){
 
 async function saveInvoice(openPrint){
   try{
+    if(DOC === "gst"){
+      const bName = (F("buyerName").value || "").trim();
+      const bGst = (F("buyerGstin").value || "").trim().toUpperCase();
+      const bAddr = (F("buyerAddress").value || "").trim();
+      const bState = (F("buyerState").value || "").trim();
+      F("buyerGstin").value = bGst;
+      const miss = [];
+      let firstEl = null;
+      if(bName.length < 2){ miss.push("કંપની / પાર્ટીનું નામ"); firstEl = firstEl || F("buyerName"); }
+      if(!/^[0-9A-Z]{15}$/.test(bGst)){ miss.push("15 અંકનો GST નંબર"); firstEl = firstEl || F("buyerGstin"); }
+      if(bAddr.length < 5){ miss.push("પૂરું એડ્રેસ"); firstEl = firstEl || F("buyerAddress"); }
+      if(bState.length < 2){ miss.push("રાજ્ય (State)"); firstEl = firstEl || F("buyerState"); }
+      if(miss.length){
+        const msg = "⚠️ Tax Invoice બનાવવા માટે આ વિગતો ફરજિયાત છે: " + miss.join(", ") + " — અધૂરું બિલ WhatsApp પર ન જાય એટલે પહેલા ભરી દો!";
+        F("invMsg").innerHTML = '<span style="color:#f87171;font-weight:bold">' + msg + '</span>';
+        alert(msg);
+        if(firstEl) firstEl.focus();
+        return;
+      }
+    }
     const r = await api("/api/app5/invoices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(invBody())});
     const d = await r.json();
+    if(!r.ok){
+      const errMsg = d.detail || "save fail";
+      F("invMsg").innerHTML = '<span style="color:#f87171;font-weight:bold">' + errMsg + '</span>';
+      alert(errMsg);
+      return;
+    }
     const inv = d.invoice;
     F("invMsg").innerHTML='<span class="ok">SAVED: '+inv.invoice_no+' (id '+inv.id+') grand '+num(inv.totals_json?JSON.parse(inv.totals_json).grand:0)+'</span>';
     loadSaved();

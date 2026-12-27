@@ -1188,6 +1188,58 @@
     </div>
   </div>
 
+  <!-- MODAL: MANDATORY PARTY GST DETAILS (BEFORE JOB-WORK TAX INVOICE) -->
+  <div id="partyGstModal2" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md border border-indigo-500/60 p-5 space-y-3.5 shadow-2xl bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div>
+          <h3 class="font-bold text-sm text-white">🧾 પાર્ટીની GST વિગત જરૂરી છે</h3>
+          <p class="text-[10px] text-amber-300 mt-0.5">અધૂરું Tax Invoice ન બને એટલે એક જ વાર આ વિગત ભરી દો — પછી ઓટો આવશે!</p>
+        </div>
+        <button type="button" onclick="closeModal('partyGstModal2')" class="p-1 text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div id="pgstMissingBanner2" class="p-2 rounded-lg bg-rose-950/50 border border-rose-500/40 text-[10px] text-rose-200"></div>
+      <form onsubmit="submitPartyGstAndCreateBill(event)" class="space-y-2.5 text-xs">
+        <input type="hidden" id="pgstLotId2">
+        <input type="hidden" id="pgstLotNo2">
+        <div>
+          <label class="text-[11px] font-semibold text-indigo-300">કંપની / પાર્ટીનું પૂરું નામ *</label>
+          <input type="text" id="pgstName2" required placeholder="દા.ત. Mahendra Brothers Pvt Ltd" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-semibold">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-amber-300">GST નંબર (15 અંક) *</label>
+            <input type="text" id="pgstGstin2" required maxlength="15" oninput="onPgstGstinInput2()" placeholder="24XXXXXXXXXX1Z5" class="w-full bg-slate-950 border border-amber-500/60 rounded-xl p-2 text-amber-200 font-mono uppercase font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-cyan-300">PAN નંબર (10 અંક) *</label>
+            <input type="text" id="pgstPan2" required maxlength="10" placeholder="ઓટો GSTIN માંથી" class="w-full bg-slate-950 border border-cyan-500/50 rounded-xl p-2 text-cyan-200 font-mono uppercase font-bold">
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300">પૂરું એડ્રેસ (Address) *</label>
+          <textarea id="pgstAddr2" required rows="2" placeholder="ઓફિસ નં, બિલ્ડીંગ, રોડ, વિસ્તાર, શહેર, પિનકોડ" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">રાજ્ય (State) *</label>
+            <input type="text" id="pgstState2" required value="Gujarat, Code : 24" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-300">મોબાઈલ (Optional)</label>
+            <input type="text" id="pgstPhone2" placeholder="98XXXXXXXX" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-mono">
+          </div>
+        </div>
+        <div class="flex space-x-2 pt-2 border-t border-slate-800">
+          <button type="submit" class="flex-1 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 rounded-xl text-white font-bold text-xs shadow">
+            ✅ સેવ કરો &amp; Tax Invoice બનાવો
+          </button>
+          <button type="button" onclick="closeModal('partyGstModal2')" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 text-xs">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="kpiSourceModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl">
       <div class="flex items-center justify-between p-4 border-b border-slate-800">
@@ -1912,17 +1964,81 @@
       }
     }
 
+    function onPgstGstinInput2() {
+      const g = (document.getElementById('pgstGstin2').value || '').trim().toUpperCase();
+      document.getElementById('pgstGstin2').value = g;
+      if (g.length >= 12) {
+        document.getElementById('pgstPan2').value = g.slice(2, 12);
+      }
+    }
+
+    async function submitPartyGstAndCreateBill(e) {
+      e.preventDefault();
+      const lotId = parseInt(document.getElementById('pgstLotId2').value);
+      const lotNo = document.getElementById('pgstLotNo2').value;
+      const gst = (document.getElementById('pgstGstin2').value || '').trim().toUpperCase();
+      const pan = ((document.getElementById('pgstPan2').value || '').trim().toUpperCase()) || (gst.length === 15 ? gst.slice(2, 12) : '');
+      const payload = {
+        company_name: (document.getElementById('pgstName2').value || '').trim(),
+        gstin: gst,
+        pan_no: pan,
+        address: (document.getElementById('pgstAddr2').value || '').trim(),
+        state: (document.getElementById('pgstState2').value || 'Gujarat, Code : 24').trim(),
+        phone: (document.getElementById('pgstPhone2').value || '').trim(),
+        party_type: 'polish_buyer'
+      };
+      try {
+        const res = await fetch('/api/parties/gst_info', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || 'GST વિગત સેવ કરવામાં ભૂલ');
+        closeModal('partyGstModal2');
+        await _executeSellOrJwBill(lotId, lotNo, true);
+      } catch (err) {
+        alert('❌ ' + err.message);
+      }
+    }
+
     async function sellToKamlesh(lotId, lotNo) {
       const _sl = app2Lots.find(l => l.id === lotId);
       const _isJw = (_sl && _sl.lot_type === 'job_work');
       if (_isJw) {
+        const _party = (_sl.party_name || '').trim();
+        try {
+          const gr = await fetch('/api/parties/gst_info?name=' + encodeURIComponent(_party));
+          const info = await gr.json();
+          if (!info.complete) {
+            const labels = {company_name:'કંપની નામ', gstin:'GST નંબર (15 અંક)', pan_no:'PAN નંબર (10 અંક)', address:'પૂરું એડ્રેસ', state:'રાજ્ય (State)'};
+            const missTxt = (info.missing || []).map(k => labels[k] || k).join(', ');
+            document.getElementById('pgstLotId2').value = lotId;
+            document.getElementById('pgstLotNo2').value = lotNo;
+            document.getElementById('pgstName2').value = info.company_name || _party;
+            document.getElementById('pgstGstin2').value = info.gstin || '';
+            document.getElementById('pgstPan2').value = info.pan_no || '';
+            document.getElementById('pgstAddr2').value = info.address || '';
+            document.getElementById('pgstState2').value = info.state || 'Gujarat, Code : 24';
+            document.getElementById('pgstPhone2').value = info.phone || '';
+            document.getElementById('pgstMissingBanner2').textContent = '⚠️ "' + _party + '" ની આ વિગતો ખૂટે છે: ' + missTxt + ' — પહેલા ભરો, પછી બિલ બનશે!';
+            openModal('partyGstModal2');
+            return;
+          }
+        } catch (err) {
+          console.warn('GST check failed:', err);
+        }
         const _pRate = parseFloat(_sl.party_labour_rate) || 65;
-        if (!confirm(`Job-Work લોટ ${lotNo} નું વેપારી મજૂરી બિલ (@ ₹${_pRate}/pc) બનાવીને App 4 ના "7. Job-Work" ટેબમાં મોકલવું છે? (આ તમારા સેલ કે સ્ટોકમાં મિક્સ નહીં થાય!)`)) return;
+        if (!confirm(`Job-Work લોટ ${lotNo} નું વેપારી GST Tax Invoice (@ ₹${_pRate}/pc, HSN 9988, 0.75%+0.75%) બનાવીને App 4 & App 5 માં મોકલવું છે?`)) return;
       } else {
         const _lab = (_sl && _sl.lot_type === 'ghat') ? 40 : 50;
         if (!confirm(`Sell parcel ${lotNo} to Kamlesh @ ₹${_lab}/pc + mal cost? (આ માલ સીધો કમલેશભાઈના વેચાણ સ્ટોકમાં @ ₹${_lab} મજૂરી + માલ કિંમતથી જશે)`)) return;
       }
+      await _executeSellOrJwBill(lotId, lotNo, _isJw);
+    }
 
+    async function _executeSellOrJwBill(lotId, lotNo, _isJw) {
+      const _sl = app2Lots.find(l => l.id === lotId);
       try {
         const res = await fetch(`/api/app2/lots/${lotId}/sell`, {
           method: 'POST',

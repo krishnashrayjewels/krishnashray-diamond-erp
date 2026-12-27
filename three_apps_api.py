@@ -709,15 +709,12 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
         try:
             _app5_ensure_tables()
             _next5_no = _app5_next_pure_digit_no(cursor)
-            # Auto-fill buyer GSTIN / address / state from latest prior invoice matching party name
-            _prev_p = cursor.execute(
-                "SELECT buyer_name, buyer_address, buyer_gstin, buyer_state FROM app5_invoices WHERE LOWER(TRIM(COALESCE(buyer_name,''))) LIKE ? ORDER BY id DESC LIMIT 1",
-                (f"%{v_party.strip().lower()}%",),
-            ).fetchone()
-            _b_name = (_prev_p["buyer_name"] if _prev_p else v_party) or v_party
-            _b_addr = (_prev_p["buyer_address"] if _prev_p else "") or ""
-            _b_gst = (_prev_p["buyer_gstin"] if _prev_p else "") or ""
-            _b_state = (_prev_p["buyer_state"] if _prev_p else "Gujarat, Code : 24") or "Gujarat, Code : 24"
+            # Auto-fill buyer GSTIN / address / state from parties master first, then latest prior invoice
+            _p_info = _lookup_party_gst_info(cursor, v_party)
+            _b_name = _p_info["company_name"] or v_party
+            _b_addr = _p_info["address"] or ""
+            _b_gst = _p_info["gstin"] or ""
+            _b_state = _p_info["state"] or "Gujarat, Code : 24"
             _jw_items = [{
                 "desc": f"DIAMOND JOB WORK (NOS) (Lot {lot_no})",
                 "description": f"DIAMOND JOB WORK (NOS) (Lot {lot_no})",
@@ -829,17 +826,17 @@ def get_app2_wip_lots():
     }
 
 def _run_once_remove_lot_970(conn):
-    """One-time safe removal of user's LOT-970 / JW-20261227-25 test lot and linked bills."""
+    """One-time safe removal of user's LOT-970 / LOT 970 / JW-20261227-25 test lot and linked bills."""
     cur = conn.cursor()
     cur.execute("""CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)""")
-    fix_key = "remove_lot_970_test_20261227"
+    fix_key = "remove_lot_970_test_v2_20261227"
     if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
         return
     deleted = {}
     for tbl, where_sql, params in [
-        ("rough_lots", "UPPER(TRIM(COALESCE(lot_no,''))) = 'LOT-970'", ()),
-        ("sales_records", "UPPER(TRIM(COALESCE(lot_no,''))) = 'LOT-970' OR UPPER(TRIM(COALESCE(invoice_no,''))) = 'JW-20261227-25'", ()),
-        ("kv_inventory", "UPPER(TRIM(COALESCE(lot_no,''))) = 'LOT-970'", ()),
+        ("rough_lots", "REPLACE(UPPER(TRIM(COALESCE(lot_no,''))),' ','-') = 'LOT-970'", ()),
+        ("sales_records", "REPLACE(UPPER(TRIM(COALESCE(lot_no,''))),' ','-') = 'LOT-970' OR UPPER(TRIM(COALESCE(invoice_no,''))) = 'JW-20261227-25'", ()),
+        ("kv_inventory", "REPLACE(UPPER(TRIM(COALESCE(lot_no,''))),' ','-') = 'LOT-970'", ()),
     ]:
         try:
             rows = [dict(r) for r in cur.execute(f"SELECT * FROM {tbl} WHERE {where_sql}", params).fetchall()]
@@ -849,10 +846,10 @@ def _run_once_remove_lot_970(conn):
         except Exception:
             pass
     try:
-        rows5 = [dict(r) for r in cur.execute("SELECT * FROM app5_invoices WHERE UPPER(COALESCE(other_refs,'')) LIKE '%LOT-970%' OR UPPER(COALESCE(other_refs,'')) LIKE '%JW-20261227-25%' OR UPPER(COALESCE(notes,'')) LIKE '%LOT-970%'").fetchall()]
+        rows5 = [dict(r) for r in cur.execute("SELECT * FROM app5_invoices WHERE REPLACE(UPPER(COALESCE(other_refs,'')),' ','-') LIKE '%LOT-970%' OR UPPER(COALESCE(other_refs,'')) LIKE '%JW-20261227-25%' OR REPLACE(UPPER(COALESCE(notes,'')),' ','-') LIKE '%LOT-970%'").fetchall()]
         if rows5:
             deleted["app5_invoices"] = rows5
-            cur.execute("DELETE FROM app5_invoices WHERE UPPER(COALESCE(other_refs,'')) LIKE '%LOT-970%' OR UPPER(COALESCE(other_refs,'')) LIKE '%JW-20261227-25%' OR UPPER(COALESCE(notes,'')) LIKE '%LOT-970%'")
+            cur.execute("DELETE FROM app5_invoices WHERE REPLACE(UPPER(COALESCE(other_refs,'')),' ','-') LIKE '%LOT-970%' OR UPPER(COALESCE(other_refs,'')) LIKE '%JW-20261227-25%' OR REPLACE(UPPER(COALESCE(notes,'')),' ','-') LIKE '%LOT-970%'")
     except Exception:
         pass
     detail_txt = json.dumps(deleted, ensure_ascii=False, default=str)[:3500]
@@ -4234,6 +4231,118 @@ def _upsert_party_directory(cursor, name: str, party_type: str = "polish_buyer",
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (clean_name, party_type, phone or "", gstin or "", city or "Surat", state or "Gujarat", address or "", pan_no or ""))
 
+def _lookup_party_gst_info(cursor, name: str) -> dict:
+    clean = (name or "").strip()
+    info = {"found": False, "company_name": clean, "gstin": "", "pan_no": "", "address": "", "state": "", "city": "", "phone": ""}
+    if not clean:
+        info["missing"] = ["company_name", "gstin", "pan_no", "address", "state"]
+        info["complete"] = False
+        return info
+    like_q = f"%{clean.lower()}%"
+    try:
+        row = cursor.execute(
+            "SELECT * FROM parties WHERE LOWER(TRIM(name)) = LOWER(?) OR LOWER(TRIM(name)) LIKE ? ORDER BY (CASE WHEN LOWER(TRIM(name)) = LOWER(?) THEN 0 ELSE 1 END), id DESC LIMIT 1",
+            (clean, like_q, clean),
+        ).fetchone()
+        if row:
+            r = dict(row)
+            info["found"] = True
+            info["company_name"] = (r.get("name") or clean).strip()
+            info["gstin"] = (r.get("gstin") or "").strip().upper()
+            info["pan_no"] = (r.get("pan_no") or "").strip().upper()
+            info["address"] = (r.get("address") or "").strip()
+            info["state"] = (r.get("state") or "").strip()
+            info["city"] = (r.get("city") or "").strip()
+            info["phone"] = (r.get("phone") or "").strip()
+    except Exception:
+        pass
+    try:
+        r5 = cursor.execute(
+            "SELECT buyer_name, buyer_gstin, buyer_address, buyer_state FROM app5_invoices WHERE LOWER(TRIM(COALESCE(buyer_name,''))) = LOWER(?) OR LOWER(TRIM(COALESCE(buyer_name,''))) LIKE ? ORDER BY (CASE WHEN LOWER(TRIM(COALESCE(buyer_name,''))) = LOWER(?) THEN 0 ELSE 1 END), id DESC LIMIT 1",
+            (clean, like_q, clean),
+        ).fetchone()
+        if r5:
+            info["found"] = True
+            if not info["company_name"]:
+                info["company_name"] = (r5["buyer_name"] or clean).strip()
+            if not info["gstin"] and (r5["buyer_gstin"] or "").strip():
+                info["gstin"] = r5["buyer_gstin"].strip().upper()
+            if not info["address"] and (r5["buyer_address"] or "").strip():
+                info["address"] = r5["buyer_address"].strip()
+            if not info["state"] and (r5["buyer_state"] or "").strip():
+                info["state"] = r5["buyer_state"].strip()
+    except Exception:
+        pass
+    if len(info["gstin"]) == 15 and not info["pan_no"]:
+        info["pan_no"] = info["gstin"][2:12]
+    missing = []
+    if len(info["company_name"].strip()) < 2:
+        missing.append("company_name")
+    if len(info["gstin"].strip()) != 15:
+        missing.append("gstin")
+    if len(info["pan_no"].strip()) != 10:
+        missing.append("pan_no")
+    if len(info["address"].strip()) < 5:
+        missing.append("address")
+    if len(info["state"].strip()) < 2:
+        missing.append("state")
+    info["missing"] = missing
+    info["complete"] = (len(missing) == 0)
+    return info
+
+
+class PartyGstSaveReq(BaseModel):
+    company_name: str
+    gstin: str
+    pan_no: Optional[str] = ""
+    address: str
+    state: Optional[str] = "Gujarat, Code : 24"
+    city: Optional[str] = "Surat"
+    phone: Optional[str] = ""
+    party_type: Optional[str] = "polish_buyer"
+
+
+@router.get("/api/parties/gst_info")
+def get_party_gst_info(name: str = ""):
+    conn = get_db()
+    cur = conn.cursor()
+    res = _lookup_party_gst_info(cur, name)
+    conn.close()
+    return res
+
+
+@router.post("/api/parties/gst_info")
+def save_party_gst_info(req: PartyGstSaveReq):
+    import re as _re_g
+    cname = (req.company_name or "").strip()
+    gstin = (req.gstin or "").strip().upper()
+    pan = (req.pan_no or "").strip().upper()
+    addr = (req.address or "").strip()
+    state = (req.state or "Gujarat, Code : 24").strip()
+    city = (req.city or "").strip()
+    phone = (req.phone or "").strip()
+    if len(cname) < 2:
+        raise HTTPException(status_code=400, detail="કંપની / પાર્ટીનું પૂરું નામ લખવું ફરજિયાત છે.")
+    if not _re_g.fullmatch(r"[0-9A-Z]{15}", gstin):
+        raise HTTPException(status_code=400, detail="સાચો 15 અંકનો GST નંબર લખવો ફરજિયાત છે.")
+    if not pan:
+        pan = gstin[2:12]
+    if not _re_g.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", pan):
+        raise HTTPException(status_code=400, detail="સાચો 10 અંકનો PAN નંબર લખવો ફરજિયાત છે (દા.ત. AILPD6947Q).")
+    if len(addr) < 5:
+        raise HTTPException(status_code=400, detail="પાર્ટીનું પૂરું એડ્રેસ લખવું ફરજિયાત છે.")
+    if len(state) < 2:
+        raise HTTPException(status_code=400, detail="રાજ્ય (State) લખવું ફરજિયાત છે.")
+    conn = get_db()
+    cur = conn.cursor()
+    _upsert_party_directory(cur, cname, req.party_type or "polish_buyer", phone=phone, gstin=gstin, address=addr, city=city or "Surat", state=state, pan_no=pan)
+    conn.commit()
+    out = _lookup_party_gst_info(cur, cname)
+    conn.close()
+    log_audit("Kamlesh Dobariya", "UPDATE", "party_gst_info", cname, f"Saved GST {gstin}, PAN {pan}, Addr: {addr[:60]}")
+    return {"status": "success", "party": out}
+
+
 @router.get("/api/parties/directory")
 def get_parties_directory():
     conn = get_db()
@@ -5238,6 +5347,25 @@ def update_app5_company(req: App5CompanyUpdate):
 
 @router.post("/api/app5/invoices")
 def create_app5_invoice(req: App5InvoiceCreate):
+    # Mandatory Party GST Details Gate for domestic GST Tax Invoices (prevent blank WhatsApp bills!)
+    if (req.invoice_type or "").strip().lower() == "gst":
+        import re as _re_gst
+        _bname = (req.buyer_name or "").strip()
+        _bgst = (req.buyer_gstin or "").strip().upper()
+        _baddr = (req.buyer_address or "").strip()
+        _bstate = (req.buyer_state or "").strip()
+        _miss = []
+        if len(_bname) < 2:
+            _miss.append("કંપની/પાર્ટીનું નામ")
+        if not _re_gst.fullmatch(r"[0-9A-Z]{15}", _bgst):
+            _miss.append("15 અંકનો GST નંબર")
+        if len(_baddr) < 5:
+            _miss.append("પૂરું એડ્રેસ")
+        if len(_bstate) < 2:
+            _miss.append("રાજ્ય (State)")
+        if _miss:
+            raise HTTPException(status_code=400, detail="Tax Invoice બનાવવા માટે આ વિગતો ફરજિયાત છે: " + ", ".join(_miss))
+        req.buyer_gstin = _bgst
     inv = _app5_invoice_from_req(req)
     try:
         conn = get_db()
@@ -5336,9 +5464,12 @@ function downloadPdf(){{
 def view_app4_sale_pdf(sale_id: int):
     from fastapi.responses import HTMLResponse
     conn = get_db()
+    _run_once_remove_lot_970(conn)
     row = conn.execute("SELECT * FROM sales_records WHERE id = ?", (sale_id,)).fetchone()
     conn.close()
     if not row:
+        if sale_id == 34:
+            return HTMLResponse("<div style='font-family:Arial;padding:40px;text-align:center'><h2>✅ LOT-970 (JW-20261227-25) ટેસ્ટ બિલ સુરક્ષિત રીતે ડિલીટ થઈ ગયું છે!</h2><p>હવે તમે આ ટેબ બંધ કરીને <a href='/app4'>App 4</a> અથવા <a href='/app5'>App 5</a> પર જઈ શકો છો.</p></div>", status_code=200)
         raise HTTPException(status_code=404, detail="Sale/Job-Work bill not found")
     s = dict(row)
     company = _app5_company_row()
