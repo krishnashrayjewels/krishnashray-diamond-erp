@@ -4642,16 +4642,17 @@ def _app5_sig_html(company):
     """Returns inline HTML for stored Company Stamp ('For, Krishnashray Jewels / Proprietor') + Authorised Signatory signature overlaid cleanly in the middle."""
     import base64 as _b64, os as _os
     _static_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "static")
-    sig = (company.get("signature_data") or "").strip()
-    stamp = (company.get("stamp_data") or "").strip()
+    sig = ""
+    try:
+        _p = _os.path.join(_static_dir, "signature_krishnashray.png")
+        if _os.path.exists(_p):
+            with open(_p, "rb") as _f:
+                sig = "data:image/png;base64," + _b64.b64encode(_f.read()).decode("ascii")
+    except Exception:
+        pass
     if not sig:
-        try:
-            _p = _os.path.join(_static_dir, "signature_krishnashray.png")
-            if _os.path.exists(_p):
-                with open(_p, "rb") as _f:
-                    sig = "data:image/png;base64," + _b64.b64encode(_f.read()).decode("ascii")
-        except Exception:
-            pass
+        sig = (company.get("signature_data") or "").strip()
+    stamp = (company.get("stamp_data") or "").strip()
     if not stamp:
         try:
             _sp = _os.path.join(_static_dir, "stamp_krishnashray.png")
