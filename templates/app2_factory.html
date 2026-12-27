@@ -1620,10 +1620,18 @@
       }
 
       tbody.innerHTML = lots.map(l => {
+        const _lt = (l.lot_type || 'own_rough');
+        const _isJw = (_lt === 'job_work');
+        const _isGh = (_lt === 'ghat');
         const hasResult = (l.actual_polish_carat && l.actual_polish_carat > 0);
         const isSold = l.is_sold;
-        const dispTot = app2DispTotal(l);
-        const dispBal = app2DispBal(l);
+        const dispTot = _isJw ? 0 : app2DispTotal(l);
+        const dispBal = _isJw ? 0 : app2DispBal(l);
+        const _jwRate = parseFloat(l.party_labour_rate) || 65;
+        const _jwDalaliPc = _jwRate > 65 ? 2 : (_jwRate > 0 ? 1.5 : 0);
+        const _jwGross = l.jw_gross_bill !== undefined ? Math.round(l.jw_gross_bill) : Math.round((l.display_pcs || 0) * _jwRate);
+        const _jwDalali = l.jw_dalali_amount !== undefined ? Math.round(l.jw_dalali_amount) : Math.round((l.display_pcs || 0) * _jwDalaliPc);
+        const _jwNet = l.jw_net_in_hand !== undefined ? Math.round(l.jw_net_in_hand) : (_jwGross - _jwDalali);
 
         // Edited badge
         const editBadge = l.is_edited ? `
@@ -1651,7 +1659,12 @@
 
         const dispPolCt = parseFloat(l.actual_polish_carat) > 0 ? parseFloat(l.actual_polish_carat) : (parseFloat(l.display_polish_carat) || (parseFloat(l.rough_carat || 0) * 0.30));
         const cost40PerCt = (l.cost40_per_ct && l.cost40_per_ct > 0) ? l.cost40_per_ct : (dispPolCt > 0 ? Math.round((l.cost40 || 0) / dispPolCt) : 0);
-        const col40 = `
+        const col40 = _isJw ? `
+          <div class="font-bold text-indigo-300">
+            મજૂરી ₹${_jwGross.toLocaleString('en-IN')}
+            <span class="block text-[9px] text-amber-300 font-normal font-sans">દલાલી: -₹${_jwDalali.toLocaleString('en-IN')} (₹${_jwDalaliPc}/pc)</span>
+          </div>
+        ` : `
           <div class="font-bold text-emerald-300">
             ₹${Math.round(cost40PerCt).toLocaleString('en-IN')} / ct
             <span class="block text-[10px] text-slate-400 font-normal font-sans">(કુલ: ₹${Math.round(l.cost40).toLocaleString('en-IN')})</span>
@@ -1660,7 +1673,12 @@
 
         // 50 Cost / ct column
         const cost50PerCt = (l.cost50_per_ct && l.cost50_per_ct > 0) ? l.cost50_per_ct : (dispPolCt > 0 ? Math.round((l.cost50 || 0) / dispPolCt) : 0);
-        const col50 = `
+        const col50 = _isJw ? `
+          <div class="font-bold text-emerald-300">
+            નેટ ₹${_jwNet.toLocaleString('en-IN')}
+            <span class="block text-[9px] text-indigo-200/80 font-normal font-sans">(@ ₹${_jwRate}/pc - દલાલી)</span>
+          </div>
+        ` : `
           <div class="font-bold text-amber-300">
             ₹${Math.round(cost50PerCt).toLocaleString('en-IN')} / ct
             <span class="block text-[10px] text-slate-400 font-normal font-sans">(કુલ: ₹${Math.round(l.cost50).toLocaleString('en-IN')})</span>
@@ -1668,8 +1686,15 @@
         `;
 
         // Kamlesh Credit (જમા) column synced directly from App 4 Purchase Payments
-        let creditCol = '<span class="text-slate-500 text-[10px]">વેચાણ બાકી</span>';
-        if (isSold) {
+        let creditCol = _isJw
+          ? '<span class="text-indigo-300/80 text-[10px]">મજૂરી બિલ બાકી</span>'
+          : '<span class="text-slate-500 text-[10px]">વેચાણ બાકી</span>';
+        if (_isJw && isSold) {
+          creditCol = `
+            <div class="font-bold text-indigo-300 text-[10px]">✓ App 4 Job-Work</div>
+            <div class="text-[9px] text-emerald-400">બિલ: ₹${_jwGross.toLocaleString('en-IN')}</div>
+          `;
+        } else if (isSold) {
           const kTot = Math.round(l.kamlesh_total_50 || l.cost50 || 0);
           const kPaid = Math.round(l.kamlesh_credit_paid || 0);
           const kBal = Math.round(l.kamlesh_credit_balance !== undefined ? l.kamlesh_credit_balance : Math.max(0, kTot - kPaid));
@@ -1685,13 +1710,21 @@
         // Action Column: Sell button + Edit button
         let actionCol = '<div class="flex items-center justify-center gap-1">';
         if (isSold) {
-          actionCol += `
+          actionCol += _isJw ? `
+            <span class="px-2 py-1 rounded bg-indigo-950/80 border border-indigo-500/60 text-indigo-300 font-bold text-[10px] whitespace-nowrap">
+              ✓ બિલ બન્યું
+            </span>
+          ` : `
             <span class="px-2 py-1 rounded bg-cyan-950/80 border border-cyan-800 text-cyan-400 font-bold text-[10px] whitespace-nowrap">
               ✓ Sold @ ₹50
             </span>
           `;
         } else if (hasResult) {
-          actionCol += `
+          actionCol += _isJw ? `
+            <button onclick="sellToKamlesh(${l.id}, '${l.lot_no}')" class="px-2.5 py-1 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 text-white rounded text-[10px] font-sans font-bold shadow transition">
+              🧾 બિલ બનાવો
+            </button>
+          ` : `
             <button onclick="sellToKamlesh(${l.id}, '${l.lot_no}')" class="px-2.5 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white rounded text-xs font-sans font-bold shadow transition">
               Sell &rarr;
             </button>
@@ -1704,14 +1737,14 @@
           `;
         }
 
-        const roughBal = l.balance_amount !== undefined ? l.balance_amount : l.total_rough_amount;
-        if (roughBal > 1) {
+        const roughBal = _isJw ? 0 : (l.balance_amount !== undefined ? l.balance_amount : l.total_rough_amount);
+        if (!_isJw && roughBal > 1) {
           actionCol += `
             <button onclick="openPayRoughModal2(${l.id})" class="p-1 px-2 rounded bg-emerald-950/80 hover:bg-emerald-700 text-emerald-300 border border-emerald-700/60 transition text-[10px] font-sans font-bold" title="રફ પાર્ટી પેમેન્ટ આપો (Partial Pay)">
               💸 પેમેન્ટ
             </button>
           `;
-        } else if (isSold && l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) {
+        } else if (!_isJw && isSold && l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) {
           // Dec 18 Boss rule: mal rate pending ho (rate-0 ghat lot) par Kamleshbhai ka paisa baki ho
           // to bhi payment action dikhna chahiye — જમા નોંધો (App 4 pay, paid hote hi ✓ ચૂકવેબ)
           actionCol += `
@@ -1727,9 +1760,6 @@
           </button>
         </div>`;
 
-        const _lt = (l.lot_type || 'own_rough');
-        const _isJw = (_lt === 'job_work');
-        const _isGh = (_lt === 'ghat');
         const _rowCls = _isJw ? 'bg-indigo-950/35 border-l-4 border-l-indigo-400 hover:bg-indigo-900/40' : (_isGh ? 'bg-amber-950/15 border-l-4 border-l-amber-500/70 hover:bg-slate-800/40' : 'hover:bg-slate-800/40');
         const _typeBadge = _isJw
           ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/60">🤝 JOB WORK ₹${Number(l.party_labour_rate || 65)}/pc</span>`
@@ -1738,7 +1768,7 @@
           ? `<span class="text-indigo-300 font-bold">રફ: ₹0</span><span class="block text-[9px] text-indigo-200/80">મજૂરી: ₹${Number(l.party_labour_rate || 65)}/pc</span>`
           : `₹${Math.round(l.rate).toLocaleString('en-IN')}`;
         const _totCell = _isJw
-          ? `<span class="text-indigo-300 font-bold">₹0 (વેપારી રફ)</span><span class="block text-[9px] text-indigo-200/80">બિલ: ₹${Math.round((l.display_pcs || 0) * (l.party_labour_rate || 65)).toLocaleString('en-IN')}</span>`
+          ? `<span class="text-indigo-300 font-bold">₹0 (વેપારી રફ)</span><span class="block text-[9px] text-indigo-200/80">બિલ: ₹${_jwGross.toLocaleString('en-IN')}</span>`
           : `₹${dispTot.toLocaleString('en-IN')}${dispBal <= 1 ? '<span class="block text-[9px] text-emerald-400 font-sans font-normal">✓ ચૂકવેલ</span>' : `<span class="block text-[9px] text-amber-300 font-sans font-normal">બાકી: ₹${dispBal.toLocaleString('en-IN')}</span>`}`;
 
         return `
@@ -1753,9 +1783,9 @@
             <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">${_rateCell}</td>
             <td class="py-2.5 px-3 font-bold ${hasResult ? 'text-emerald-400' : 'text-slate-300'} whitespace-nowrap">${Number(l.display_pcs).toLocaleString('en-IN')}</td>
             <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${l.terms_days || 30}d</td>
-            <td class="py-2.5 px-3 font-bold ${dispBal <= 1 ? 'text-emerald-400' : 'text-rose-400'} whitespace-nowrap">${_totCell}</td>
-            <td class="py-2.5 px-3 text-orange-400 whitespace-nowrap">₹${Math.round(l.labour40).toLocaleString('en-IN')}</td>
-            <td class="py-2.5 px-3 text-cyan-300 whitespace-nowrap">₹${Math.round(l.labour50).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 font-bold ${_isJw ? 'text-indigo-300' : (dispBal <= 1 ? 'text-emerald-400' : 'text-rose-400')} whitespace-nowrap">${_totCell}</td>
+            <td class="py-2.5 px-3 ${_isJw ? 'text-indigo-400/70' : 'text-orange-400'} whitespace-nowrap">${_isJw ? '-' : '₹' + Math.round(l.labour40).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 ${_isJw ? 'text-indigo-400/70' : 'text-cyan-300'} whitespace-nowrap">${_isJw ? '-' : '₹' + Math.round(l.labour50).toLocaleString('en-IN')}</td>
             <td class="py-2.5 px-3 whitespace-nowrap">${weightCol}</td>
             <td class="py-2.5 px-3 whitespace-nowrap">${col40}</td>
             <td class="py-2.5 px-3 whitespace-nowrap">${col50}</td>
@@ -1765,15 +1795,16 @@
         `;
       }).join('');
 
-      // Totals
+      // Totals (own_rough + ghat only for cost/ct average so Job-Work never skews own-rough costing)
+      const ownGhatLots = lots.filter(l => (l.lot_type || 'own_rough') !== 'job_work');
       const totCarat = lots.reduce((acc, l) => acc + (parseFloat(l.rough_carat) || 0), 0);
       const totPcs = lots.reduce((acc, l) => acc + (parseInt(l.display_pcs) || 0), 0);
-      const totRough = lots.reduce((acc, l) => acc + app2DispTotal(l), 0);
-      const totLab40 = lots.reduce((acc, l) => acc + (parseFloat(l.labour40) || 0), 0);
-      const totLab50 = lots.reduce((acc, l) => acc + (parseFloat(l.labour50) || 0), 0);
-      const totCost40 = lots.reduce((acc, l) => acc + (parseFloat(l.cost40) || 0), 0);
-      const totCost50 = lots.reduce((acc, l) => acc + (parseFloat(l.cost50) || 0), 0);
-      const totPolishCt = lots.reduce((acc, l) => acc + (parseFloat(l.actual_polish_carat || l.display_polish_carat) || 0), 0);
+      const totRough = ownGhatLots.reduce((acc, l) => acc + app2DispTotal(l), 0);
+      const totLab40 = ownGhatLots.reduce((acc, l) => acc + (parseFloat(l.labour40) || 0), 0);
+      const totLab50 = ownGhatLots.reduce((acc, l) => acc + (parseFloat(l.labour50) || 0), 0);
+      const totCost40 = ownGhatLots.reduce((acc, l) => acc + (parseFloat(l.cost40) || 0), 0);
+      const totCost50 = ownGhatLots.reduce((acc, l) => acc + (parseFloat(l.cost50) || 0), 0);
+      const totPolishCt = ownGhatLots.reduce((acc, l) => acc + (parseFloat(l.actual_polish_carat || l.display_polish_carat) || 0), 0);
 
       const avgCost40 = totPolishCt > 0 ? Math.round(totCost40 / totPolishCt) : 0;
       const avgCost50 = totPolishCt > 0 ? Math.round(totCost50 / totPolishCt) : 0;
@@ -1878,8 +1909,15 @@
     }
 
     async function sellToKamlesh(lotId, lotNo) {
-      const _sl = app2Lots.find(l => l.id === lotId); const _lab = (_sl && _sl.lot_type === 'ghat') ? 40 : 50;
-      if (!confirm(`Sell parcel ${lotNo} to Kamlesh @ ₹${_lab}/pc + mal cost? (આ માલ સીધો કમલેશભાઈના વેચાણ સ્ટોકમાં @ ₹${_lab} મજૂરી + માલ કિંમતથી જશે)`)) return;
+      const _sl = app2Lots.find(l => l.id === lotId);
+      const _isJw = (_sl && _sl.lot_type === 'job_work');
+      if (_isJw) {
+        const _pRate = parseFloat(_sl.party_labour_rate) || 65;
+        if (!confirm(`Job-Work લોટ ${lotNo} નું વેપારી મજૂરી બિલ (@ ₹${_pRate}/pc) બનાવીને App 4 ના "7. Job-Work" ટેબમાં મોકલવું છે? (આ તમારા સેલ કે સ્ટોકમાં મિક્સ નહીં થાય!)`)) return;
+      } else {
+        const _lab = (_sl && _sl.lot_type === 'ghat') ? 40 : 50;
+        if (!confirm(`Sell parcel ${lotNo} to Kamlesh @ ₹${_lab}/pc + mal cost? (આ માલ સીધો કમલેશભાઈના વેચાણ સ્ટોકમાં @ ₹${_lab} મજૂરી + માલ કિંમતથી જશે)`)) return;
+      }
 
       try {
         const res = await fetch(`/api/app2/lots/${lotId}/sell`, {
@@ -1888,7 +1926,11 @@
         });
         const d = await res.json();
         if (!res.ok) throw new Error(d.detail || "Sell failed");
-        alert(`✅ Lot ${lotNo} સફળતાપૂર્વક કમલેશભાઈને @ ₹50 મજૂરી પડતરથી વેચાઈ ગયો!`);
+        if (_isJw) {
+          alert(`✅ Job-Work લોટ ${lotNo} નું મજૂરી બિલ સફળતાપૂર્વક App 4 ના "Job-Work" ટેબમાં બની ગયું!`);
+        } else {
+          alert(`✅ Lot ${lotNo} સફળતાપૂર્વક કમલેશભાઈને @ ₹${(_sl && _sl.lot_type === 'ghat') ? 40 : 50} મજૂરી પડતરથી વેચાઈ ગયો!`);
+        }
         await loadLots();
       } catch (err) {
         alert(err.message);

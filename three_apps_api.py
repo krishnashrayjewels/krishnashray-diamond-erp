@@ -482,9 +482,9 @@ def get_app2_lots(month: Optional[str] = None):
     conn = get_db()
     cursor = conn.cursor()
     if month and month != "all":
-        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat') AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
     else:
-        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat') ORDER BY id DESC")
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') ORDER BY id DESC")
     rows = cursor.fetchall()
     
     cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
@@ -503,15 +503,37 @@ def get_app2_lots(month: Optional[str] = None):
         display_ct = actual_ct if actual_ct > 0 else est_polish_ct
         total_rough = d.get("total_rough_amount") or round(rough_ct * (d.get("rate") or 0), 2)
         
-        is_ghat_row = (d.get("lot_type") or "own_rough") == "ghat"
-        labour40 = round(display_pcs * 40.0, 2)
-        labour50 = round(display_pcs * (40.0 if is_ghat_row else 50.0), 2)
-        cost40 = round(total_rough + labour40, 2)
-        cost50 = round(total_rough + labour50, 2)
-        
-        # Per Carat Cost = Total Cost / Polish Carat
-        cost40_per_ct = round(cost40 / display_ct) if display_ct > 0 else 0
-        cost50_per_ct = round(cost50 / display_ct) if display_ct > 0 else 0
+        l_type_row = (d.get("lot_type") or "own_rough")
+        is_ghat_row = (l_type_row == "ghat")
+        is_jw_row = (l_type_row == "job_work")
+        if is_jw_row:
+            total_rough = 0.0
+            d["total_rough_amount"] = 0.0
+            d["rate"] = 0.0
+            p_lab_rate = float(d.get("party_labour_rate") or 65.0)
+            dalali_pc = 2.0 if p_lab_rate > 65.0 else (1.5 if p_lab_rate > 0 else 0.0)
+            jw_gross = round(display_pcs * p_lab_rate, 2)
+            jw_dalali = round(display_pcs * dalali_pc, 2)
+            jw_net = round(jw_gross - jw_dalali, 2)
+            d["party_labour_rate"] = p_lab_rate
+            d["broker_dalali_per_pc"] = dalali_pc
+            d["jw_gross_bill"] = jw_gross
+            d["jw_dalali_amount"] = jw_dalali
+            d["jw_net_in_hand"] = jw_net
+            labour40 = 0.0
+            labour50 = 0.0
+            cost40 = 0.0
+            cost50 = 0.0
+            cost40_per_ct = 0
+            cost50_per_ct = 0
+        else:
+            labour40 = round(display_pcs * 40.0, 2)
+            labour50 = round(display_pcs * (40.0 if is_ghat_row else 50.0), 2)
+            cost40 = round(total_rough + labour40, 2)
+            cost50 = round(total_rough + labour50, 2)
+            # Per Carat Cost = Total Cost / Polish Carat
+            cost40_per_ct = round(cost40 / display_ct) if display_ct > 0 else 0
+            cost50_per_ct = round(cost50 / display_ct) if display_ct > 0 else 0
         
         d["display_pcs"] = display_pcs
         d["actual_polish_carat"] = actual_ct
@@ -2718,7 +2740,13 @@ def update_app1_lot(lot_id: int, req: App1RoughUpdate):
         conn.close()
         raise HTTPException(status_code=404, detail="Lot not found")
         
-    total_rough = round(req.rough_carat * req.rate, 2)
+    old_type = (old["lot_type"] or "own_rough") if "lot_type" in old.keys() else "own_rough"
+    if old_type == "job_work":
+        eff_rate = 0.0
+        total_rough = 0.0
+    else:
+        eff_rate = req.rate
+        total_rough = round(req.rough_carat * eff_rate, 2)
     pcs = req.pieces if (req.pieces and req.pieces > 0) else int(round(req.rough_carat * req.chhadti))
     est_polish_carat = req.est_polish_carat if (req.est_polish_carat and req.est_polish_carat > 0) else round(req.rough_carat * 0.30, 2)
     
@@ -2745,7 +2773,7 @@ def update_app1_lot(lot_id: int, req: App1RoughUpdate):
     WHERE id = ?
     ''', (
         req.lot_no, req.date, final_party, final_broker,
-        req.rough_carat, req.rate, req.chhadti, total_rough,
+        req.rough_carat, eff_rate, req.chhadti, total_rough,
         pcs, est_polish_carat, round(pcs * 40.0, 2),
         round((total_rough + (pcs * 40.0)) / (est_polish_carat or 1), 2),
         terms_days, due_date, req.notes, req.edited_by or "Shailesh Bhai", edit_time,
