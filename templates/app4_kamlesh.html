@@ -112,10 +112,10 @@
         <p id="kpiTotalSales" class="text-lg font-bold text-white mt-0.5">₹0</p>
         <span id="kpiSalesSub" class="text-[10px] text-slate-400">જમા: ₹0</span>
       </div>
-      <div onclick="switchApp4Tab('ughrani')" class="glass-card p-3 rounded-xl border border-amber-500/40 hover:border-amber-400 hover:bg-amber-950/20 cursor-pointer transition">
+      <div onclick="openUghraniPopup4()" class="glass-card p-3 rounded-xl border border-amber-500/40 hover:border-amber-400 hover:bg-amber-950/20 cursor-pointer transition">
         <span class="text-amber-300 text-[11px] font-bold">બજાર ઉઘરાણી બાકી 🔍</span>
         <p id="kpiPendingUgharani" class="text-lg font-bold text-amber-400 mt-0.5">₹0</p>
-        <span class="text-[10px] text-amber-300/90">ક્લિક કરો: પાકેલ ઉઘરાણી ક્રમવાર →</span>
+        <span class="text-[10px] text-amber-300/90">ક્લિક કરો: Date / દલાલ / પાર્ટી વાઇઝ →</span>
       </div>
       <div onclick="openApp4KpiSource('upad')" class="glass-card p-3 rounded-xl border border-slate-800 hover:border-purple-500/60 hover:bg-purple-950/20 cursor-pointer transition col-span-2 lg:col-span-1">
         <span class="text-slate-400 text-[11px]">કમલેશભાઈ અંગત ઉપાડ 🔍</span>
@@ -236,22 +236,18 @@
         <i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-400"></i>
         <span>4. Javak (જાવક & ઉપાડ)</span>
       </button>
-      <button onclick="switchApp4Tab('ughrani')" id="tabBtn-ughrani" class="px-4 py-2 rounded-xl text-amber-300 hover:text-white hover:bg-amber-900/40 border border-amber-500/30 transition flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
-        <span>5. ઉઘરાણી (Due Priority)</span>
-      </button>
       <button onclick="switchApp4Tab('memo')" id="tabBtn-memo" class="px-4 py-2 rounded-xl text-purple-300 hover:text-white hover:bg-purple-900/40 border border-purple-500/30 transition flex items-center gap-1.5 whitespace-nowrap">
         <i data-lucide="handshake" class="w-4 h-4 text-purple-400"></i>
-        <span>6. Memo (જાંગડ પાવતી)</span>
+        <span>5. Memo (જાંગડ પાવતી)</span>
         <span id="memoAlertBadge" class="hidden px-1.5 py-0.5 text-[9px] font-black rounded-full bg-rose-500 text-white animate-pulse">0</span>
       </button>
       <button onclick="switchApp4Tab('jobwork')" id="tabBtn-jobwork" class="px-4 py-2 rounded-xl text-indigo-300 hover:text-white hover:bg-indigo-900/40 border border-indigo-500/40 transition flex items-center gap-1.5 whitespace-nowrap">
         <i data-lucide="briefcase" class="w-4 h-4 text-indigo-400"></i>
-        <span>7. Job-Work (મજૂરી બિલ)</span>
+        <span>6. Job-Work (મજૂરી બિલ)</span>
       </button>
       <button onclick="switchApp4Tab('repairing')" id="tabBtn-repairing" class="px-4 py-2 rounded-xl text-orange-300 hover:text-white hover:bg-orange-900/40 border border-orange-500/40 transition flex items-center gap-1.5 whitespace-nowrap">
         <i data-lucide="wrench" class="w-4 h-4 text-orange-400"></i>
-        <span>8. Repairing (રિપેરિંગ)</span>
+        <span>7. Repairing (રિપેરિંગ)</span>
         <span id="repOpenBadge4" class="hidden px-1.5 py-0.5 text-[9px] font-black rounded-full bg-orange-500 text-white">0</span>
       </button>
     </div>
@@ -471,29 +467,47 @@
 
 
     <!-- ========================================== -->
-    <!-- TAB 5: URGENT UGHRANI (DUE DATE PRIORITY)  -->
+    <!-- UGHRANI POPUP WINDOW (OPENED FROM TOP KPI) -->
     <!-- ========================================== -->
-    <section id="panel-ughrani" class="space-y-3 hidden">
-      <div class="glass-card rounded-2xl p-4 border border-amber-500/40 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-sm font-bold text-white flex items-center gap-2">
-            <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
-            <span>ઉઘરાણી પ્રાયોરિટી લિસ્ટ (જેની મુદત પહેલા પાકે છે તે સૌથી ઉપર)</span>
-          </h2>
-          <p class="text-[11px] text-slate-400 mt-0.5">ઓવરડ્યુ અને નજીકના બિલો એક જ લાઇનમાં — અહીંથી સીધા પૈસા જમા કરો અથવા WhatsApp મોકલો</p>
+    <section id="panel-ughrani" class="hidden"></section>
+    <div id="modalUghraniPopup4" onclick="if(event.target===this) closeModal('modalUghraniPopup4')" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+      <div class="glass-card bg-slate-900 border border-amber-500/50 rounded-2xl w-full max-w-6xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 p-4 border-b border-slate-800 bg-slate-950/70">
+          <div>
+            <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
+              <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+              <span>બજાર ઉઘરાણી બાકી — Date / દલાલ / પાર્ટી વાઇઝ</span>
+            </h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">ઓવરડ્યુ અને નજીકના બિલો — અહીંથી સીધા પૈસા જમા કરો અથવા WhatsApp મોકલો</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="px-3 py-1.5 rounded-xl bg-amber-950/60 border border-amber-500/50 text-xs font-bold text-amber-300">
+              કુલ બાકી: <span id="ughraniPanelTotal" class="font-black text-white">₹0</span>
+            </div>
+            <button type="button" onclick="loadUghraniDue()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700">🔄</button>
+            <button type="button" onclick="closeModal('modalUghraniPopup4')" class="px-3 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-700 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-bold">✕ બંધ</button>
+          </div>
         </div>
-        <div class="px-3 py-1.5 rounded-xl bg-amber-950/50 border border-amber-600/40 text-xs font-bold text-amber-300">
-          કુલ બાકી ઉઘરાણી: <span id="ughraniPanelTotal" class="font-black text-white">₹0</span>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-900 border-b border-slate-800 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="ughModeDate" onclick="setUghraniMode('date')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black transition">📅 Date / Due Wise</button>
+            <button type="button" id="ughModeBroker" onclick="setUghraniMode('broker')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white font-bold border border-slate-700 transition">🤝 દલાલ મુજબ (Broker)</button>
+            <button type="button" id="ughModeParty" onclick="setUghraniMode('party')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white font-bold border border-slate-700 transition">👤 પાર્ટી મુજબ (Party)</button>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <input type="text" id="ughraniSearch4" oninput="renderUghraniPopup4()" placeholder="🔍 પાર્ટી / દલાલ / Lot શોધો..." class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white w-48 sm:w-56">
+            <button type="button" onclick="scrollBox('ughraniModalScroll4', -280)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-[10px] font-bold">◀ ડાબે</button>
+            <button type="button" onclick="scrollBox('ughraniModalScroll4', 280)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-[10px] font-bold">જમણે ▶</button>
+          </div>
         </div>
-      </div>
 
-      <div id="ughraniPartySummary" class="hidden flex flex-wrap gap-1.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px]"></div>
+        <div id="ughraniPartySummary" class="hidden flex flex-wrap gap-1.5 px-4 py-2 bg-slate-950/60 border-b border-slate-800 text-[11px] max-h-24 overflow-y-auto"></div>
 
-      <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
-        <div class="overflow-x-auto overflow-y-auto max-h-[480px]">
-          <table class="w-full text-left sheet-table">
+        <div id="ughraniModalScroll4" class="overflow-x-auto overflow-y-auto flex-1">
+          <table class="w-full min-w-[980px] text-left sheet-table">
             <thead>
-              <tr class="text-slate-400 border-b border-slate-800">
+              <tr class="text-slate-400 border-b border-slate-800 whitespace-nowrap">
                 <th>પાર્ટી / ગ્રાહક</th>
                 <th class="text-amber-300 font-bold">લેવાના બાકી (Due ₹)</th>
                 <th>મુદત સ્થિતિ (Priority)</th>
@@ -512,7 +526,7 @@
           </table>
         </div>
       </div>
-    </section>
+    </div>
 
     <!-- ========================================== -->
     <!-- TAB 6: JANGAD / MEMO MANAGEMENT           -->
@@ -3084,102 +3098,142 @@
     }
 
 
+    let app4UghraniList = [];
+    let app4UghraniMode = 'date';
+
+    async function openUghraniPopup4() {
+      document.getElementById('modalUghraniPopup4').classList.remove('hidden');
+      await loadUghraniDue();
+    }
+
+    function setUghraniMode(mode) {
+      app4UghraniMode = mode;
+      const map = { date: 'ughModeDate', broker: 'ughModeBroker', party: 'ughModeParty' };
+      Object.entries(map).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = (k === mode)
+          ? 'px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black transition'
+          : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white font-bold border border-slate-700 transition';
+      });
+      renderUghraniPopup4();
+    }
+
+    function _ughraniRowHtml(u, partyMap) {
+      let badge = '';
+      if (u.days_left < 0) {
+        badge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-[10px]">🔴 ${Math.abs(u.days_left)} દિવસ મોડું</span>`;
+      } else if (u.days_left <= 2) {
+        badge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-[10px]">🟠 ${u.days_left === 0 ? 'આજે પાકે છે!' : u.days_left + ' દિવસ બાકી'}</span>`;
+      } else {
+        badge = `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">🟢 ${u.days_left} દિવસ બાકી</span>`;
+      }
+      const partyLower = (u.party || '').toLowerCase();
+      const isAmit = partyLower.includes('amit') && (partyLower.includes('jain') || partyLower.includes('bhai') || partyLower.includes('kanpur'));
+      const uJson = JSON.stringify(u).replace(/'/g, "&apos;");
+      let whatsappBtn = '';
+      if (isAmit) {
+        whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/50 rounded text-[10px] font-bold whitespace-nowrap">💬 અમિતભાઈ (Hindi)</button>`;
+      } else if (u.broker_name) {
+        whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 rounded text-[10px] font-bold whitespace-nowrap">💬 દલાલ (${u.broker_name})</button>`;
+      } else {
+        whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded text-[10px] font-bold whitespace-nowrap">💬 WhatsApp</button>`;
+      }
+      const pInfo = partyMap[(u.party || 'Unknown').trim()];
+      const multiTag = (pInfo && pInfo.count > 1 && app4UghraniMode === 'date')
+        ? `<br><span class="text-[10px] text-amber-300/90 font-semibold">કુલ (${pInfo.count} બિલ): ₹${Math.round(pInfo.bal).toLocaleString('en-IN')}</span>`
+        : '';
+      return `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="font-bold text-white whitespace-nowrap">${u.party}${u.city ? ` <span class="text-[10px] text-slate-400 font-normal">(${u.city})</span>` : ''}${multiTag}</td>
+          <td class="font-black text-amber-400 text-sm whitespace-nowrap">₹${Number(u.balance || 0).toLocaleString('en-IN')}</td>
+          <td class="whitespace-nowrap">${badge}</td>
+          <td class="font-mono font-bold text-white whitespace-nowrap">${fmtD(u.due_date) || '-'}</td>
+          <td class="whitespace-nowrap">${u.broker_name ? `<span class="font-semibold text-orange-300">${u.broker_name}</span>${u.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${u.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ (દલાલ વગર)</span>'}</td>
+          <td class="text-cyan-300 font-mono whitespace-nowrap">${u.lot_no} <span class="text-[10px] text-slate-400">(${u.carats || '-'}ct)</span></td>
+          <td class="text-slate-300 whitespace-nowrap">₹${Number(u.total || 0).toLocaleString('en-IN')}</td>
+          <td class="text-emerald-400 whitespace-nowrap">₹${Number(u.paid || 0).toLocaleString('en-IN')}</td>
+          <td class="text-right whitespace-nowrap">
+            <div class="flex items-center justify-end gap-1">
+              <button onclick="openReceiveSaleModal(${u.id})" class="px-2.5 py-1 bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 rounded text-[10px] font-bold">💰 જમા કરો</button>
+              ${whatsappBtn}
+            </div>
+          </td>
+        </tr>`;
+    }
+
+    function renderUghraniPopup4() {
+      const tbody = document.getElementById('ughraniTableBody');
+      const tfoot = document.getElementById('ughraniTableFoot');
+      const partyBox = document.getElementById('ughraniPartySummary');
+      const q = (document.getElementById('ughraniSearch4')?.value || '').toLowerCase().trim();
+      const list = app4UghraniList.filter(u => {
+        if (!q) return true;
+        return [u.party, u.broker_name, u.lot_no, u.city].some(x => String(x || '').toLowerCase().includes(q));
+      });
+      if (!list.length) {
+        tbody.innerHTML = app4UghraniList.length
+          ? '<tr><td colspan="9" class="text-center py-8 text-slate-400">શોધ મુજબ કોઈ ઉઘરાણી મળી નથી.</td></tr>'
+          : '<tr><td colspan="9" class="text-center py-8 text-emerald-400 font-bold">🎉 બધી જ ઉઘરાણી ક્લિયર છે! કોઈ પાર્ટીના પૈસા બાકી નથી.</td></tr>';
+        if (tfoot) tfoot.innerHTML = '';
+        if (partyBox) { partyBox.classList.add('hidden'); partyBox.innerHTML = ''; }
+        return;
+      }
+      const partyMap = {};
+      const brokerMap = {};
+      let sumBill = 0, sumPaid = 0, sumBal = 0;
+      list.forEach(u => {
+        const pKey = (u.party || 'Unknown').trim();
+        const bKey = (u.broker_name || '').trim() || 'ડાયરેક્ટ (દલાલ વગર)';
+        if (!partyMap[pKey]) partyMap[pKey] = { key: pKey, bal: 0, count: 0, rows: [] };
+        partyMap[pKey].bal += Number(u.balance || 0); partyMap[pKey].count += 1; partyMap[pKey].rows.push(u);
+        if (!brokerMap[bKey]) brokerMap[bKey] = { key: bKey, bal: 0, count: 0, rows: [] };
+        brokerMap[bKey].bal += Number(u.balance || 0); brokerMap[bKey].count += 1; brokerMap[bKey].rows.push(u);
+        sumBill += Number(u.total || 0);
+        sumPaid += Number(u.paid || 0);
+        sumBal += Number(u.balance || 0);
+      });
+      if (partyBox) {
+        const chipMap = (app4UghraniMode === 'broker') ? brokerMap : partyMap;
+        const chipLbl = (app4UghraniMode === 'broker') ? 'દલાલ વાઇઝ:' : 'પાર્ટી વાઇઝ:';
+        const sorted = Object.values(chipMap).sort((a, b) => b.bal - a.bal);
+        partyBox.classList.remove('hidden');
+        partyBox.innerHTML = `<span class="text-amber-300 font-bold self-center mr-1">${chipLbl}</span>` +
+          sorted.map(p => `<span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 whitespace-nowrap">${p.key}${p.count > 1 ? ` <span class="text-slate-400">(${p.count})</span>` : ''}: <b class="text-amber-400">₹${Math.round(p.bal).toLocaleString('en-IN')}</b></span>`).join('');
+      }
+      if (app4UghraniMode === 'date') {
+        const byDue = [...list].sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999));
+        tbody.innerHTML = byDue.map(u => _ughraniRowHtml(u, partyMap)).join('');
+      } else {
+        const grpMap = (app4UghraniMode === 'broker') ? brokerMap : partyMap;
+        const grpIcon = (app4UghraniMode === 'broker') ? '🤝' : '👤';
+        const groups = Object.values(grpMap).sort((a, b) => b.bal - a.bal);
+        tbody.innerHTML = groups.map(g => {
+          const hdr = `<tr class="bg-amber-950/35 border-t-2 border-amber-500/40"><td colspan="9" class="py-2 px-3 font-black text-amber-300 text-xs">${grpIcon} ${g.key} <span class="text-slate-400 font-normal">(${g.count} બિલ)</span> — કુલ લેવાના: <span class="text-white text-sm">₹${Math.round(g.bal).toLocaleString('en-IN')}</span></td></tr>`;
+          const inner = [...g.rows].sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999)).map(u => _ughraniRowHtml(u, partyMap)).join('');
+          return hdr + inner;
+        }).join('');
+      }
+      if (tfoot) {
+        tfoot.innerHTML = `
+          <tr class="bg-slate-900/90 border-t-2 border-amber-500/50 font-black text-xs">
+            <td class="text-amber-300 whitespace-nowrap">કુલ ટોટલ (${list.length} બિલ)</td>
+            <td class="text-amber-400 text-sm whitespace-nowrap">₹${Math.round(sumBal).toLocaleString('en-IN')}</td>
+            <td colspan="4" class="text-slate-400 font-normal text-[11px]">બધી પાર્ટીઓના કુલ લેવાના</td>
+            <td class="text-slate-200 whitespace-nowrap">₹${Math.round(sumBill).toLocaleString('en-IN')}</td>
+            <td class="text-emerald-400 whitespace-nowrap">₹${Math.round(sumPaid).toLocaleString('en-IN')}</td>
+            <td></td>
+          </tr>`;
+      }
+    }
+
     async function loadUghraniDue() {
       try {
         const res = await fetch('/api/app4/ughrani_due');
         const data = await res.json();
-        const list = data.due_list || [];
+        app4UghraniList = data.due_list || [];
         document.getElementById('ughraniPanelTotal').innerText = '₹' + Math.round(data.total_pending || 0).toLocaleString('en-IN');
-        const tbody = document.getElementById('ughraniTableBody');
-        const tfoot = document.getElementById('ughraniTableFoot');
-        const partyBox = document.getElementById('ughraniPartySummary');
-        if (!list.length) {
-          tbody.innerHTML = '<tr><td colspan="9" class="text-center py-8 text-emerald-400 font-bold">🎉 બધી જ ઉઘરાણી ક્લિયર છે! કોઈ પાર્ટીના પૈસા બાકી નથી.</td></tr>';
-          if (tfoot) tfoot.innerHTML = '';
-          if (partyBox) { partyBox.classList.add('hidden'); partyBox.innerHTML = ''; }
-          return;
-        }
-        const partyMap = {};
-        let sumBill = 0, sumPaid = 0, sumBal = 0;
-        list.forEach(u => {
-          const pKey = (u.party || 'Unknown').trim();
-          if (!partyMap[pKey]) partyMap[pKey] = { party: pKey, bal: 0, count: 0 };
-          partyMap[pKey].bal += Number(u.balance || 0);
-          partyMap[pKey].count += 1;
-          sumBill += Number(u.total || 0);
-          sumPaid += Number(u.paid || 0);
-          sumBal += Number(u.balance || 0);
-        });
-        if (partyBox) {
-          const sortedParties = Object.values(partyMap).sort((a, b) => b.bal - a.bal);
-          partyBox.classList.remove('hidden');
-          partyBox.innerHTML = `<span class="text-amber-300 font-bold self-center mr-1">પાર્ટી વાઇઝ કુલ લેવાના:</span>` +
-            sortedParties.map(p =>
-              `<span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 whitespace-nowrap">${p.party}${p.count > 1 ? ` <span class="text-slate-400">(${p.count})</span>` : ''}: <b class="text-amber-400">₹${Math.round(p.bal).toLocaleString('en-IN')}</b></span>`
-            ).join('');
-        }
-        tbody.innerHTML = list.map(u => {
-          let badge = '';
-          if (u.days_left < 0) {
-            badge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-[10px]">🔴 ${Math.abs(u.days_left)} દિવસ મોડું</span>`;
-          } else if (u.days_left <= 2) {
-            badge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-[10px]">🟠 ${u.days_left === 0 ? 'આજે પાકે છે!' : u.days_left + ' દિવસ બાકી'}</span>`;
-          } else {
-            badge = `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">🟢 ${u.days_left} દિવસ બાકી</span>`;
-          }
-
-          const partyLower = (u.party || '').toLowerCase();
-          const isAmit = partyLower.includes('amit') && (partyLower.includes('jain') || partyLower.includes('bhai') || partyLower.includes('kanpur'));
-
-          let whatsappBtn = '';
-          const uJson = JSON.stringify(u).replace(/'/g, "&apos;");
-          if (isAmit) {
-            whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/50 rounded text-[10px] font-bold whitespace-nowrap" title="અમિતભાઈ જૈનને સીધો હિન્દી મેસેજ મોકલો">💬 અમિતભાઈ (Hindi)</button>`;
-          } else if (u.broker_name) {
-            whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 rounded text-[10px] font-bold whitespace-nowrap" title="દલાલ ${u.broker_name} ને ઉઘરાણી મેસેજ">💬 દલાલ (${u.broker_name})</button>`;
-          } else {
-            whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded text-[10px] font-bold whitespace-nowrap">💬 WhatsApp</button>`;
-          }
-
-          const pInfo = partyMap[(u.party || 'Unknown').trim()];
-          const multiTag = (pInfo && pInfo.count > 1)
-            ? `<br><span class="text-[10px] text-amber-300/90 font-semibold">કુલ (${pInfo.count} બિલ): ₹${Math.round(pInfo.bal).toLocaleString('en-IN')}</span>`
-            : '';
-
-          return `
-            <tr class="hover:bg-slate-800/40 transition">
-              <td class="font-bold text-white whitespace-nowrap">
-                ${u.party}${u.city ? ` <span class="text-[10px] text-slate-400 font-normal">(${u.city})</span>` : ''}${multiTag}
-              </td>
-              <td class="font-black text-amber-400 text-sm whitespace-nowrap">₹${u.balance.toLocaleString('en-IN')}</td>
-              <td class="whitespace-nowrap">${badge}</td>
-              <td class="font-mono font-bold text-white whitespace-nowrap">${fmtD(u.due_date) || '-'}</td>
-              <td class="whitespace-nowrap">
-                ${u.broker_name ? `<span class="font-semibold text-orange-300">${u.broker_name}</span>${u.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${u.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ (દલાલ વગર)</span>'}
-              </td>
-              <td class="text-cyan-300 font-mono whitespace-nowrap">${u.lot_no} <span class="text-[10px] text-slate-400">(${u.carats || '-'}ct)</span></td>
-              <td class="text-slate-300 whitespace-nowrap">₹${u.total.toLocaleString('en-IN')}</td>
-              <td class="text-emerald-400 whitespace-nowrap">₹${u.paid.toLocaleString('en-IN')}</td>
-              <td class="text-right whitespace-nowrap">
-                <div class="flex items-center justify-end gap-1">
-                  <button onclick="openReceiveSaleModal(${u.id})" class="px-2.5 py-1 bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 rounded text-[10px] font-bold">💰 જમા કરો</button>
-                  ${whatsappBtn}
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join('');
-        if (tfoot) {
-          tfoot.innerHTML = `
-            <tr class="bg-slate-900/90 border-t-2 border-amber-500/50 font-black text-xs">
-              <td class="text-amber-300 whitespace-nowrap">કુલ ટોટલ (${list.length} બિલ)</td>
-              <td class="text-amber-400 text-sm whitespace-nowrap">₹${Math.round(sumBal).toLocaleString('en-IN')}</td>
-              <td colspan="4" class="text-slate-400 font-normal text-[11px]">બધી પાર્ટીઓના કુલ લેવાના</td>
-              <td class="text-slate-200 whitespace-nowrap">₹${Math.round(sumBill).toLocaleString('en-IN')}</td>
-              <td class="text-emerald-400 whitespace-nowrap">₹${Math.round(sumPaid).toLocaleString('en-IN')}</td>
-              <td></td>
-            </tr>`;
-        }
+        renderUghraniPopup4();
       } catch (err) {
         console.error(err);
       }
