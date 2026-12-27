@@ -751,11 +751,11 @@
         </div>
 
         <div id="ownRoughPriceRow2" class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="text-[11px] font-semibold text-cyan-300">Carat (રફ વજન ct)</label>
+          <div id="lotCaratWrap2">
+            <label id="lotCaratLbl2" class="text-[11px] font-semibold text-cyan-300">Carat (કાચું રફ વજન ct)</label>
             <input type="number" step="0.01" id="lotCarat2" oninput="onLot2CaratChange()" placeholder="100.00" class="w-full bg-slate-950 border border-cyan-600/60 rounded-xl p-2 text-white font-bold">
           </div>
-          <div>
+          <div id="lotRateWrap2">
             <label class="text-[11px] font-semibold text-slate-300">Rate (ભાવ ₹/ct)</label>
             <input type="number" step="1" id="lotRate2" oninput="calcLot2Costs()" placeholder="2500" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
           </div>
@@ -769,6 +769,7 @@
           <div class="flex flex-col justify-center text-[10px] text-slate-300">
             <span>દલાલી નિયમ (જેન્તીભાઈ ભાણો):</span>
             <span id="jwDalaliRuleBadge2" class="font-bold text-amber-300">₹65 અંદર: ₹1.5/pc | 65 ઉપર: ₹2/pc</span>
+            <span class="text-indigo-200/80 mt-0.5">💡 ગેલેક્સી/પ્લાનિંગ પછીની ચઢતી (દા.ત. 30) નીચે લખો → કુલ નંગ ઓટો ગણાશે!</span>
           </div>
         </div>
 
@@ -1900,9 +1901,13 @@
     function onLot2TypeChange() {
       const t = document.getElementById('lotType2').value;
       const isJw = (t === 'job_work');
-      document.getElementById('ownRoughPriceRow2').classList.toggle('hidden', isJw);
+      // ALWAYS keep raw Carat weight visible! Hide only rough Rate (₹/ct) for Vepari Job-Work.
+      document.getElementById('lotRateWrap2').classList.toggle('hidden', isJw);
+      document.getElementById('lotCaratWrap2').className = isJw ? 'col-span-2' : '';
+      document.getElementById('lotCaratLbl2').textContent = isJw ? 'Carat (વેપારીનું કાચું રફ વજન ct)' : 'Carat (કાચું રફ વજન ct)';
       document.getElementById('jobWorkRateRow2').classList.toggle('hidden', !isJw);
       if (isJw) {
+        document.getElementById('lotRate2').value = '0';
         if (!document.getElementById('lotParty2').value) document.getElementById('lotParty2').value = 'Mahendra Brothers';
         if (!document.getElementById('lotBroker2').value) document.getElementById('lotBroker2').value = 'Jentibhai Bhano';
       }
