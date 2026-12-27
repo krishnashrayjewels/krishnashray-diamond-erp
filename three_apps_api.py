@@ -6009,3 +6009,106 @@ def delete_repairing_job(rep_id: int):
     log_audit("Kamlesh Dobariya", "DELETE", "repairing_job", str(rep_id),
               f"Deleted repairing entry {row['rep_no']} ({row['lot_no']}, {row['sent_carats']} ct)")
     return {"status": "success"}
+
+
+# ============================================================
+# APP 1 PARCEL ASSORTMENT CALCULATOR (15 Marks + -2 / +2 / +6.5 Sieve %)
+# ============================================================
+
+def _assortment_ensure_table(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS assortment_sheets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT,
+            lot_label TEXT,
+            expected_total_ct REAL DEFAULT 0.0,
+            pct_m2 REAL DEFAULT 0.0,
+            pct_p2 REAL DEFAULT 0.0,
+            pct_p65 REAL DEFAULT 0.0,
+            total_weight_ct REAL DEFAULT 0.0,
+            total_value REAL DEFAULT 0.0,
+            avg_rate_per_ct REAL DEFAULT 0.0,
+            avg_m2 REAL DEFAULT 0.0,
+            avg_p2 REAL DEFAULT 0.0,
+            avg_p65 REAL DEFAULT 0.0,
+            marks_json TEXT,
+            notes TEXT,
+            created_by TEXT,
+            created_at TEXT
+        )
+    """)
+
+
+class AssortmentSheetSave(BaseModel):
+    date: Optional[str] = ""
+    lot_label: str
+    expected_total_ct: Optional[float] = 0.0
+    pct_m2: Optional[float] = 0.0
+    pct_p2: Optional[float] = 0.0
+    pct_p65: Optional[float] = 0.0
+    total_weight_ct: Optional[float] = 0.0
+    total_value: Optional[float] = 0.0
+    avg_rate_per_ct: Optional[float] = 0.0
+    avg_m2: Optional[float] = 0.0
+    avg_p2: Optional[float] = 0.0
+    avg_p65: Optional[float] = 0.0
+    marks: List[dict] = []
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+
+@router.get("/api/app1/assortments")
+def list_app1_assortments():
+    conn = get_db()
+    _assortment_ensure_table(conn)
+    rows = [dict(r) for r in conn.execute("SELECT * FROM assortment_sheets ORDER BY id DESC").fetchall()]
+    conn.close()
+    for r in rows:
+        try:
+            r["marks"] = json.loads(r.get("marks_json") or "[]")
+        except Exception:
+            r["marks"] = []
+    return {"sheets": rows}
+
+
+@router.post("/api/app1/assortments")
+def save_app1_assortment(req: AssortmentSheetSave):
+    if not (req.lot_label or "").strip():
+        raise HTTPException(status_code=400, detail="Lot / Origin નામ (દા.ત. Russian, Angola, Dominion) લખો")
+    conn = get_db()
+    _assortment_ensure_table(conn)
+    cur = conn.cursor()
+    dt = (req.date or "").strip() or datetime.now().strftime("%Y-%m-%d")
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cur.execute("""
+        INSERT INTO assortment_sheets (
+            date, lot_label, expected_total_ct, pct_m2, pct_p2, pct_p65,
+            total_weight_ct, total_value, avg_rate_per_ct, avg_m2, avg_p2, avg_p65,
+            marks_json, notes, created_by, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        dt, req.lot_label.strip(), float(req.expected_total_ct or 0.0),
+        float(req.pct_m2 or 0.0), float(req.pct_p2 or 0.0), float(req.pct_p65 or 0.0),
+        round(float(req.total_weight_ct or 0.0), 2), round(float(req.total_value or 0.0), 2),
+        round(float(req.avg_rate_per_ct or 0.0), 2),
+        round(float(req.avg_m2 or 0.0), 2), round(float(req.avg_p2 or 0.0), 2), round(float(req.avg_p65 or 0.0), 2),
+        json.dumps(req.marks or [], ensure_ascii=False), (req.notes or "").strip(),
+        req.user_name or "Kamlesh Dobariya", now_s
+    ))
+    sid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    log_audit(req.user_name or "Kamlesh Dobariya", "CREATE", "app1_assortment", str(sid),
+              f"Saved Assortment '{req.lot_label}': {req.total_weight_ct} ct, avg ₹{req.avg_rate_per_ct}/ct")
+    return {"status": "success", "id": sid}
+
+
+@router.delete("/api/app1/assortments/{sheet_id}")
+def delete_app1_assortment(sheet_id: int):
+    conn = get_db()
+    _assortment_ensure_table(conn)
+    cur = conn.cursor()
+    cur.execute("DELETE FROM assortment_sheets WHERE id = ?", (sheet_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success"}

@@ -246,6 +246,115 @@
       </div>
     </div>
 
+    <!-- PARCEL ASSORTMENT & SIEVE % WEIGHTED AVERAGE CALCULATOR -->
+    <div class="glass-card rounded-2xl p-4 sm:p-5 border border-indigo-500/40 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span>📊 પાર્સલ એસોર્ટમેન્ટ &amp; સરેરાશ ભાવ કેલ્ક્યુલેટર (15 Marks + -2 / +2 / +6.5)</span>
+          </h2>
+          <p class="text-[10px] text-slate-400">Lot (Russian / Angola / Dominion...) ના -2, +2 (Star), +6.5 (Melee) ટકા મુજબ દરેક માર્કાનો વજન, % અને સરેરાશ ભાવ/ct આપોઆપ ગણાશે</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="toggleAssortPanel()" id="btnToggleAssort" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold">▾ ખોલો / બંધ કરો</button>
+          <button type="button" onclick="resetAssortForm()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">↺ નવું પાર્સલ</button>
+        </div>
+      </div>
+
+      <div id="assortPanelBody" class="space-y-3">
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+          <div class="sm:col-span-2">
+            <label class="block text-[10px] text-cyan-300 font-bold mb-1">લોટ / ઓરિજિન (Lot No.)</label>
+            <input type="text" id="asLotLabel" placeholder="Russian / Angola / Dominion..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white font-bold">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">કુલ અપેક્ષિત વજન (ct)</label>
+            <input type="number" step="0.01" id="asExpectedCt" oninput="recalcAssort()" placeholder="Match માટે" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-amber-300 font-bold mb-1">-2 (Minus 2) %</label>
+            <input type="number" step="0.01" id="asPctM2" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-amber-500/50 rounded-lg p-2 text-amber-300 font-bold">
+          </div>
+          <div>
+            <label class="block text-[10px] text-emerald-300 font-bold mb-1">+2 (Star) %</label>
+            <input type="number" step="0.01" id="asPctP2" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-emerald-500/50 rounded-lg p-2 text-emerald-300 font-bold">
+          </div>
+          <div>
+            <label class="block text-[10px] text-cyan-300 font-bold mb-1">+6.5 (Melee) %</label>
+            <input type="number" step="0.01" id="asPctP65" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-cyan-500/50 rounded-lg p-2 text-cyan-300 font-bold">
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-800">
+          <span id="asSievePctStatus" class="font-bold text-slate-300">Sieve % સરવાળો: 0.00%</span>
+          <span id="asWeightMatchStatus" class="font-bold text-slate-400">કુલ એસોર્ટેડ વજન: 0.00 ct</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-[420px] rounded-xl border border-slate-800 bg-slate-950/70">
+          <table class="w-full text-left text-xs border-collapse min-w-[780px]">
+            <thead class="sticky top-0 bg-slate-900 text-slate-300 text-[10px] uppercase border-b border-slate-700 z-10">
+              <tr>
+                <th class="py-2 px-2.5">માર્કો (Mark)</th>
+                <th class="py-2 px-2 text-cyan-300">વજન (ct)</th>
+                <th class="py-2 px-2 text-emerald-300">% (Auto)</th>
+                <th class="py-2 px-2 text-amber-300">-2 ભાવ/ct</th>
+                <th class="py-2 px-2 text-emerald-300">+2 ભાવ/ct</th>
+                <th class="py-2 px-2 text-cyan-300">+6.5 ભાવ/ct</th>
+                <th class="py-2 px-2 text-indigo-300">સરેરાશ ભાવ/ct</th>
+                <th class="py-2 px-2 text-right text-white">કુલ રકમ (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="assortMarksBody" class="divide-y divide-slate-800/50"></tbody>
+            <tfoot class="sticky bottom-0 bg-slate-900 border-t-2 border-indigo-500/60 font-bold text-xs">
+              <tr>
+                <td class="py-2.5 px-2.5 text-indigo-300">કુલ TOTAL</td>
+                <td id="asTotWt" class="py-2.5 px-2 text-cyan-300">0.00 ct</td>
+                <td id="asTotPct" class="py-2.5 px-2 text-emerald-300">0.00%</td>
+                <td id="asAvgM2" class="py-2.5 px-2 text-amber-300">₹0</td>
+                <td id="asAvgP2" class="py-2.5 px-2 text-emerald-300">₹0</td>
+                <td id="asAvgP65" class="py-2.5 px-2 text-cyan-300">₹0</td>
+                <td id="asOverallAvg" class="py-2.5 px-2 text-amber-400 font-black text-sm">₹0 / ct</td>
+                <td id="asTotVal" class="py-2.5 px-2 text-right text-emerald-400 font-black text-sm">₹0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-amber-500/30">
+            <span class="text-[10px] text-amber-300">-2 (Minus 2) હિસ્સો</span>
+            <p id="asCardM2" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
+          </div>
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-emerald-500/30">
+            <span class="text-[10px] text-emerald-300">+2 (Star) હિસ્સો</span>
+            <p id="asCardP2" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
+          </div>
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-cyan-500/30">
+            <span class="text-[10px] text-cyan-300">+6.5 (Melee) હિસ્સો</span>
+            <p id="asCardP65" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
+          </div>
+          <div class="bg-indigo-950/50 p-2.5 rounded-xl border border-indigo-400/60">
+            <span class="text-[10px] text-indigo-200 font-bold">👉 આખા માલની સરેરાશ (Blended Avg)</span>
+            <p id="asCardOverall" class="font-black text-amber-400 text-base mt-0.5">₹0 / ct</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="asNotes" placeholder="નોંધ (Optional — દા.ત. રશિયન બિલ નં. / માર્કેટ રેટ)" class="flex-1 min-w-[180px] bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white">
+          <button type="button" onclick="addCustomAssortMark()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">+ કસ્ટમ માર્કો</button>
+          <button type="button" onclick="saveAssortSheet()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow">💾 એસોર્ટમેન્ટ સેવ કરો</button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">📂 સેવ કરેલા એસોર્ટમેન્ટ (Russian / Angola / Dominion તુલના)</span>
+            <button type="button" onclick="loadAssortSheets()" class="text-[10px] text-cyan-400 font-bold">🔄 Refresh</button>
+          </div>
+          <div id="asSavedList" class="overflow-x-auto max-h-[200px] text-xs text-slate-400">લોડ થઈ રહ્યું છે...</div>
+        </div>
+      </div>
+    </div>
+
     <!-- GOOGLE SHEETS STYLE DATA TABLE (EXACTLY MATCHING NOTEBOOK COLUMNS) -->
     <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -1168,6 +1277,210 @@
       calcEditModalLive();
     }
     
+
+    // ============================================================
+    // PARCEL ASSORTMENT CALCULATOR (15 Marks + -2 / +2 / +6.5 Sieve %)
+    // ============================================================
+    const DEFAULT_ASSORT_MARKS = ['JEW','SC','COLL','SD','DEL','RANGE','EX5','OWLB','OLB','TTLB','TLB','LBD','TLC','NATTS','REPAIRING'];
+    let assortMarks = DEFAULT_ASSORT_MARKS.map(m => ({ mark: m, wt: '', r_m2: '', r_p2: '', r_p65: '' }));
+    let savedAssortSheets = [];
+
+    function toggleAssortPanel() {
+      const b = document.getElementById('assortPanelBody');
+      if (b) b.classList.toggle('hidden');
+    }
+
+    function renderAssortRows() {
+      const tb = document.getElementById('assortMarksBody');
+      if (!tb) return;
+      tb.innerHTML = assortMarks.map((r, idx) => `
+        <tr class="hover:bg-slate-800/40 ${r.mark === 'REPAIRING' ? 'bg-orange-950/20' : ''}">
+          <td class="py-1.5 px-2.5 font-bold ${r.mark === 'REPAIRING' ? 'text-orange-300' : 'text-white'} whitespace-nowrap">${r.mark}</td>
+          <td class="py-1 px-1"><input type="number" step="0.01" data-idx="${idx}" data-f="wt" value="${r.wt}" oninput="onAssortInput(this)" placeholder="0.00" class="w-20 bg-slate-950 border border-cyan-700/50 rounded px-2 py-1 text-cyan-300 font-bold text-xs"></td>
+          <td id="asPct_${idx}" class="py-1.5 px-2 font-bold text-emerald-300 whitespace-nowrap">0.00%</td>
+          <td class="py-1 px-1"><input type="number" step="1" data-idx="${idx}" data-f="r_m2" value="${r.r_m2}" oninput="onAssortInput(this)" placeholder="₹/ct" class="w-24 bg-slate-950 border border-amber-700/40 rounded px-2 py-1 text-amber-300 text-xs"></td>
+          <td class="py-1 px-1"><input type="number" step="1" data-idx="${idx}" data-f="r_p2" value="${r.r_p2}" oninput="onAssortInput(this)" placeholder="₹/ct" class="w-24 bg-slate-950 border border-emerald-700/40 rounded px-2 py-1 text-emerald-300 text-xs"></td>
+          <td class="py-1 px-1"><input type="number" step="1" data-idx="${idx}" data-f="r_p65" value="${r.r_p65}" oninput="onAssortInput(this)" placeholder="₹/ct" class="w-24 bg-slate-950 border border-cyan-700/40 rounded px-2 py-1 text-cyan-300 text-xs"></td>
+          <td id="asRowAvg_${idx}" class="py-1.5 px-2 font-bold text-indigo-300 whitespace-nowrap">₹0</td>
+          <td id="asRowVal_${idx}" class="py-1.5 px-2 text-right font-bold text-white whitespace-nowrap">₹0</td>
+        </tr>
+      `).join('');
+      recalcAssort();
+    }
+
+    function onAssortInput(el) {
+      const idx = parseInt(el.dataset.idx);
+      const f = el.dataset.f;
+      if (assortMarks[idx]) assortMarks[idx][f] = el.value;
+      recalcAssort();
+    }
+
+    function addCustomAssortMark() {
+      const name = (prompt('નવા માર્કાનું નામ લખો (દા.ત. PK, M-LIGHT, REJ):') || '').trim().toUpperCase();
+      if (!name) return;
+      assortMarks.push({ mark: name, wt: '', r_m2: '', r_p2: '', r_p65: '' });
+      renderAssortRows();
+    }
+
+    function resetAssortForm() {
+      document.getElementById('asLotLabel').value = '';
+      document.getElementById('asExpectedCt').value = '';
+      document.getElementById('asPctM2').value = '0';
+      document.getElementById('asPctP2').value = '0';
+      document.getElementById('asPctP65').value = '0';
+      document.getElementById('asNotes').value = '';
+      assortMarks = DEFAULT_ASSORT_MARKS.map(m => ({ mark: m, wt: '', r_m2: '', r_p2: '', r_p65: '' }));
+      renderAssortRows();
+    }
+
+    function calcAssortStats() {
+      const pM2 = parseFloat(document.getElementById('asPctM2').value) || 0;
+      const pP2 = parseFloat(document.getElementById('asPctP2').value) || 0;
+      const pP65 = parseFloat(document.getElementById('asPctP65').value) || 0;
+      const expCt = parseFloat(document.getElementById('asExpectedCt').value) || 0;
+      const totWt = assortMarks.reduce((a, r) => a + (parseFloat(r.wt) || 0), 0);
+      let totVal = 0, valM2 = 0, wtM2 = 0, valP2 = 0, wtP2 = 0, valP65 = 0, wtP65 = 0;
+      const enriched = assortMarks.map(r => {
+        const w = parseFloat(r.wt) || 0;
+        const pct = totWt > 0 ? (w / totWt * 100) : 0;
+        const rm = parseFloat(r.r_m2) || 0;
+        const rp = parseFloat(r.r_p2) || 0;
+        const r65 = parseFloat(r.r_p65) || 0;
+        let wSum = 0, wtPctSum = 0;
+        if (rm > 0 && pM2 > 0) { wSum += rm * pM2; wtPctSum += pM2; }
+        if (rp > 0 && pP2 > 0) { wSum += rp * pP2; wtPctSum += pP2; }
+        if (r65 > 0 && pP65 > 0) { wSum += r65 * pP65; wtPctSum += pP65; }
+        let avgRate = 0;
+        if (wtPctSum > 0) avgRate = wSum / wtPctSum;
+        else {
+          const entered = [rm, rp, r65].filter(x => x > 0);
+          avgRate = entered.length ? entered.reduce((a, b) => a + b, 0) / entered.length : 0;
+        }
+        const rowVal = w * avgRate;
+        totVal += rowVal;
+        if (rm > 0 && w > 0) { const s = w * (pM2 > 0 ? pM2 / 100 : 1); wtM2 += s; valM2 += s * rm; }
+        if (rp > 0 && w > 0) { const s = w * (pP2 > 0 ? pP2 / 100 : 1); wtP2 += s; valP2 += s * rp; }
+        if (r65 > 0 && w > 0) { const s = w * (pP65 > 0 ? pP65 / 100 : 1); wtP65 += s; valP65 += s * r65; }
+        return { ...r, wt_num: w, pct: Number(pct.toFixed(2)), avg_rate: Math.round(avgRate), row_val: Math.round(rowVal) };
+      });
+      return {
+        pM2, pP2, pP65, expCt, totWt, totVal,
+        avgM2: wtM2 > 0 ? Math.round(valM2 / wtM2) : 0,
+        avgP2: wtP2 > 0 ? Math.round(valP2 / wtP2) : 0,
+        avgP65: wtP65 > 0 ? Math.round(valP65 / wtP65) : 0,
+        overallAvg: totWt > 0 ? Math.round(totVal / totWt) : 0,
+        enriched
+      };
+    }
+
+    function recalcAssort() {
+      const s = calcAssortStats();
+      s.enriched.forEach((r, idx) => {
+        const elP = document.getElementById(`asPct_${idx}`);
+        const elA = document.getElementById(`asRowAvg_${idx}`);
+        const elV = document.getElementById(`asRowVal_${idx}`);
+        if (elP) elP.innerText = r.pct.toFixed(2) + '%';
+        if (elA) elA.innerText = '₹' + r.avg_rate.toLocaleString('en-IN');
+        if (elV) elV.innerText = '₹' + r.row_val.toLocaleString('en-IN');
+      });
+      const pSum = s.pM2 + s.pP2 + s.pP65;
+      const psEl = document.getElementById('asSievePctStatus');
+      if (psEl) {
+        const ok = Math.abs(pSum - 100) < 0.05;
+        psEl.className = 'font-bold ' + (ok ? 'text-emerald-400' : (pSum > 0 ? 'text-amber-300' : 'text-slate-400'));
+        psEl.innerText = `Sieve % સરવાળો: ${pSum.toFixed(2)}% ${ok ? '✓ પરફેક્ટ 100%' : (pSum > 0 ? '(100% થવો જોઈએ)' : '')}`;
+      }
+      const wmEl = document.getElementById('asWeightMatchStatus');
+      if (wmEl) {
+        if (s.expCt > 0) {
+          const diff = s.totWt - s.expCt;
+          const ok = Math.abs(diff) < 0.02;
+          wmEl.className = 'font-bold ' + (ok ? 'text-emerald-400' : 'text-rose-400');
+          wmEl.innerText = `એસોર્ટેડ: ${s.totWt.toFixed(2)} ct vs અપેક્ષિત: ${s.expCt.toFixed(2)} ct ${ok ? '✓ Match!' : `(ફરક: ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} ct)`}`;
+        } else {
+          wmEl.className = 'font-bold text-cyan-300';
+          wmEl.innerText = `કુલ એસોર્ટેડ વજન: ${s.totWt.toFixed(2)} ct`;
+        }
+      }
+      document.getElementById('asTotWt').innerText = s.totWt.toFixed(2) + ' ct';
+      document.getElementById('asTotPct').innerText = (s.totWt > 0 ? '100.00%' : '0.00%');
+      document.getElementById('asAvgM2').innerText = '₹' + s.avgM2.toLocaleString('en-IN');
+      document.getElementById('asAvgP2').innerText = '₹' + s.avgP2.toLocaleString('en-IN');
+      document.getElementById('asAvgP65').innerText = '₹' + s.avgP65.toLocaleString('en-IN');
+      document.getElementById('asOverallAvg').innerText = '₹' + s.overallAvg.toLocaleString('en-IN') + ' / ct';
+      document.getElementById('asTotVal').innerText = '₹' + Math.round(s.totVal).toLocaleString('en-IN');
+      document.getElementById('asCardM2').innerText = `${(s.totWt * s.pM2 / 100).toFixed(2)} ct | Avg ₹${s.avgM2.toLocaleString('en-IN')}/ct`;
+      document.getElementById('asCardP2').innerText = `${(s.totWt * s.pP2 / 100).toFixed(2)} ct | Avg ₹${s.avgP2.toLocaleString('en-IN')}/ct`;
+      document.getElementById('asCardP65').innerText = `${(s.totWt * s.pP65 / 100).toFixed(2)} ct | Avg ₹${s.avgP65.toLocaleString('en-IN')}/ct`;
+      document.getElementById('asCardOverall').innerText = '₹' + s.overallAvg.toLocaleString('en-IN') + ' / ct';
+    }
+
+    async function saveAssortSheet() {
+      const lotLabel = (document.getElementById('asLotLabel').value || '').trim();
+      if (!lotLabel) { alert('લોટ / ઓરિજિન નામ (દા.ત. Russian, Angola, Dominion) લખો!'); return; }
+      const s = calcAssortStats();
+      const res = await fetch('/api/app1/assortments', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          date: new Date().toISOString().split('T')[0],
+          lot_label: lotLabel, expected_total_ct: s.expCt,
+          pct_m2: s.pM2, pct_p2: s.pP2, pct_p65: s.pP65,
+          total_weight_ct: Number(s.totWt.toFixed(2)),
+          total_value: Math.round(s.totVal), avg_rate_per_ct: s.overallAvg,
+          avg_m2: s.avgM2, avg_p2: s.avgP2, avg_p65: s.avgP65,
+          marks: assortMarks, notes: (document.getElementById('asNotes').value || '').trim(),
+          user_name: 'Kamlesh Dobariya'
+        })
+      });
+      const d = await res.json();
+      if (!res.ok) { alert(d.detail || 'Save error'); return; }
+      alert(`✅ '${lotLabel}' એસોર્ટમેન્ટ સેવ થઈ ગયું! સરેરાશ: ₹${s.overallAvg.toLocaleString('en-IN')} / ct`);
+      loadAssortSheets();
+    }
+
+    async function loadAssortSheets() {
+      const box = document.getElementById('asSavedList');
+      if (!box) return;
+      try {
+        const res = await fetch('/api/app1/assortments');
+        const d = await res.json();
+        savedAssortSheets = d.sheets || [];
+        if (!savedAssortSheets.length) { box.innerHTML = '<p class="text-[11px] text-slate-500 py-2">હજુ કોઈ એસોર્ટમેન્ટ સેવ થયેલ નથી.</p>'; return; }
+        box.innerHTML = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-800 text-[10px] text-slate-400"><th class="py-1.5 pr-2">તારીખ</th><th class="pr-2">Lot</th><th class="pr-2">વજન</th><th class="pr-2">-2/+2/+6.5 %</th><th class="pr-2">સરેરાશ/ct</th><th class="pr-2">કુલ ₹</th><th class="text-right">Action</th></tr></thead><tbody>` +
+          savedAssortSheets.map(sh => `<tr class="border-b border-slate-800/50 hover:bg-slate-800/30">
+            <td class="py-1.5 pr-2 whitespace-nowrap">${fmtD(sh.date)}</td>
+            <td class="pr-2 font-bold text-cyan-300 whitespace-nowrap">${sh.lot_label}</td>
+            <td class="pr-2 whitespace-nowrap">${Number(sh.total_weight_ct||0).toFixed(2)} ct</td>
+            <td class="pr-2 whitespace-nowrap text-[10px]">${sh.pct_m2||0}% / ${sh.pct_p2||0}% / ${sh.pct_p65||0}%</td>
+            <td class="pr-2 font-black text-amber-400 whitespace-nowrap">₹${Math.round(sh.avg_rate_per_ct||0).toLocaleString('en-IN')}/ct</td>
+            <td class="pr-2 text-emerald-400 whitespace-nowrap">₹${Math.round(sh.total_value||0).toLocaleString('en-IN')}</td>
+            <td class="text-right whitespace-nowrap"><button type="button" onclick="openSavedAssort(${sh.id})" class="px-2 py-0.5 rounded bg-indigo-600/40 text-indigo-200 text-[10px] font-bold mr-1">ખોલો</button><button type="button" onclick="deleteSavedAssort(${sh.id})" class="px-1.5 py-0.5 rounded bg-slate-800 text-rose-400 text-[10px]">🗑</button></td>
+          </tr>`).join('') + '</tbody></table>';
+      } catch (e) { box.innerHTML = '<p class="text-rose-400 text-[11px]">Error: ' + e.message + '</p>'; }
+    }
+
+    function openSavedAssort(id) {
+      const sh = savedAssortSheets.find(x => x.id === id);
+      if (!sh) return;
+      document.getElementById('asLotLabel').value = sh.lot_label || '';
+      document.getElementById('asExpectedCt').value = sh.expected_total_ct || '';
+      document.getElementById('asPctM2').value = sh.pct_m2 || 0;
+      document.getElementById('asPctP2').value = sh.pct_p2 || 0;
+      document.getElementById('asPctP65').value = sh.pct_p65 || 0;
+      document.getElementById('asNotes').value = sh.notes || '';
+      assortMarks = (sh.marks && sh.marks.length) ? sh.marks.map(m => ({ mark: m.mark, wt: m.wt ?? '', r_m2: m.r_m2 ?? '', r_p2: m.r_p2 ?? '', r_p65: m.r_p65 ?? '' })) : DEFAULT_ASSORT_MARKS.map(m => ({ mark: m, wt: '', r_m2: '', r_p2: '', r_p65: '' }));
+      renderAssortRows();
+      document.getElementById('assortPanelBody').classList.remove('hidden');
+    }
+
+    async function deleteSavedAssort(id) {
+      if (!confirm('આ સેવ કરેલું એસોર્ટમેન્ટ ડિલીટ કરવું છે?')) return;
+      await fetch(`/api/app1/assortments/${id}`, { method: 'DELETE' });
+      loadAssortSheets();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { renderAssortRows(); loadAssortSheets(); });
+
   </script>
 <button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
 </body>
