@@ -708,15 +708,7 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
         # 4. Also auto-create GST Tax Invoice in App 5 (HSN 9988, CGST 0.75% + SGST 0.75%, matching Parmes/Jayantibhai format)
         try:
             _app5_ensure_tables()
-            import re as _re5
-            _mx5, _mx5_raw = 0, ""
-            for _r5 in cursor.execute("SELECT invoice_no FROM app5_invoices").fetchall():
-                _s5 = (_r5["invoice_no"] or "").strip()
-                if _re5.fullmatch(r"\d+", _s5):
-                    _v5 = int(_s5)
-                    if _v5 > _mx5:
-                        _mx5, _mx5_raw = _v5, _s5
-            _next5_no = str(_mx5 + 1).zfill(len(_mx5_raw)) if (_mx5_raw and len(_mx5_raw) > 1 and _mx5_raw[0] == "0") else str(_mx5 + 1)
+            _next5_no = _app5_next_pure_digit_no(cursor)
             # Auto-fill buyer GSTIN / address / state from latest prior invoice matching party name
             _prev_p = cursor.execute(
                 "SELECT buyer_name, buyer_address, buyer_gstin, buyer_state FROM app5_invoices WHERE LOWER(TRIM(COALESCE(buyer_name,''))) LIKE ? ORDER BY id DESC LIMIT 1",
@@ -5384,6 +5376,7 @@ def view_app4_sale_pdf(sale_id: int):
             "SELECT buyer_name, buyer_address, buyer_gstin, buyer_state FROM app5_invoices WHERE LOWER(TRIM(COALESCE(buyer_name,''))) LIKE ? ORDER BY id DESC LIMIT 1",
             (f"%{party.strip().lower()}%",),
         ).fetchone()
+        auto_no5 = _app5_next_pure_digit_no(conn2)
         conn2.close()
         pcs = int(s.get("pcs") or 0)
         rate_pc = float(s.get("rate_per_pc") or 0)
@@ -5405,7 +5398,7 @@ def view_app4_sale_pdf(sale_id: int):
         fake_inv = {
             "invoice_type": "gst",
             "bill_direction": "sell",
-            "invoice_no": doc_no,
+            "invoice_no": auto_no5,
             "invoice_date": doc_date,
             "copy_type": "buyer",
             "buyer_name": (prev_p["buyer_name"] if prev_p else party) or party,
@@ -5502,29 +5495,30 @@ def get_app5_invoices():
     return {"invoices": rows}
 
 
-@router.get("/api/app5/next_invoice_no")
-def next_app5_invoice_no():
-    _app5_ensure_tables()
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("SELECT invoice_no FROM app5_invoices")
+def _app5_next_pure_digit_no(cur):
+    """Returns next zero-padded pure-digit invoice number (001..008, 9 -> 010 -> 011)."""
+    import re as _re
     mx = 0
     mx_raw = ""
-    import re as _re
-    for r in cur.fetchall():
+    for r in cur.execute("SELECT invoice_no FROM app5_invoices").fetchall():
         s = (r["invoice_no"] or "").strip()
-        # Dec 13 Boss rule: ONLY pure-digit bill numbers count for auto-numbering.
-        # Prefixed numbers (SL302, PR/25-26/001, GJ/25-26/001) are separate series, never count them.
+        # Only pure-digit bill numbers count; prefixed series (SL302, PR/25-26/001, GJ/25-26/001) are separate.
         if _re.fullmatch(r"\d+", s):
             v = int(s)
             if v > mx:
                 mx = v
                 mx_raw = s
+    return str(mx + 1).zfill(max(3, len(mx_raw)))
+
+
+@router.get("/api/app5/next_invoice_no")
+def next_app5_invoice_no():
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    nxt = _app5_next_pure_digit_no(cur)
     conn.close()
-    # Preserve zero-padding style of the highest number (009 -> 010), plain otherwise (9 -> 10)
-    if mx_raw and len(mx_raw) > 1 and mx_raw[0] == "0":
-        return {"next": str(mx + 1).zfill(len(mx_raw))}
-    return {"next": mx + 1}
+    return {"next": nxt}
 
 
 @router.delete("/api/app5/invoices/{inv_id}")
