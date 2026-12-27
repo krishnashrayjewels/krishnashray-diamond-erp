@@ -7041,6 +7041,79 @@ def reopen_repairing_job(rep_id: int):
     return {"status": "success", "job_status": new_st, "pending_carats": pend_ct}
 
 
+class RepairPartUpdateReq(BaseModel):
+    return_carats: Optional[float] = None
+    return_pcs: Optional[int] = None
+    labour_amount: Optional[float] = None
+    rate_per_pc: Optional[float] = 20.0
+    notes: Optional[str] = None
+
+
+@router.post("/api/repairing/returns/{part_id}/update")
+def update_repairing_part(part_id: int, req: RepairPartUpdateReq):
+    conn = get_db()
+    _repairing_ensure_table(conn)
+    cur = conn.cursor()
+    prow = cur.execute("SELECT * FROM repairing_returns WHERE id = ?", (part_id,)).fetchone()
+    if not prow:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Repairing part not found")
+    p = dict(prow)
+    rep_id = p["rep_id"]
+    new_ct = round(float(req.return_carats), 2) if req.return_carats is not None else float(p.get("return_carats") or 0.0)
+    new_pcs = int(req.return_pcs) if req.return_pcs is not None else int(p.get("return_pcs") or 0)
+    if req.labour_amount is not None:
+        new_lab = round(float(req.labour_amount), 2)
+    else:
+        new_lab = round(new_pcs * float(req.rate_per_pc if req.rate_per_pc is not None else 20.0), 2)
+    new_notes = req.notes.strip() if req.notes is not None else (p.get("notes") or "")
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cur.execute(
+        "UPDATE repairing_returns SET return_carats = ?, return_pcs = ?, labour_amount = ?, notes = ? WHERE id = ?",
+        (new_ct, new_pcs, new_lab, new_notes, part_id),
+    )
+    # Recompute parent job aggregates
+    jrow = cur.execute("SELECT * FROM repairing_jobs WHERE id = ?", (rep_id,)).fetchone()
+    if jrow:
+        d = dict(jrow)
+        agg = cur.execute(
+            "SELECT COALESCE(SUM(return_carats),0) AS r_ct, COALESCE(SUM(return_pcs),0) AS r_pcs, COALESCE(SUM(labour_amount),0) AS r_lab, COUNT(*) AS cnt FROM repairing_returns WHERE rep_id = ?",
+            (rep_id,),
+        ).fetchone()
+        cum_ct = round(float(agg["r_ct"] or 0.0), 2)
+        cum_pcs = int(agg["r_pcs"] or 0)
+        cum_lab = round(float(agg["r_lab"] or 0.0), 2)
+        sent_ct = float(d.get("sent_carats") or 0.0)
+        sent_pcs = int(d.get("sent_pcs") or 0)
+        base_rate = float(d.get("base_rate_per_ct") or 0.0)
+        base_val = round(sent_ct * base_rate, 2)
+        tot_after = round(base_val + cum_lab, 2) if cum_ct > 0 else 0.0
+        final_rate = round(tot_after / cum_ct, 2) if cum_ct > 0 else 0.0
+        extra_rate = round(final_rate - base_rate, 2) if cum_ct > 0 else 0.0
+        st = d.get("status") or "partial"
+        if st == "returned":
+            pend_ct, pend_pcs = 0.0, 0
+            loss_ct = round(sent_ct - cum_ct, 2)
+            loss_pct = round((loss_ct / sent_ct) * 100.0, 2) if sent_ct > 0 else 0.0
+            pcs_loss = (sent_pcs - cum_pcs) if sent_pcs > 0 else 0
+        else:
+            pend_ct = round(max(0.0, sent_ct - cum_ct), 2)
+            pend_pcs = max(0, sent_pcs - cum_pcs) if sent_pcs > 0 else 0
+            loss_ct, loss_pct, pcs_loss = 0.0, 0.0, 0
+        cur.execute("""
+            UPDATE repairing_jobs SET
+                return_carats = ?, return_pcs = ?, pending_carats = ?, pending_pcs = ?,
+                weight_loss_ct = ?, weight_loss_pct = ?, pcs_loss = ?,
+                repair_labour_amount = ?, total_after_repair = ?, final_rate_per_ct = ?, extra_cost_per_ct = ?,
+                updated_at = ?
+            WHERE id = ?
+        """, (cum_ct, cum_pcs, pend_ct, pend_pcs, loss_ct, loss_pct, pcs_loss, cum_lab, tot_after, final_rate, extra_rate, now_s, rep_id))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "UPDATE", "repairing_part", str(part_id), f"Updated Part {p['part_no']} (rep {rep_id}): {new_ct} ct, {new_pcs} pcs, lab ₹{new_lab}")
+    return {"status": "success", "part_id": part_id, "return_carats": new_ct, "return_pcs": new_pcs, "labour_amount": new_lab}
+
+
 @router.delete("/api/repairing/{rep_id}")
 def delete_repairing_job(rep_id: int):
     conn = get_db()
