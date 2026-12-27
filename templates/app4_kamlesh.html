@@ -88,7 +88,7 @@
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span>Refresh</span>
         </button>
-        <button onclick="openModalByActiveTab()" class="flex items-center justify-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-950 transition">
+        <button onclick="openQuickEntryModal4()" class="flex items-center justify-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-950 transition">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span id="quickAddBtnLabel">+ નવી એન્ટ્રી કરો</span>
         </button>
@@ -786,6 +786,61 @@
         <div><label class="block text-slate-400 mb-1">નોંધ</label><input type="text" id="retRep4Notes" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
         <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl">💾 પરત સેવ કરો (App 2 + App 4 Sync)</button>
       </form>
+    </div>
+  </div>
+
+  <!-- QUICK MULTI-ENTRY SHORTCUT MODAL (ALL APP 4 ENTRIES IN 1 CLICK) -->
+  <div id="modalQuickEntry4" onclick="if(event.target===this) closeModal('modalQuickEntry4')" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card rounded-2xl w-full max-w-lg border border-blue-500/50 bg-slate-900 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-white flex items-center gap-2">⚡ નવી એન્ટ્રી શોર્ટકટ (Multi-Entry)</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">જે એન્ટ્રી પાડવી હોય તેના પર ક્લિક કરો — તરત જ એનું પૂરું ફોર્મ ખૂલી જશે!</p>
+        </div>
+        <button type="button" onclick="closeModal('modalQuickEntry4')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+        <button type="button" onclick="launchQuickEntry4('purchase')" class="p-3.5 rounded-xl bg-cyan-950/50 hover:bg-cyan-900/60 border border-cyan-500/40 hover:border-cyan-400 text-left transition group">
+          <div class="text-2xl mb-1">🛒</div>
+          <div class="font-bold text-cyan-300 group-hover:text-white">Purchase (ખરીદી)</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">નવો માલ / પેકેટ ખરીદી</div>
+        </button>
+        <button type="button" onclick="launchQuickEntry4('sell')" class="p-3.5 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/40 hover:border-emerald-400 text-left transition group">
+          <div class="text-2xl mb-1">💰</div>
+          <div class="font-bold text-emerald-300 group-hover:text-white">Sell (વેચાણ)</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">પાર્ટી વેચાણ બિલ</div>
+        </button>
+        <button type="button" onclick="launchQuickEntry4('aavak')" class="p-3.5 rounded-xl bg-teal-950/50 hover:bg-teal-900/60 border border-teal-500/40 hover:border-teal-400 text-left transition group">
+          <div class="text-2xl mb-1">↙️</div>
+          <div class="font-bold text-teal-300 group-hover:text-white">Aavak (આવક)</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">પૈસા જમા / ઉછીના</div>
+        </button>
+        <button type="button" onclick="launchQuickEntry4('javak')" class="p-3.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/40 hover:border-rose-400 text-left transition group">
+          <div class="text-2xl mb-1">↗️</div>
+          <div class="font-bold text-rose-300 group-hover:text-white">Javak (જાવક)</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">પેમેન્ટ / ખર્ચ / ઉપાડ</div>
+        </button>
+        <button type="button" onclick="launchQuickEntry4('memo')" class="p-3.5 rounded-xl bg-amber-950/50 hover:bg-amber-900/60 border border-amber-500/40 hover:border-amber-400 text-left transition group">
+          <div class="text-2xl mb-1">📋</div>
+          <div class="font-bold text-amber-300 group-hover:text-white">Memo (જાંગડ)</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">દલાલ / પાર્ટી મેમો</div>
+        </button>
+        <button type="button" onclick="launchQuickEntry4('repairing')" class="p-3.5 rounded-xl bg-orange-950/50 hover:bg-orange-900/60 border border-orange-500/40 hover:border-orange-400 text-left transition group">
+          <div class="text-2xl mb-1">🔧</div>
+          <div class="font-bold text-orange-300 group-hover:text-white">Repairing (રિપેરિંગ)</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">શૈલેષભાઈને મોકલો</div>
+        </button>
+        <button type="button" onclick="launchQuickEntry4('shailesh_pay')" class="col-span-2 sm:col-span-3 p-3 rounded-xl bg-indigo-950/50 hover:bg-indigo-900/60 border border-indigo-500/40 hover:border-indigo-400 flex items-center justify-between transition group">
+          <div class="flex items-center gap-2.5 text-left">
+            <span class="text-xl">🏭</span>
+            <div>
+              <div class="font-bold text-indigo-200 group-hover:text-white">શૈલેષભાઈ પેમેન્ટ (Auto-FIFO)</div>
+              <div class="text-[10px] text-slate-400">એક જગ્યાએ રકમ નાખો → App 4 જાવક &amp; App 2 આવકમાં ઓટો એન્ટ્રી</div>
+            </div>
+          </div>
+          <span class="text-indigo-300 font-bold text-sm">→</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -2082,12 +2137,23 @@
       }
     }
 
+    function openQuickEntryModal4() {
+      document.getElementById('modalQuickEntry4').classList.remove('hidden');
+    }
+
+    function launchQuickEntry4(kind) {
+      closeModal('modalQuickEntry4');
+      if (kind === 'purchase') openPurchaseModal();
+      else if (kind === 'sell') openSellModal();
+      else if (kind === 'aavak') openAavakModal();
+      else if (kind === 'javak') openJavakModal();
+      else if (kind === 'memo') openIssueMemoModal();
+      else if (kind === 'repairing') openSendRepairModal4();
+      else if (kind === 'shailesh_pay') openShaileshPayModal();
+    }
+
     function openModalByActiveTab() {
-      if (currentApp4Tab === 'purchase') openPurchaseModal();
-      else if (currentApp4Tab === 'sell') openSellModal();
-      else if (currentApp4Tab === 'aavak') openAavakModal();
-      else if (currentApp4Tab === 'javak') openJavakModal();
-      else if (currentApp4Tab === 'memo') openIssueMemoModal();
+      openQuickEntryModal4();
     }
 
     function closeModal(id) {
