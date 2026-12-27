@@ -757,10 +757,42 @@ def get_app2_wip_lots():
         }
     }
 
+def _run_once_remove_shailesh_61000(conn):
+    """One-time Kamlesh order (Dec 27 2026): remove ONLY Shailesh App 2's ₹61,000 uchhina pair
+    (id #51 given + id #96 returned, net impact ₹0.00) so Aavak & Javak totals match Shailesh's book."""
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)""")
+    fix_key = "remove_shailesh_61000_uchhina_20261227"
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    targets = cur.execute("""
+        SELECT * FROM rojmel
+        WHERE id IN (51, 96)
+          AND COALESCE(app_scope, 'factory') = 'factory'
+          AND ABS(COALESCE(amount, 0.0) - 61000.0) < 0.01
+          AND LOWER(COALESCE(party_name, '')) LIKE '%kach%'
+    """).fetchall()
+    deleted_info = [dict(r) for r in targets]
+    for r in deleted_info:
+        cur.execute("DELETE FROM rojmel WHERE id = ?", (r["id"],))
+    cur.execute(
+        "INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+        (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), json.dumps(deleted_info, ensure_ascii=False))
+    )
+    conn.commit()
+    for r in deleted_info:
+        try:
+            log_audit("Kamlesh Dobariya", "DELETE", "app2_uchhina_cleanup_61000", str(r["id"]),
+                      f"One-time cleanup per Kamlesh Dec 27: removed {r['type']} ₹{r['amount']} ({r['party_name']}, {r['date']}) | backup={json.dumps(r, ensure_ascii=False)}")
+        except Exception:
+            pass
+
+
 # Factory Account APIs (App 2 Account Section)
 @router.get("/api/app2/account/summary")
 def get_app2_account_summary(month: Optional[str] = None):
     conn = get_db()
+    _run_once_remove_shailesh_61000(conn)
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope, 'factory') = 'factory' ORDER BY id DESC")
     all_records = [dict(r) for r in cursor.fetchall()]
