@@ -613,8 +613,15 @@
         <div class="p-3 bg-slate-950/90 border border-slate-800 rounded-xl space-y-1.5 text-[11px] font-mono">
           <div class="flex justify-between text-slate-400"><span>Rough Carats:</span><span id="resRoughCarat" class="text-white">0.00 ct</span></div>
           <div class="flex justify-between text-slate-400"><span>Ghat (Loss %):</span><span id="resGhatPct" class="font-bold text-rose-400">0.00%</span></div>
-          <div class="flex justify-between text-slate-300 border-t border-slate-800 pt-1"><span>40 Labour (અસલ નંગ x ૪૦):</span><span id="resLab40" class="font-bold text-orange-400">₹0</span></div>
-          <div class="flex justify-between text-slate-300"><span>50 Labour (અસલ નંગ x ૫૦):</span><span id="resLab50" class="font-bold text-cyan-400">₹0</span></div>
+          <div id="resOwnPreviewWrap" class="space-y-1.5">
+            <div class="flex justify-between text-slate-300 border-t border-slate-800 pt-1"><span>40 Labour (અસલ નંગ x ૪૦):</span><span id="resLab40" class="font-bold text-orange-400">₹0</span></div>
+            <div class="flex justify-between text-slate-300"><span>50 Labour (અસલ નંગ x ૫૦):</span><span id="resLab50" class="font-bold text-cyan-400">₹0</span></div>
+          </div>
+          <div id="resJwPreviewWrap" class="hidden space-y-1.5">
+            <div class="flex justify-between text-indigo-300 border-t border-indigo-900/60 pt-1"><span id="resJwGrossLbl">વેપારી મજૂરી બિલ (નંગ x ₹65):</span><span id="resJwGross" class="font-bold">₹0</span></div>
+            <div class="flex justify-between text-amber-300"><span id="resJwDalaliLbl">દલાલી (જેન્તીભાઈ ભાણો ₹1.5/pc):</span><span id="resJwDalali" class="font-bold">-₹0</span></div>
+            <div class="flex justify-between text-emerald-300 border-t border-slate-800 pt-1 font-bold"><span>નેટ ચોખ્ખી મજૂરી (Net In-Hand):</span><span id="resJwNet">₹0</span></div>
+          </div>
         </div>
 
         <div class="flex space-x-2 pt-2 border-t border-slate-800">
@@ -806,25 +813,45 @@
 
         <!-- LIVE COST PREVIEW CARD -->
         <div class="p-3 bg-slate-950/90 border border-slate-800 rounded-xl space-y-1.5 text-[11px] font-mono">
-          <div class="flex justify-between text-slate-300">
-            <span>કુલ રફ રકમ (Rough Total):</span>
-            <span id="lotPreviewRough2" class="font-bold text-rose-400">₹0</span>
+          <div id="lotOwnPreviewWrap2" class="space-y-1.5">
+            <div class="flex justify-between text-slate-300">
+              <span>કુલ રફ રકમ (Rough Total):</span>
+              <span id="lotPreviewRough2" class="font-bold text-rose-400">₹0</span>
+            </div>
+            <div class="flex justify-between text-orange-400">
+              <span>૪૦ મજૂરી (નંગ x ₹૪૦):</span>
+              <span id="lotPreviewLab40_2" class="font-bold">₹0</span>
+            </div>
+            <div class="flex justify-between text-cyan-300">
+              <span>૫૦ મજૂરી (નંગ x ₹૫૦):</span>
+              <span id="lotPreviewLab50_2" class="font-bold">₹0</span>
+            </div>
+            <div class="flex justify-between text-emerald-300 border-t border-slate-800 pt-1 font-bold">
+              <span>૪૦ પડતર / ct (પોલિશ વજને):</span>
+              <span id="lotPreviewCost40_2">₹0 / ct</span>
+            </div>
+            <div class="flex justify-between text-amber-300 font-bold">
+              <span>૫૦ પડતર / ct (પોલિશ વજને):</span>
+              <span id="lotPreviewCost50_2">₹0 / ct</span>
+            </div>
           </div>
-          <div class="flex justify-between text-orange-400">
-            <span>૪૦ મજૂરી (નંગ x ₹૪૦):</span>
-            <span id="lotPreviewLab40_2" class="font-bold">₹0</span>
-          </div>
-          <div class="flex justify-between text-cyan-300">
-            <span>૫૦ મજૂરી (નંગ x ₹૫૦):</span>
-            <span id="lotPreviewLab50_2" class="font-bold">₹0</span>
-          </div>
-          <div class="flex justify-between text-emerald-300 border-t border-slate-800 pt-1 font-bold">
-            <span>૪૦ પડતર / ct (પોલિશ વજને):</span>
-            <span id="lotPreviewCost40_2">₹0 / ct</span>
-          </div>
-          <div class="flex justify-between text-amber-300 font-bold">
-            <span>૫૦ પડતર / ct (પોલિશ વજને):</span>
-            <span id="lotPreviewCost50_2">₹0 / ct</span>
+          <div id="lotJwPreviewWrap2" class="hidden space-y-1.5">
+            <div class="flex justify-between text-cyan-300">
+              <span>વેપારીનું કાચું રફ વજન (Rough Wt):</span>
+              <span id="lotPreviewJwCarat2" class="font-bold">0.00 ct (રફ: ₹0)</span>
+            </div>
+            <div class="flex justify-between text-indigo-300">
+              <span id="lotPreviewJwGrossLbl2">વેપારી મજૂરી બિલ (નંગ x ₹65):</span>
+              <span id="lotPreviewJwGross2" class="font-bold">₹0</span>
+            </div>
+            <div class="flex justify-between text-amber-300">
+              <span id="lotPreviewJwDalaliLbl2">દલાલી (જેન્તીભાઈ ભાણો ₹1.5/pc):</span>
+              <span id="lotPreviewJwDalali2" class="font-bold">-₹0</span>
+            </div>
+            <div class="flex justify-between text-emerald-300 border-t border-slate-800 pt-1 font-bold">
+              <span>નેટ ચોખ્ખી મજૂરી (Net In-Hand):</span>
+              <span id="lotPreviewJwNet2">₹0</span>
+            </div>
           </div>
         </div>
 
@@ -884,11 +911,11 @@
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="text-[11px] font-semibold text-slate-300">ચઢતી (Pcs/Ct)</label>
-            <input type="number" step="0.1" id="editLotChhadti2" oninput="calcEditLot2Costs()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
+            <input type="number" step="0.1" id="editLotChhadti2" oninput="onEditLot2ChhadtiChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
           </div>
           <div>
             <label class="text-[11px] font-semibold text-amber-300">કુલ નંગ (Pieces)</label>
-            <input type="number" id="editLotPieces2" oninput="calcEditLot2Costs()" required class="w-full bg-slate-950 border border-amber-600/60 rounded-xl p-2 text-amber-300 font-bold">
+            <input type="number" id="editLotPieces2" oninput="onEditLot2PiecesChange()" required class="w-full bg-slate-950 border border-amber-600/60 rounded-xl p-2 text-amber-300 font-bold">
           </div>
           <div>
             <label class="text-[11px] font-semibold text-emerald-400">તૈયાર પોલિશ (ct)</label>
@@ -930,17 +957,33 @@
 
         <!-- LIVE COST PREVIEW IN EDIT -->
         <div class="p-3 bg-slate-950/90 border border-slate-800 rounded-xl space-y-1.5 text-[11px] font-mono">
-          <div class="flex justify-between text-slate-300">
-            <span>કુલ રફ રકમ (Rough Total):</span>
-            <span id="editPreviewRough2" class="font-bold text-rose-400">₹0</span>
+          <div id="editOwnPreviewWrap2" class="space-y-1.5">
+            <div class="flex justify-between text-slate-300">
+              <span>કુલ રફ રકમ (Rough Total):</span>
+              <span id="editPreviewRough2" class="font-bold text-rose-400">₹0</span>
+            </div>
+            <div class="flex justify-between text-orange-400">
+              <span>૪૦ મજૂરી (નંગ x ₹૪૦):</span>
+              <span id="editPreviewLab40_2" class="font-bold">₹0</span>
+            </div>
+            <div class="flex justify-between text-cyan-300">
+              <span>૫૦ મજૂરી (નંગ x ₹૫૦):</span>
+              <span id="editPreviewLab50_2" class="font-bold">₹0</span>
+            </div>
           </div>
-          <div class="flex justify-between text-orange-400">
-            <span>૪૦ મજૂરી (નંગ x ₹૪૦):</span>
-            <span id="editPreviewLab40_2" class="font-bold">₹0</span>
-          </div>
-          <div class="flex justify-between text-cyan-300">
-            <span>૫૦ મજૂરી (નંગ x ₹૫૦):</span>
-            <span id="editPreviewLab50_2" class="font-bold">₹0</span>
+          <div id="editJwPreviewWrap2" class="hidden space-y-1.5">
+            <div class="flex justify-between text-indigo-300">
+              <span id="editPreviewJwGrossLbl2">વેપારી મજૂરી બિલ (નંગ x ₹65):</span>
+              <span id="editPreviewJwGross2" class="font-bold">₹0</span>
+            </div>
+            <div class="flex justify-between text-amber-300">
+              <span id="editPreviewJwDalaliLbl2">દલાલી (જેન્તીભાઈ ભાણો ₹1.5/pc):</span>
+              <span id="editPreviewJwDalali2" class="font-bold">-₹0</span>
+            </div>
+            <div class="flex justify-between text-emerald-300 border-t border-slate-800 pt-1 font-bold">
+              <span>નેટ ચોખ્ખી મજૂરી (Net In-Hand):</span>
+              <span id="editPreviewJwNet2">₹0</span>
+            </div>
           </div>
         </div>
 
@@ -1780,14 +1823,33 @@
       const actCt = parseFloat(document.getElementById('resActualCarat').value) || 0;
       const actPcs = parseInt(document.getElementById('resActualPcs').value) || 0;
       const roughCt = currentLot.rough_carat || 1;
+      const isJw = (currentLot.lot_type === 'job_work');
 
       const ghatPct = roughCt > 0 ? (((roughCt - actCt) / roughCt) * 100).toFixed(2) : '0.00';
-      const lab40 = Math.round(actPcs * 40);
-      const lab50 = Math.round(actPcs * 50);
-
       document.getElementById('resGhatPct').textContent = `${ghatPct}% Ghat`;
-      document.getElementById('resLab40').textContent = `₹${lab40.toLocaleString('en-IN')}`;
-      document.getElementById('resLab50').textContent = `₹${lab50.toLocaleString('en-IN')}`;
+
+      const ownWrap = document.getElementById('resOwnPreviewWrap');
+      const jwWrap = document.getElementById('resJwPreviewWrap');
+      if (ownWrap) ownWrap.classList.toggle('hidden', isJw);
+      if (jwWrap) jwWrap.classList.toggle('hidden', !isJw);
+
+      if (isJw) {
+        const pRate = parseFloat(currentLot.party_labour_rate) || 65;
+        const dalaliPc = pRate > 65 ? 2 : (pRate > 0 ? 1.5 : 0);
+        const gross = Math.round(actPcs * pRate);
+        const dalali = Math.round(actPcs * dalaliPc);
+        const net = gross - dalali;
+        document.getElementById('resJwGrossLbl').textContent = `વેપારી મજૂરી બિલ (${actPcs.toLocaleString('en-IN')} × ₹${pRate}):`;
+        document.getElementById('resJwGross').textContent = `₹${gross.toLocaleString('en-IN')}`;
+        document.getElementById('resJwDalaliLbl').textContent = `દલાલી (જેન્તીભાઈ ભાણો ₹${dalaliPc}/pc):`;
+        document.getElementById('resJwDalali').textContent = `-₹${dalali.toLocaleString('en-IN')}`;
+        document.getElementById('resJwNet').textContent = `₹${net.toLocaleString('en-IN')}`;
+      } else {
+        const lab40 = Math.round(actPcs * 40);
+        const lab50 = Math.round(actPcs * 50);
+        document.getElementById('resLab40').textContent = `₹${lab40.toLocaleString('en-IN')}`;
+        document.getElementById('resLab50').textContent = `₹${lab50.toLocaleString('en-IN')}`;
+      }
     }
 
     async function submitRealResult(e) {
@@ -1843,7 +1905,7 @@
       document.getElementById('lotChhadti2').value = '50';
       document.getElementById('lotPieces2').value = '5000';
       document.getElementById('lotEstPolish2').value = '30.00';
-      calcLot2Costs();
+      onLot2TypeChange();
       openModal('addLotModalApp2');
     }
 
@@ -1876,10 +1938,34 @@
     }
 
     function calcLot2Costs() {
+      const lType = document.getElementById('lotType2').value;
+      const isJw = (lType === 'job_work');
       const ct = parseFloat(document.getElementById('lotCarat2').value) || 0;
       const rate = parseFloat(document.getElementById('lotRate2').value) || 0;
       const pcs = parseInt(document.getElementById('lotPieces2').value) || 0;
       const estPolish = parseFloat(document.getElementById('lotEstPolish2').value) || (ct * 0.30);
+
+      const ownWrap = document.getElementById('lotOwnPreviewWrap2');
+      const jwWrap = document.getElementById('lotJwPreviewWrap2');
+      if (ownWrap) ownWrap.classList.toggle('hidden', isJw);
+      if (jwWrap) jwWrap.classList.toggle('hidden', !isJw);
+
+      if (isJw) {
+        const pRate = parseFloat(document.getElementById('lotPartyLabRate2').value) || 65;
+        const dalaliPc = pRate > 65 ? 2 : (pRate > 0 ? 1.5 : 0);
+        const gross = Math.round(pcs * pRate);
+        const dalali = Math.round(pcs * dalaliPc);
+        const net = gross - dalali;
+        document.getElementById('lotPreviewJwCarat2').textContent = `${ct.toFixed(2)} ct (રફ: ₹0)`;
+        document.getElementById('lotPreviewJwGrossLbl2').textContent = `વેપારી મજૂરી બિલ (${pcs.toLocaleString('en-IN')} × ₹${pRate}):`;
+        document.getElementById('lotPreviewJwGross2').textContent = `₹${gross.toLocaleString('en-IN')}`;
+        document.getElementById('lotPreviewJwDalaliLbl2').textContent = `દલાલી (જેન્તીભાઈ ભાણો ₹${dalaliPc}/pc):`;
+        document.getElementById('lotPreviewJwDalali2').textContent = `-₹${dalali.toLocaleString('en-IN')}`;
+        document.getElementById('lotPreviewJwNet2').textContent = `₹${net.toLocaleString('en-IN')}`;
+        const badge = document.getElementById('jwDalaliRuleBadge2');
+        if (badge) badge.textContent = `₹65 અંદર: ₹1.5/pc | 65 ઉપર: ₹2/pc (હાલ: ₹${dalaliPc}/pc)`;
+        return;
+      }
 
       const roughTotal = Math.round(ct * rate);
       const lab40 = Math.round(pcs * 40);
@@ -1952,10 +2038,12 @@
       }
     }
 
+    let editingLotApp2 = null;
     // ================= EDIT ROUGH LOT APP 2 LOGIC =================
     function openEditRoughModalApp2(lotId) {
       const lot = app2Lots.find(l => l.id === lotId);
       if (!lot) return;
+      editingLotApp2 = lot;
 
       document.getElementById('editLotId2').value = lot.id;
       document.getElementById('editLotDate2').value = lot.date || '';
@@ -1974,10 +2062,48 @@
       openModal('editRoughModalApp2');
     }
 
+    function onEditLot2ChhadtiChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat2').value) || 0;
+      const chhadti = parseFloat(document.getElementById('editLotChhadti2').value) || 0;
+      if (ct > 0 && chhadti > 0) {
+        document.getElementById('editLotPieces2').value = Math.round(ct * chhadti);
+      }
+      calcEditLot2Costs();
+    }
+
+    function onEditLot2PiecesChange() {
+      const ct = parseFloat(document.getElementById('editLotCarat2').value) || 0;
+      const pcs = parseInt(document.getElementById('editLotPieces2').value) || 0;
+      if (ct > 0 && pcs > 0) {
+        document.getElementById('editLotChhadti2').value = (pcs / ct).toFixed(1);
+      }
+      calcEditLot2Costs();
+    }
+
     function calcEditLot2Costs() {
       const ct = parseFloat(document.getElementById('editLotCarat2').value) || 0;
       const rate = parseFloat(document.getElementById('editLotRate2').value) || 0;
       const pcs = parseInt(document.getElementById('editLotPieces2').value) || 0;
+      const isJw = !!(editingLotApp2 && editingLotApp2.lot_type === 'job_work');
+
+      const ownWrap = document.getElementById('editOwnPreviewWrap2');
+      const jwWrap = document.getElementById('editJwPreviewWrap2');
+      if (ownWrap) ownWrap.classList.toggle('hidden', isJw);
+      if (jwWrap) jwWrap.classList.toggle('hidden', !isJw);
+
+      if (isJw) {
+        const pRate = parseFloat(editingLotApp2.party_labour_rate) || 65;
+        const dalaliPc = pRate > 65 ? 2 : (pRate > 0 ? 1.5 : 0);
+        const gross = Math.round(pcs * pRate);
+        const dalali = Math.round(pcs * dalaliPc);
+        const net = gross - dalali;
+        document.getElementById('editPreviewJwGrossLbl2').textContent = `વેપારી મજૂરી બિલ (${pcs.toLocaleString('en-IN')} × ₹${pRate}):`;
+        document.getElementById('editPreviewJwGross2').textContent = `₹${gross.toLocaleString('en-IN')}`;
+        document.getElementById('editPreviewJwDalaliLbl2').textContent = `દલાલી (જેન્તીભાઈ ભાણો ₹${dalaliPc}/pc):`;
+        document.getElementById('editPreviewJwDalali2').textContent = `-₹${dalali.toLocaleString('en-IN')}`;
+        document.getElementById('editPreviewJwNet2').textContent = `₹${net.toLocaleString('en-IN')}`;
+        return;
+      }
 
       const roughTotal = Math.round(ct * rate);
       const lab40 = Math.round(pcs * 40);
