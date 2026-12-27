@@ -246,114 +246,21 @@
       </div>
     </div>
 
-    <!-- PARCEL ASSORTMENT & SIEVE % WEIGHTED AVERAGE CALCULATOR -->
-    <div class="glass-card rounded-2xl p-4 sm:p-5 border border-indigo-500/40 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+    <!-- COMPACT ASSORTMENT AVERAGE SECTION BAR (OPENS MODAL) -->
+    <div onclick="openAssortModal('list')" class="glass-card rounded-2xl px-4 py-3 border border-indigo-500/40 hover:border-indigo-400/80 bg-gradient-to-r from-indigo-950/40 via-slate-900 to-slate-900 cursor-pointer transition flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="p-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 text-base">📊</span>
         <div>
           <h2 class="text-sm font-bold text-white flex items-center gap-2">
-            <span>📊 પાર્સલ એસોર્ટમેન્ટ &amp; સરેરાશ ભાવ કેલ્ક્યુલેટર (15 Marks + -2 / +2 / +6.5)</span>
+            <span>AVERAGE — પાર્સલ એસોર્ટમેન્ટ &amp; સરેરાશ ભાવ</span>
+            <span id="asBarCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/40">0 સેવ</span>
           </h2>
-          <p class="text-[10px] text-slate-400">Lot (Russian / Angola / Dominion...) ના -2, +2 (Star), +6.5 (Melee) ટકા મુજબ દરેક માર્કાનો વજન, % અને સરેરાશ ભાવ/ct આપોઆપ ગણાશે</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="toggleAssortPanel()" id="btnToggleAssort" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold">▾ ખોલો / બંધ કરો</button>
-          <button type="button" onclick="resetAssortForm()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">↺ નવું પાર્સલ</button>
+          <p id="asBarLatestSub" class="text-[11px] text-slate-400">બધા સેવ કરેલા પાર્સલ (Russian / Angola / Dominion...) ની સરેરાશ જોવા ક્લિક કરો</p>
         </div>
       </div>
-
-      <div id="assortPanelBody" class="space-y-3">
-        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
-          <div class="sm:col-span-2">
-            <label class="block text-[10px] text-cyan-300 font-bold mb-1">લોટ / ઓરિજિન (Lot No.)</label>
-            <input type="text" id="asLotLabel" placeholder="Russian / Angola / Dominion..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white font-bold">
-          </div>
-          <div>
-            <label class="block text-[10px] text-slate-400 mb-1">કુલ અપેક્ષિત વજન (ct)</label>
-            <input type="number" step="0.01" id="asExpectedCt" oninput="recalcAssort()" placeholder="Match માટે" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white">
-          </div>
-          <div>
-            <label class="block text-[10px] text-amber-300 font-bold mb-1">-2 (Minus 2) %</label>
-            <input type="number" step="0.01" id="asPctM2" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-amber-500/50 rounded-lg p-2 text-amber-300 font-bold">
-          </div>
-          <div>
-            <label class="block text-[10px] text-emerald-300 font-bold mb-1">+2 (Star) %</label>
-            <input type="number" step="0.01" id="asPctP2" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-emerald-500/50 rounded-lg p-2 text-emerald-300 font-bold">
-          </div>
-          <div>
-            <label class="block text-[10px] text-cyan-300 font-bold mb-1">+6.5 (Melee) %</label>
-            <input type="number" step="0.01" id="asPctP65" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-cyan-500/50 rounded-lg p-2 text-cyan-300 font-bold">
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-800">
-          <span id="asSievePctStatus" class="font-bold text-slate-300">Sieve % સરવાળો: 0.00%</span>
-          <span id="asWeightMatchStatus" class="font-bold text-slate-400">કુલ એસોર્ટેડ વજન: 0.00 ct</span>
-        </div>
-
-        <div class="overflow-x-auto max-h-[420px] rounded-xl border border-slate-800 bg-slate-950/70">
-          <table class="w-full text-left text-xs border-collapse min-w-[780px]">
-            <thead class="sticky top-0 bg-slate-900 text-slate-300 text-[10px] uppercase border-b border-slate-700 z-10">
-              <tr>
-                <th class="py-2 px-2.5">માર્કો (Mark)</th>
-                <th class="py-2 px-2 text-cyan-300">વજન (ct)</th>
-                <th class="py-2 px-2 text-emerald-300">% (Auto)</th>
-                <th class="py-2 px-2 text-amber-300">-2 ભાવ/ct</th>
-                <th class="py-2 px-2 text-emerald-300">+2 ભાવ/ct</th>
-                <th class="py-2 px-2 text-cyan-300">+6.5 ભાવ/ct</th>
-                <th class="py-2 px-2 text-indigo-300">સરેરાશ ભાવ/ct</th>
-                <th class="py-2 px-2 text-right text-white">કુલ રકમ (₹)</th>
-              </tr>
-            </thead>
-            <tbody id="assortMarksBody" class="divide-y divide-slate-800/50"></tbody>
-            <tfoot class="sticky bottom-0 bg-slate-900 border-t-2 border-indigo-500/60 font-bold text-xs">
-              <tr>
-                <td class="py-2.5 px-2.5 text-indigo-300">કુલ TOTAL</td>
-                <td id="asTotWt" class="py-2.5 px-2 text-cyan-300">0.00 ct</td>
-                <td id="asTotPct" class="py-2.5 px-2 text-emerald-300">0.00%</td>
-                <td id="asAvgM2" class="py-2.5 px-2 text-amber-300">₹0</td>
-                <td id="asAvgP2" class="py-2.5 px-2 text-emerald-300">₹0</td>
-                <td id="asAvgP65" class="py-2.5 px-2 text-cyan-300">₹0</td>
-                <td id="asOverallAvg" class="py-2.5 px-2 text-amber-400 font-black text-sm">₹0 / ct</td>
-                <td id="asTotVal" class="py-2.5 px-2 text-right text-emerald-400 font-black text-sm">₹0</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-amber-500/30">
-            <span class="text-[10px] text-amber-300">-2 (Minus 2) હિસ્સો</span>
-            <p id="asCardM2" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
-          </div>
-          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-emerald-500/30">
-            <span class="text-[10px] text-emerald-300">+2 (Star) હિસ્સો</span>
-            <p id="asCardP2" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
-          </div>
-          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-cyan-500/30">
-            <span class="text-[10px] text-cyan-300">+6.5 (Melee) હિસ્સો</span>
-            <p id="asCardP65" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
-          </div>
-          <div class="bg-indigo-950/50 p-2.5 rounded-xl border border-indigo-400/60">
-            <span class="text-[10px] text-indigo-200 font-bold">👉 આખા માલની સરેરાશ (Blended Avg)</span>
-            <p id="asCardOverall" class="font-black text-amber-400 text-base mt-0.5">₹0 / ct</p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <input type="text" id="asNotes" placeholder="નોંધ (Optional — દા.ત. રશિયન બિલ નં. / માર્કેટ રેટ)" class="flex-1 min-w-[180px] bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white">
-          <button type="button" onclick="addCustomAssortMark()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">+ કસ્ટમ માર્કો</button>
-          <button type="button" onclick="saveAssortDefaultRates()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow">⭐ આ ભાવ ડિફોલ્ટ સેવ કરો</button>
-          <button type="button" onclick="saveAssortSheet()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow">💾 એસોર્ટમેન્ટ સેવ કરો</button>
-        </div>
-        <div id="asDefaultRateStatus" class="text-[10px] text-amber-300/90"></div>
-
-        <div class="pt-2 border-t border-slate-800 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-300">📂 સેવ કરેલા એસોર્ટમેન્ટ (Russian / Angola / Dominion તુલના)</span>
-            <button type="button" onclick="loadAssortSheets()" class="text-[10px] text-cyan-400 font-bold">🔄 Refresh</button>
-          </div>
-          <div id="asSavedList" class="overflow-x-auto max-h-[200px] text-xs text-slate-400">લોડ થઈ રહ્યું છે...</div>
-        </div>
+      <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+        <button type="button" onclick="openAssortModal('list')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-200 border border-indigo-500/40 rounded-xl text-xs font-bold">📂 બધી Average જુઓ</button>
+        <button type="button" onclick="openAssortModal('new')" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow">+ નવી Average</button>
       </div>
     </div>
 
@@ -1350,6 +1257,23 @@
       loadAssortDefaultRates(false);
     }
 
+    function openAssortModal(mode) {
+      const m = document.getElementById('modalAssortCalc');
+      if (!m) return;
+      if (mode === 'new') resetAssortForm();
+      loadAssortSheets();
+      m.classList.remove('hidden');
+      const pb = document.getElementById('assortPanelBody');
+      if (pb) pb.classList.remove('hidden');
+      if (mode === 'list') {
+        const sl = document.getElementById('asSavedList');
+        if (sl) setTimeout(() => sl.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+      }
+    }
+    function closeAssortModal() {
+      const m = document.getElementById('modalAssortCalc');
+      if (m) m.classList.add('hidden');
+    }
     function toggleAssortPanel() {
       const b = document.getElementById('assortPanelBody');
       if (b) b.classList.toggle('hidden');
@@ -1511,6 +1435,17 @@
         const res = await fetch('/api/app1/assortments');
         const d = await res.json();
         savedAssortSheets = d.sheets || [];
+        const bCnt = document.getElementById('asBarCountBadge');
+        const bSub = document.getElementById('asBarLatestSub');
+        if (bCnt) bCnt.innerText = `${savedAssortSheets.length} સેવ`;
+        if (bSub) {
+          if (savedAssortSheets.length) {
+            const top = savedAssortSheets[0];
+            bSub.innerText = `છેલ્લી: ${top.lot_label} • ${Number(top.total_weight_ct||0).toFixed(2)} ct • સરેરાશ ₹${Math.round(top.avg_rate_per_ct||0).toLocaleString('en-IN')}/ct (${fmtD(top.date)})`;
+          } else {
+            bSub.innerText = 'બધા સેવ કરેલા પાર્સલ (Russian / Angola / Dominion...) ની સરેરાશ જોવા ક્લિક કરો';
+          }
+        }
         if (!savedAssortSheets.length) { box.innerHTML = '<p class="text-[11px] text-slate-500 py-2">હજુ કોઈ એસોર્ટમેન્ટ સેવ થયેલ નથી.</p>'; return; }
         box.innerHTML = `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-800 text-[10px] text-slate-400"><th class="py-1.5 pr-2">તારીખ</th><th class="pr-2">Lot</th><th class="pr-2">વજન</th><th class="pr-2">-2/+2/+6.5 %</th><th class="pr-2">સરેરાશ/ct</th><th class="pr-2">કુલ ₹</th><th class="text-right">Action</th></tr></thead><tbody>` +
           savedAssortSheets.map(sh => `<tr class="border-b border-slate-800/50 hover:bg-slate-800/30">
@@ -1549,5 +1484,115 @@
 
   </script>
 <button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
+  <!-- MODAL: AVERAGE / PARCEL ASSORTMENT CALCULATOR & SAVED HISTORY -->
+  <div id="modalAssortCalc" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="glass-card bg-slate-900 border border-indigo-500/50 w-full max-w-5xl rounded-2xl p-4 sm:p-5 space-y-3 shadow-2xl max-h-[92vh] overflow-y-auto my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5 sticky top-0 bg-slate-900 z-20">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white">📊 AVERAGE — પાર્સલ એસોર્ટમેન્ટ &amp; સરેરાશ ભાવ (15 Marks + -2 / +2 / +6.5)</h2>
+          <p class="text-[10px] text-slate-400">તમારી બધી સેવ કરેલી Average અને નવી Average ગણતરી અહીં એક જ જગ્યાએ મળશે</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="resetAssortForm()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">↺ નવું પાર્સલ</button>
+          <button type="button" onclick="closeAssortModal()" class="px-2.5 py-1.5 bg-rose-600/80 hover:bg-rose-500 text-white rounded-xl text-xs font-bold">✕ બંધ કરો</button>
+        </div>
+      </div>
+<div id="assortPanelBody" class="space-y-3">
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+          <div class="sm:col-span-2">
+            <label class="block text-[10px] text-cyan-300 font-bold mb-1">લોટ / ઓરિજિન (Lot No.)</label>
+            <input type="text" id="asLotLabel" placeholder="Russian / Angola / Dominion..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white font-bold">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">કુલ અપેક્ષિત વજન (ct)</label>
+            <input type="number" step="0.01" id="asExpectedCt" oninput="recalcAssort()" placeholder="Match માટે" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-amber-300 font-bold mb-1">-2 (Minus 2) %</label>
+            <input type="number" step="0.01" id="asPctM2" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-amber-500/50 rounded-lg p-2 text-amber-300 font-bold">
+          </div>
+          <div>
+            <label class="block text-[10px] text-emerald-300 font-bold mb-1">+2 (Star) %</label>
+            <input type="number" step="0.01" id="asPctP2" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-emerald-500/50 rounded-lg p-2 text-emerald-300 font-bold">
+          </div>
+          <div>
+            <label class="block text-[10px] text-cyan-300 font-bold mb-1">+6.5 (Melee) %</label>
+            <input type="number" step="0.01" id="asPctP65" oninput="recalcAssort()" value="0" class="w-full bg-slate-950 border border-cyan-500/50 rounded-lg p-2 text-cyan-300 font-bold">
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-800">
+          <span id="asSievePctStatus" class="font-bold text-slate-300">Sieve % સરવાળો: 0.00%</span>
+          <span id="asWeightMatchStatus" class="font-bold text-slate-400">કુલ એસોર્ટેડ વજન: 0.00 ct</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-[420px] rounded-xl border border-slate-800 bg-slate-950/70">
+          <table class="w-full text-left text-xs border-collapse min-w-[780px]">
+            <thead class="sticky top-0 bg-slate-900 text-slate-300 text-[10px] uppercase border-b border-slate-700 z-10">
+              <tr>
+                <th class="py-2 px-2.5">માર્કો (Mark)</th>
+                <th class="py-2 px-2 text-cyan-300">વજન (ct)</th>
+                <th class="py-2 px-2 text-emerald-300">% (Auto)</th>
+                <th class="py-2 px-2 text-amber-300">-2 ભાવ/ct</th>
+                <th class="py-2 px-2 text-emerald-300">+2 ભાવ/ct</th>
+                <th class="py-2 px-2 text-cyan-300">+6.5 ભાવ/ct</th>
+                <th class="py-2 px-2 text-indigo-300">સરેરાશ ભાવ/ct</th>
+                <th class="py-2 px-2 text-right text-white">કુલ રકમ (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="assortMarksBody" class="divide-y divide-slate-800/50"></tbody>
+            <tfoot class="sticky bottom-0 bg-slate-900 border-t-2 border-indigo-500/60 font-bold text-xs">
+              <tr>
+                <td class="py-2.5 px-2.5 text-indigo-300">કુલ TOTAL</td>
+                <td id="asTotWt" class="py-2.5 px-2 text-cyan-300">0.00 ct</td>
+                <td id="asTotPct" class="py-2.5 px-2 text-emerald-300">0.00%</td>
+                <td id="asAvgM2" class="py-2.5 px-2 text-amber-300">₹0</td>
+                <td id="asAvgP2" class="py-2.5 px-2 text-emerald-300">₹0</td>
+                <td id="asAvgP65" class="py-2.5 px-2 text-cyan-300">₹0</td>
+                <td id="asOverallAvg" class="py-2.5 px-2 text-amber-400 font-black text-sm">₹0 / ct</td>
+                <td id="asTotVal" class="py-2.5 px-2 text-right text-emerald-400 font-black text-sm">₹0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-amber-500/30">
+            <span class="text-[10px] text-amber-300">-2 (Minus 2) હિસ્સો</span>
+            <p id="asCardM2" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
+          </div>
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-emerald-500/30">
+            <span class="text-[10px] text-emerald-300">+2 (Star) હિસ્સો</span>
+            <p id="asCardP2" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
+          </div>
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-cyan-500/30">
+            <span class="text-[10px] text-cyan-300">+6.5 (Melee) હિસ્સો</span>
+            <p id="asCardP65" class="font-bold text-white mt-0.5">0.00 ct | Avg ₹0/ct</p>
+          </div>
+          <div class="bg-indigo-950/50 p-2.5 rounded-xl border border-indigo-400/60">
+            <span class="text-[10px] text-indigo-200 font-bold">👉 આખા માલની સરેરાશ (Blended Avg)</span>
+            <p id="asCardOverall" class="font-black text-amber-400 text-base mt-0.5">₹0 / ct</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="asNotes" placeholder="નોંધ (Optional — દા.ત. રશિયન બિલ નં. / માર્કેટ રેટ)" class="flex-1 min-w-[180px] bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white">
+          <button type="button" onclick="addCustomAssortMark()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">+ કસ્ટમ માર્કો</button>
+          <button type="button" onclick="saveAssortDefaultRates()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow">⭐ આ ભાવ ડિફોલ્ટ સેવ કરો</button>
+          <button type="button" onclick="saveAssortSheet()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow">💾 એસોર્ટમેન્ટ સેવ કરો</button>
+        </div>
+        <div id="asDefaultRateStatus" class="text-[10px] text-amber-300/90"></div>
+
+        <div class="pt-2 border-t border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">📂 સેવ કરેલા એસોર્ટમેન્ટ (Russian / Angola / Dominion તુલના)</span>
+            <button type="button" onclick="loadAssortSheets()" class="text-[10px] text-cyan-400 font-bold">🔄 Refresh</button>
+          </div>
+          <div id="asSavedList" class="overflow-x-auto max-h-[200px] text-xs text-slate-400">લોડ થઈ રહ્યું છે...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
