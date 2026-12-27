@@ -786,18 +786,30 @@
       <form onsubmit="submitReturnRepair4(event)" class="space-y-3 text-xs">
         <input type="hidden" id="retRep4Id">
         <input type="hidden" id="retRep4SentCt">
+        <input type="hidden" id="retRep4AlreadyCt" value="0">
         <input type="hidden" id="retRep4BaseRate">
+        <input type="hidden" id="retRep4AlreadyLab" value="0">
         <div><label class="block text-slate-400 mb-1">પરત તારીખ</label><input type="date" id="retRep4Date" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
         <div class="grid grid-cols-3 gap-2">
-          <div><label class="block text-emerald-400 mb-1 font-bold">પરત ct</label><input type="number" step="0.01" id="retRep4Ct" required oninput="calcRetRep4()" class="w-full bg-slate-950 border border-emerald-500/60 rounded-lg p-2 text-emerald-300 font-bold"></div>
-          <div><label class="block text-slate-400 mb-1">પરત Pcs</label><input type="number" step="1" id="retRep4Pcs" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
+          <div><label class="block text-emerald-400 mb-1 font-bold">આ પાર્ટ ct</label><input type="number" step="0.01" id="retRep4Ct" required oninput="onRetRep4CtInput()" class="w-full bg-slate-950 border border-emerald-500/60 rounded-lg p-2 text-emerald-300 font-bold"></div>
+          <div><label class="block text-slate-400 mb-1">આ પાર્ટ Pcs</label><input type="number" step="1" id="retRep4Pcs" value="0" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
           <div><label class="block text-amber-400 mb-1 font-bold">મજૂરી ₹</label><input type="number" step="1" id="retRep4Lab" value="0" oninput="calcRetRep4()" class="w-full bg-slate-950 border border-amber-500/60 rounded-lg p-2 text-amber-300 font-bold"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <label class="flex items-center gap-1.5 p-2 rounded-lg bg-amber-950/40 border border-amber-500/40 cursor-pointer">
+            <input type="radio" name="retRep4Mode" id="retRep4ModePartial" value="partial" onchange="calcRetRep4()" class="accent-amber-400">
+            <span class="font-bold text-amber-200">🔄 આંશિક પરત<br><span class="text-[9px] font-normal text-slate-400">બાકી શૈલેષ પાસે છે</span></span>
+          </label>
+          <label class="flex items-center gap-1.5 p-2 rounded-lg bg-emerald-950/40 border border-emerald-500/40 cursor-pointer">
+            <input type="radio" name="retRep4Mode" id="retRep4ModeFinal" value="final" checked onchange="calcRetRep4()" class="accent-emerald-400">
+            <span class="font-bold text-emerald-200">✅ છેલ્લું પૂરું પરત<br><span class="text-[9px] font-normal text-slate-400">ઘટ &amp; નવો ભાવ ગણો</span></span>
+          </label>
         </div>
         <div id="retRep4Preview" class="p-2.5 rounded-lg bg-slate-950 border border-emerald-500/40 text-[11px] text-emerald-200 leading-relaxed"></div>
         <label id="retRep4AdjWrap" class="hidden flex items-center gap-2 text-[11px] text-amber-200 cursor-pointer">
-          <input type="checkbox" id="retRep4AdjStock" checked class="w-4 h-4 accent-amber-500"> આ ઘટ (Loss) લિંક કરેલા લોટના App 4 સ્ટોકમાંથી ઓટો-બાદ કરો
+          <input type="checkbox" id="retRep4AdjStock" checked class="w-4 h-4 accent-amber-500"> આ અસલ ઘટ (Final Loss) લિંક કરેલા લોટના App 4 સ્ટોકમાંથી ઓટો-બાદ કરો
         </label>
-        <div><label class="block text-slate-400 mb-1">નોંધ</label><input type="text" id="retRep4Notes" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
+        <div><label class="block text-slate-400 mb-1">નોંધ</label><input type="text" id="retRep4Notes" placeholder="દા.ત. Part 1 / Part 2" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white"></div>
         <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl">💾 પરત સેવ કરો (App 2 + App 4 Sync)</button>
       </form>
     </div>
@@ -1995,18 +2007,33 @@
         }
         tb.innerHTML = app4RepairJobs.map(r => {
           const isRet = r.status === 'returned';
-          return `<tr class="${isRet ? 'hover:bg-slate-800/40' : 'bg-orange-950/25 border-l-4 border-l-orange-400 hover:bg-orange-950/40'} transition">
+          const isPart = r.status === 'partial';
+          const pendCt = Number(r.pending_carats !== undefined ? r.pending_carats : Math.max(0, (r.sent_carats||0) - (r.return_carats||0)));
+          const partsHtml = (r.returns && r.returns.length)
+            ? `<div class="mt-0.5 space-y-0.5">${r.returns.map(p => `<span class="inline-block mr-1 px-1 py-0 rounded bg-slate-800 text-[9px] text-emerald-300">P${p.part_no}: ${Number(p.return_carats||0).toFixed(2)}ct</span>`).join('')}</div>`
+            : '';
+          const retCol = isRet
+            ? `${Number(r.return_carats||0).toFixed(2)} ct / ${r.return_pcs||0}${partsHtml}`
+            : (isPart ? `${Number(r.return_carats||0).toFixed(2)} ct <span class="block text-[9px] text-amber-300 font-bold">બાકી: ${pendCt.toFixed(2)} ct</span>${partsHtml}` : '-');
+          const lossCol = isRet ? `${Number(r.weight_loss_ct||0).toFixed(2)} ct (${Number(r.weight_loss_pct||0).toFixed(1)}%)` : (isPart ? '<span class="text-slate-400 text-[10px]">બાકી આવે પછી</span>' : '-');
+          const rateCol = isRet ? `₹${Math.round(r.final_rate_per_ct||0).toLocaleString('en-IN')}/ct <span class="block text-[9px] text-rose-300">+₹${Math.round(r.extra_cost_per_ct||0).toLocaleString('en-IN')}/ct</span>` : (isPart ? '<span class="text-slate-400 text-[10px]">Final પછી</span>' : '-');
+          const stBadge = isRet
+            ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">✓ પૂર્ણ પરત</span>'
+            : (isPart ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold">🔄 આંશિક (બાકી ${pendCt.toFixed(2)}ct)</span>`
+                      : '<span class="px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 text-[10px] font-bold">🔧 શૈલેષ પાસે</span>');
+          const rowCls = isRet ? 'hover:bg-slate-800/40' : (isPart ? 'bg-amber-950/20 border-l-4 border-l-amber-400 hover:bg-amber-950/35' : 'bg-orange-950/25 border-l-4 border-l-orange-400 hover:bg-orange-950/40');
+          return `<tr class="${rowCls} transition">
             <td class="font-bold text-orange-300 whitespace-nowrap">${r.rep_no}</td>
             <td class="whitespace-nowrap">${fmtD(r.sent_date)}</td>
             <td class="whitespace-nowrap"><b class="text-white">${r.lot_no || '-'}</b>${r.packet_marking ? `<span class="block text-[9px] text-amber-300">${r.packet_marking}</span>` : ''}</td>
             <td class="whitespace-nowrap font-bold text-cyan-300">${Number(r.sent_carats||0).toFixed(2)} ct <span class="text-[10px] text-slate-400">/ ${r.sent_pcs||0} pcs</span></td>
             <td class="whitespace-nowrap">₹${Math.round(r.base_rate_per_ct||0).toLocaleString('en-IN')} <span class="block text-[9px] text-slate-400">₹${Math.round(r.base_value||0).toLocaleString('en-IN')}</span></td>
-            <td class="whitespace-nowrap font-bold ${isRet ? 'text-emerald-400' : 'text-slate-500'}">${isRet ? `${Number(r.return_carats||0).toFixed(2)} ct / ${r.return_pcs||0}` : '-'}</td>
-            <td class="whitespace-nowrap font-bold ${isRet ? 'text-rose-400' : 'text-slate-500'}">${isRet ? `${Number(r.weight_loss_ct||0).toFixed(2)} ct (${Number(r.weight_loss_pct||0).toFixed(1)}%)` : '-'}</td>
-            <td class="whitespace-nowrap text-amber-300">${isRet ? `₹${Math.round(r.repair_labour_amount||0).toLocaleString('en-IN')}` : '-'}</td>
-            <td class="whitespace-nowrap font-black ${isRet ? 'text-emerald-300' : 'text-slate-500'}">${isRet ? `₹${Math.round(r.final_rate_per_ct||0).toLocaleString('en-IN')}/ct <span class="block text-[9px] text-rose-300">+₹${Math.round(r.extra_cost_per_ct||0).toLocaleString('en-IN')}/ct</span>` : '-'}</td>
-            <td class="whitespace-nowrap">${isRet ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">✓ પરત</span>' : '<span class="px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 text-[10px] font-bold">🔧 શૈલેષ પાસે</span>'}</td>
-            <td class="text-right whitespace-nowrap">${isRet ? '' : `<button onclick="openReturnRepair4(${r.id})" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold mr-1">✓ પરત</button>`}<button onclick="deleteRepair4(${r.id})" class="px-1.5 py-1 rounded bg-slate-800 hover:bg-rose-700 text-rose-400 hover:text-white text-[10px]">🗑</button></td>
+            <td class="whitespace-nowrap font-bold ${isRet ? 'text-emerald-400' : (isPart ? 'text-cyan-300' : 'text-slate-500')}">${retCol}</td>
+            <td class="whitespace-nowrap font-bold ${isRet ? 'text-rose-400' : 'text-slate-500'}">${lossCol}</td>
+            <td class="whitespace-nowrap text-amber-300">${(isRet || isPart) ? `₹${Math.round(r.repair_labour_amount||0).toLocaleString('en-IN')}` : '-'}</td>
+            <td class="whitespace-nowrap font-black ${isRet ? 'text-emerald-300' : 'text-slate-500'}">${rateCol}</td>
+            <td class="whitespace-nowrap">${stBadge}</td>
+            <td class="text-right whitespace-nowrap">${isRet ? `<button onclick="reopenRepair4(${r.id})" class="px-2 py-1 rounded bg-amber-600/30 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-[10px] font-bold mr-1" title="બાકી માલ હજુ શૈલેષ પાસે હોય તો ફરી ખોલો">↩️ ફરી ખોલો</button>` : `<button onclick="openReturnRepair4(${r.id})" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold mr-1">${isPart ? '+ આગળનો પાર્ટ' : '✓ પરત'}</button>`}<button onclick="deleteRepair4(${r.id})" class="px-1.5 py-1 rounded bg-slate-800 hover:bg-rose-700 text-rose-400 hover:text-white text-[10px]">🗑</button></td>
           </tr>`;
         }).join('');
       } catch (e) { tb.innerHTML = '<tr><td colspan="11" class="text-center py-6 text-rose-400">Error: ' + e.message + '</td></tr>'; }
@@ -2056,37 +2083,71 @@
     }
     function openReturnRepair4(id) {
       const r = app4RepairJobs.find(x => x.id === id); if (!r) return;
+      const alreadyCt = (r.status === 'partial') ? Number(r.return_carats || 0) : 0;
+      const alreadyLab = (r.status === 'partial') ? Number(r.repair_labour_amount || 0) : 0;
+      const pendCt = Math.max(0, Number(r.sent_carats || 0) - alreadyCt);
       document.getElementById('retRep4Id').value = r.id;
       document.getElementById('retRep4SentCt').value = r.sent_carats || 0;
+      document.getElementById('retRep4AlreadyCt').value = alreadyCt.toFixed(2);
+      document.getElementById('retRep4AlreadyLab').value = alreadyLab.toFixed(2);
       document.getElementById('retRep4BaseRate').value = r.base_rate_per_ct || 0;
       document.getElementById('retRep4Date').value = new Date().toISOString().split('T')[0];
-      document.getElementById('retRep4Ct').value = r.sent_carats || '';
-      document.getElementById('retRep4Pcs').value = r.sent_pcs || 0;
+      document.getElementById('retRep4Ct').value = pendCt.toFixed(2);
+      document.getElementById('retRep4Pcs').value = (r.status === 'partial') ? (r.pending_pcs || 0) : (r.sent_pcs || 0);
       document.getElementById('retRep4Lab').value = 0;
       document.getElementById('retRep4Notes').value = '';
-      document.getElementById('retRep4Sub').innerText = `${r.rep_no} • ${r.lot_no} • મોકલેલ: ${Number(r.sent_carats||0).toFixed(2)} ct @ ₹${Math.round(r.base_rate_per_ct||0).toLocaleString('en-IN')}/ct`;
+      document.getElementById('retRep4ModeFinal').checked = true;
+      document.getElementById('retRep4Sub').innerText = `${r.rep_no} • ${r.lot_no} • મોકલેલ: ${Number(r.sent_carats||0).toFixed(2)} ct` + (alreadyCt > 0 ? ` | અગાઉ આવેલ: ${alreadyCt.toFixed(2)} ct | બાકી: ${pendCt.toFixed(2)} ct` : '') + ` @ ₹${Math.round(r.base_rate_per_ct||0).toLocaleString('en-IN')}/ct`;
       document.getElementById('retRep4AdjWrap').classList.toggle('hidden', !r.inventory_id);
       calcRetRep4();
       document.getElementById('modalReturnRepair4').classList.remove('hidden');
     }
+    function onRetRep4CtInput() {
+      const sCt = parseFloat(document.getElementById('retRep4SentCt').value) || 0;
+      const aCt = parseFloat(document.getElementById('retRep4AlreadyCt').value) || 0;
+      const thisCt = parseFloat(document.getElementById('retRep4Ct').value) || 0;
+      const rem = sCt - (aCt + thisCt);
+      // Auto-suggest Partial if more than 15% of parcel is still pending!
+      if (sCt > 0 && rem > sCt * 0.15) {
+        document.getElementById('retRep4ModePartial').checked = true;
+      }
+      calcRetRep4();
+    }
     function calcRetRep4() {
       const sCt = parseFloat(document.getElementById('retRep4SentCt').value) || 0;
+      const aCt = parseFloat(document.getElementById('retRep4AlreadyCt').value) || 0;
+      const aLab = parseFloat(document.getElementById('retRep4AlreadyLab').value) || 0;
       const bRt = parseFloat(document.getElementById('retRep4BaseRate').value) || 0;
-      const rCt = parseFloat(document.getElementById('retRep4Ct').value) || 0;
-      const lab = parseFloat(document.getElementById('retRep4Lab').value) || 0;
-      const bVal = sCt * bRt;
-      const loss = sCt - rCt;
-      const pct = sCt > 0 ? (loss / sCt * 100) : 0;
-      const tot = bVal + lab;
-      const fRt = rCt > 0 ? Math.round(tot / rCt) : 0;
-      const extra = fRt - Math.round(bRt);
-      document.getElementById('retRep4Preview').innerHTML =
-        `ઘટ: <b class="text-rose-400">${loss.toFixed(2)} ct (${pct.toFixed(1)}%)</b> | કુલ પડતર: <b>₹${Math.round(tot).toLocaleString('en-IN')}</b><br>` +
-        `👉 નવો ભાવ: <b class="text-emerald-300 text-sm">₹${fRt.toLocaleString('en-IN')} / ct</b> <span class="text-rose-300">(${extra >= 0 ? '+' : ''}₹${extra.toLocaleString('en-IN')} / ct)</span>`;
+      const thisCt = parseFloat(document.getElementById('retRep4Ct').value) || 0;
+      const thisLab = parseFloat(document.getElementById('retRep4Lab').value) || 0;
+      const isFinal = document.getElementById('retRep4ModeFinal').checked;
+      const cumCt = aCt + thisCt;
+      const cumLab = aLab + thisLab;
+      const rem = Math.max(0, sCt - cumCt);
+      const prev = document.getElementById('retRep4Preview');
+      if (!isFinal) {
+        prev.innerHTML =
+          `🔄 <b>આંશિક પરત (Part):</b> કુલ મળેલ: <b class="text-cyan-300">${cumCt.toFixed(2)} ct</b> / ${sCt.toFixed(2)} ct<br>` +
+          `👉 બાકી શૈલેષ પાસે: <b class="text-amber-300 text-sm">${rem.toFixed(2)} ct</b> <span class="text-slate-400">(હજી ઘટ / નવો ભાવ નહીં ગણાય!)</span>`;
+        document.getElementById('retRep4AdjWrap').classList.add('hidden');
+      } else {
+        const bVal = sCt * bRt;
+        const loss = sCt - cumCt;
+        const pct = sCt > 0 ? (loss / sCt * 100) : 0;
+        const tot = bVal + cumLab;
+        const fRt = cumCt > 0 ? Math.round(tot / cumCt) : 0;
+        const extra = fRt - Math.round(bRt);
+        prev.innerHTML =
+          `કુલ પરત: <b class="text-emerald-300">${cumCt.toFixed(2)} ct</b> | અસલ ઘટ: <b class="text-rose-400">${loss.toFixed(2)} ct (${pct.toFixed(1)}%)</b><br>` +
+          `👉 ફાઈનલ ભાવ: <b class="text-emerald-300 text-sm">₹${fRt.toLocaleString('en-IN')} / ct</b> <span class="text-rose-300">(${extra >= 0 ? '+' : ''}₹${extra.toLocaleString('en-IN')} / ct)</span>`;
+        const r = app4RepairJobs.find(x => x.id === parseInt(document.getElementById('retRep4Id').value));
+        document.getElementById('retRep4AdjWrap').classList.toggle('hidden', !(r && r.inventory_id));
+      }
     }
     async function submitReturnRepair4(e) {
       e.preventDefault();
       const id = document.getElementById('retRep4Id').value;
+      const isFinal = document.getElementById('retRep4ModeFinal').checked;
       const res = await fetch(`/api/repairing/${id}/return`, {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
@@ -2094,7 +2155,8 @@
           return_carats: parseFloat(document.getElementById('retRep4Ct').value) || 0,
           return_pcs: parseInt(document.getElementById('retRep4Pcs').value) || 0,
           repair_labour_amount: parseFloat(document.getElementById('retRep4Lab').value) || 0,
-          adjust_stock: document.getElementById('retRep4AdjStock').checked,
+          adjust_stock: isFinal ? document.getElementById('retRep4AdjStock').checked : false,
+          is_final: isFinal,
           notes: document.getElementById('retRep4Notes').value.trim(),
           user_name: 'Kamlesh Dobariya'
         })
@@ -2102,7 +2164,19 @@
       const d = await res.json();
       if (!res.ok) { alert(d.detail || 'Error'); return; }
       closeModal('modalReturnRepair4');
-      alert(`✅ ${d.rep_no} પરત સેવ!\nઘટ: ${d.weight_loss_ct} ct (${d.weight_loss_pct}%)\nનવો ભાવ: ₹${Math.round(d.final_rate_per_ct).toLocaleString('en-IN')}/ct (+₹${Math.round(d.extra_cost_per_ct).toLocaleString('en-IN')}/ct)`);
+      if (d.job_status === 'partial') {
+        alert(`✅ ${d.rep_no} Part ${d.part_no} પરત નોંધાઈ ગયું!\nકુલ મળેલ: ${d.return_carats} ct | બાકી શૈલેષ પાસે: ${d.pending_carats} ct\n(હજી ઘટ / નવો ભાવ નથી ગણ્યો!)`);
+      } else {
+        alert(`✅ ${d.rep_no} પૂર્ણ પરત સેવ!\nકુલ ઘટ: ${d.weight_loss_ct} ct (${d.weight_loss_pct}%)\nફાઈનલ ભાવ: ₹${Math.round(d.final_rate_per_ct).toLocaleString('en-IN')}/ct (+₹${Math.round(d.extra_cost_per_ct).toLocaleString('en-IN')}/ct)`);
+      }
+      loadRepairingJobs4();
+    }
+    async function reopenRepair4(id) {
+      if (!confirm('આ રિપેરિંગ એન્ટ્રીને ફરી "આંશિક પરત (બાકી શૈલેષ પાસે)" તરીકે ખોલવી છે?')) return;
+      const res = await fetch(`/api/repairing/${id}/reopen`, {method: 'POST'});
+      const d = await res.json();
+      if (!res.ok) { alert(d.detail || 'Error'); return; }
+      alert(`✅ ફરી ખૂલી ગયું! બાકી શૈલેષ પાસે: ${d.pending_carats} ct`);
       loadRepairingJobs4();
     }
     async function deleteRepair4(id) {

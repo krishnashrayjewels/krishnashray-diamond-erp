@@ -6435,6 +6435,8 @@ def _repairing_ensure_table(conn):
             return_date TEXT,
             return_pcs INTEGER DEFAULT 0,
             return_carats REAL DEFAULT 0.0,
+            pending_carats REAL DEFAULT 0.0,
+            pending_pcs INTEGER DEFAULT 0,
             weight_loss_ct REAL DEFAULT 0.0,
             weight_loss_pct REAL DEFAULT 0.0,
             pcs_loss INTEGER DEFAULT 0,
@@ -6443,6 +6445,7 @@ def _repairing_ensure_table(conn):
             final_rate_per_ct REAL DEFAULT 0.0,
             extra_cost_per_ct REAL DEFAULT 0.0,
             stock_adjusted INTEGER DEFAULT 0,
+            parts_count INTEGER DEFAULT 0,
             notes TEXT,
             created_by TEXT,
             returned_by TEXT,
@@ -6450,6 +6453,97 @@ def _repairing_ensure_table(conn):
             updated_at TEXT
         )
     """)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(repairing_jobs)").fetchall()}
+    for col, ddl in [
+        ("pending_carats", "ALTER TABLE repairing_jobs ADD COLUMN pending_carats REAL DEFAULT 0.0"),
+        ("pending_pcs", "ALTER TABLE repairing_jobs ADD COLUMN pending_pcs INTEGER DEFAULT 0"),
+        ("parts_count", "ALTER TABLE repairing_jobs ADD COLUMN parts_count INTEGER DEFAULT 0"),
+    ]:
+        if col not in cols:
+            conn.execute(ddl)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS repairing_returns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rep_id INTEGER NOT NULL,
+            part_no INTEGER DEFAULT 1,
+            return_date TEXT,
+            return_pcs INTEGER DEFAULT 0,
+            return_carats REAL DEFAULT 0.0,
+            labour_amount REAL DEFAULT 0.0,
+            is_final INTEGER DEFAULT 0,
+            notes TEXT,
+            returned_by TEXT,
+            created_at TEXT
+        )
+    """)
+
+
+def _run_once_fix_repairing_428_255(conn):
+    """One-time fix: convert the user's 4.28 ct -> 2.55 ct repairing job from wrongly-closed 'returned' to 'partial' (Part 1 received, 1.73 ct still pending)."""
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)""")
+    fix_key = "fix_repairing_428_255_partial_20261227"
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    rows = [dict(r) for r in cur.execute(
+        "SELECT * FROM repairing_jobs WHERE status = 'returned' AND ABS(COALESCE(sent_carats,0) - 4.28) < 0.02 AND ABS(COALESCE(return_carats,0) - 2.55) < 0.02"
+    ).fetchall()]
+    fixed = []
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    for d in rows:
+        rid = d["id"]
+        sent_ct = float(d.get("sent_carats") or 0.0)
+        ret_ct = float(d.get("return_carats") or 0.0)
+        sent_pcs = int(d.get("sent_pcs") or 0)
+        ret_pcs = int(d.get("return_pcs") or 0)
+        lab = float(d.get("repair_labour_amount") or 0.0)
+        pend_ct = round(max(0.0, sent_ct - ret_ct), 2)
+        pend_pcs = max(0, sent_pcs - ret_pcs) if sent_pcs > 0 else 0
+        # Restore mistaken stock deduction if it happened when job wrongly closed
+        if int(d.get("stock_adjusted") or 0) == 1 and d.get("inventory_id"):
+            old_loss_ct = max(0.0, float(d.get("weight_loss_ct") or 0.0))
+            old_loss_pcs = max(0, int(d.get("pcs_loss") or 0))
+            cur.execute("""
+                UPDATE kv_inventory
+                SET remaining_carat = ROUND(COALESCE(remaining_carat, 0.0) + ?, 2),
+                    remaining_pcs = COALESCE(remaining_pcs, 0) + ?
+                WHERE id = ?
+            """, (old_loss_ct, old_loss_pcs, d["inventory_id"]))
+        # Record Part 1 in repairing_returns if not already there
+        existing_p = cur.execute("SELECT COUNT(*) FROM repairing_returns WHERE rep_id = ?", (rid,)).fetchone()[0]
+        if existing_p == 0:
+            cur.execute("""
+                INSERT INTO repairing_returns (rep_id, part_no, return_date, return_pcs, return_carats, labour_amount, is_final, notes, returned_by, created_at)
+                VALUES (?, 1, ?, ?, ?, ?, 0, ?, ?, ?)
+            """, (rid, d.get("return_date") or datetime.now().strftime("%Y-%m-%d"), ret_pcs, ret_ct, lab, "Part 1 (auto-converted from single return)", d.get("returned_by") or "Shailesh Bhai", now_s))
+        cur.execute("""
+            UPDATE repairing_jobs SET
+                status = 'partial',
+                pending_carats = ?,
+                pending_pcs = ?,
+                weight_loss_ct = 0.0,
+                weight_loss_pct = 0.0,
+                pcs_loss = 0,
+                total_after_repair = 0.0,
+                final_rate_per_ct = 0.0,
+                extra_cost_per_ct = 0.0,
+                stock_adjusted = 0,
+                parts_count = 1,
+                updated_at = ?
+            WHERE id = ?
+        """, (pend_ct, pend_pcs, now_s, rid))
+        fixed.append({"id": rid, "rep_no": d.get("rep_no"), "before": d, "pending_carats": pend_ct})
+    detail_txt = json.dumps(fixed, ensure_ascii=False, default=str)[:3500]
+    cur.execute(
+        "INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+        (fix_key, now_s, detail_txt),
+    )
+    conn.commit()
+    if fixed:
+        try:
+            log_audit("System", "UPDATE", "repairing_partial_fix", fix_key, f"Converted {len(fixed)} repairing job(s) (4.28 -> 2.55 ct) to partial. Backup: {detail_txt}")
+        except Exception:
+            pass
 
 
 class RepairSendReq(BaseModel):
@@ -6470,6 +6564,7 @@ class RepairReturnReq(BaseModel):
     return_carats: float
     repair_labour_amount: Optional[float] = 0.0
     adjust_stock: Optional[bool] = False
+    is_final: Optional[bool] = True
     notes: Optional[str] = ""
     user_name: Optional[str] = "Shailesh Bhai"
 
@@ -6478,19 +6573,40 @@ class RepairReturnReq(BaseModel):
 def list_repairing_jobs():
     conn = get_db()
     _repairing_ensure_table(conn)
+    _run_once_fix_repairing_428_255(conn)
     rows = [dict(r) for r in conn.execute("SELECT * FROM repairing_jobs ORDER BY id DESC").fetchall()]
+    ret_rows = [dict(r) for r in conn.execute("SELECT * FROM repairing_returns ORDER BY part_no ASC, id ASC").fetchall()]
     conn.close()
+    ret_by_job = {}
+    for rr in ret_rows:
+        ret_by_job.setdefault(rr["rep_id"], []).append(rr)
+    for r in rows:
+        parts = ret_by_job.get(r["id"], [])
+        r["returns"] = parts
+        r["parts_count"] = len(parts)
+        st = r.get("status") or "sent"
+        sent_ct = float(r.get("sent_carats") or 0.0)
+        ret_ct = float(r.get("return_carats") or 0.0)
+        sent_pcs = int(r.get("sent_pcs") or 0)
+        ret_pcs = int(r.get("return_pcs") or 0)
+        if st == "returned":
+            r["pending_carats"] = 0.0
+            r["pending_pcs"] = 0
+        else:
+            r["pending_carats"] = round(max(0.0, sent_ct - ret_ct), 2)
+            r["pending_pcs"] = max(0, sent_pcs - ret_pcs) if sent_pcs > 0 else 0
     sent_open = [r for r in rows if (r.get("status") or "sent") != "returned"]
     returned = [r for r in rows if (r.get("status") or "sent") == "returned"]
     return {
         "jobs": rows,
         "summary": {
             "open_count": len(sent_open),
-            "open_carats": round(sum(float(r.get("sent_carats") or 0.0) for r in sent_open), 2),
-            "open_pcs": sum(int(r.get("sent_pcs") or 0) for r in sent_open),
+            "open_carats": round(sum(float(r.get("pending_carats") or 0.0) for r in sent_open), 2),
+            "open_pcs": sum(int(r.get("pending_pcs") or 0) for r in sent_open),
             "returned_count": len(returned),
+            "partial_count": sum(1 for r in rows if (r.get("status") or "") == "partial"),
             "total_loss_ct": round(sum(float(r.get("weight_loss_ct") or 0.0) for r in returned), 2),
-            "total_repair_labour": round(sum(float(r.get("repair_labour_amount") or 0.0) for r in returned), 2),
+            "total_repair_labour": round(sum(float(r.get("repair_labour_amount") or 0.0) for r in rows), 2),
         }
     }
 
@@ -6512,12 +6628,14 @@ def create_repairing_job(req: RepairSendReq):
     cur.execute("""
         INSERT INTO repairing_jobs (
             rep_no, sent_date, lot_no, inventory_id, packet_marking,
-            sent_pcs, sent_carats, base_rate_per_ct, base_value,
+            sent_pcs, sent_carats, pending_pcs, pending_carats, base_rate_per_ct, base_value,
             status, notes, created_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)
     """, (
         rep_no, req.sent_date, (req.lot_no or "").strip(), req.inventory_id, (req.packet_marking or "").strip(),
-        int(req.sent_pcs or 0), round(float(req.sent_carats), 2), round(float(req.base_rate_per_ct), 2), base_val,
+        int(req.sent_pcs or 0), round(float(req.sent_carats), 2),
+        int(req.sent_pcs or 0), round(float(req.sent_carats), 2),
+        round(float(req.base_rate_per_ct), 2), base_val,
         (req.notes or "").strip(), req.user_name or "Kamlesh Dobariya", now_s, now_s
     ))
     rid = cur.lastrowid
@@ -6544,49 +6662,103 @@ def return_repairing_job(rep_id: int, req: RepairReturnReq):
     sent_pcs = int(d.get("sent_pcs") or 0)
     base_rate = float(d.get("base_rate_per_ct") or 0.0)
     base_val = round(sent_ct * base_rate, 2)
-    ret_ct = round(float(req.return_carats), 2)
-    ret_pcs = int(req.return_pcs or sent_pcs)
-    loss_ct = round(sent_ct - ret_ct, 2)
-    loss_pct = round((loss_ct / sent_ct) * 100.0, 2) if sent_ct > 0 else 0.0
-    pcs_loss = sent_pcs - ret_pcs if sent_pcs > 0 else 0
-    lab = round(float(req.repair_labour_amount or 0.0), 2)
-    tot_after = round(base_val + lab, 2)
-    final_rate = round(tot_after / ret_ct, 2) if ret_ct > 0 else 0.0
-    extra_rate = round(final_rate - base_rate, 2)
+    this_ct = round(float(req.return_carats), 2)
+    this_pcs = int(req.return_pcs or 0)
+    this_lab = round(float(req.repair_labour_amount or 0.0), 2)
+    is_final = bool(req.is_final)
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    # Backfill existing single return into repairing_returns if upgrading an older record
+    existing_parts = cur.execute("SELECT COUNT(*) FROM repairing_returns WHERE rep_id = ?", (rep_id,)).fetchone()[0]
+    if existing_parts == 0 and float(d.get("return_carats") or 0.0) > 0:
+        cur.execute("""
+            INSERT INTO repairing_returns (rep_id, part_no, return_date, return_pcs, return_carats, labour_amount, is_final, notes, returned_by, created_at)
+            VALUES (?, 1, ?, ?, ?, ?, 0, ?, ?, ?)
+        """, (rep_id, d.get("return_date") or req.return_date, int(d.get("return_pcs") or 0),
+              round(float(d.get("return_carats") or 0.0), 2), round(float(d.get("repair_labour_amount") or 0.0), 2),
+              "Part 1", d.get("returned_by") or "Shailesh Bhai", now_s))
+        existing_parts = 1
+
+    part_no = existing_parts + 1
+    cur.execute("""
+        INSERT INTO repairing_returns (rep_id, part_no, return_date, return_pcs, return_carats, labour_amount, is_final, notes, returned_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (rep_id, part_no, req.return_date, this_pcs, this_ct, this_lab, 1 if is_final else 0,
+          (req.notes or "").strip(), req.user_name or "Shailesh Bhai", now_s))
+
+    agg = cur.execute("""
+        SELECT COALESCE(SUM(return_carats),0) AS r_ct,
+               COALESCE(SUM(return_pcs),0) AS r_pcs,
+               COALESCE(SUM(labour_amount),0) AS r_lab,
+               COUNT(*) AS cnt
+        FROM repairing_returns WHERE rep_id = ?
+    """, (rep_id,)).fetchone()
+    cum_ct = round(float(agg["r_ct"] or 0.0), 2)
+    cum_pcs = int(agg["r_pcs"] or 0)
+    cum_lab = round(float(agg["r_lab"] or 0.0), 2)
+    parts_cnt = int(agg["cnt"] or 1)
+
+    old_notes = (d.get("notes") or "").strip()
+    part_tag = f"P{part_no}: {this_ct:.2f}ct" + (f" ({(req.notes or '').strip()})" if (req.notes or "").strip() else "")
+    new_notes = (old_notes + (" | " if old_notes else "") + part_tag).strip()
 
     stock_adj = int(d.get("stock_adjusted") or 0)
-    if req.adjust_stock and d.get("inventory_id") and stock_adj == 0 and (loss_ct > 0 or pcs_loss > 0):
-        cur.execute("""
-            UPDATE kv_inventory
-            SET remaining_carat = MAX(0.0, ROUND(COALESCE(remaining_carat, 0.0) - ?, 2)),
-                remaining_pcs = MAX(0, COALESCE(remaining_pcs, 0) - ?)
-            WHERE id = ?
-        """, (max(0.0, loss_ct), max(0, pcs_loss), d["inventory_id"]))
-        stock_adj = 1
+    if is_final:
+        status_new = "returned"
+        pend_ct = 0.0
+        pend_pcs = 0
+        loss_ct = round(sent_ct - cum_ct, 2)
+        loss_pct = round((loss_ct / sent_ct) * 100.0, 2) if sent_ct > 0 else 0.0
+        pcs_loss = (sent_pcs - cum_pcs) if sent_pcs > 0 else 0
+        tot_after = round(base_val + cum_lab, 2)
+        final_rate = round(tot_after / cum_ct, 2) if cum_ct > 0 else 0.0
+        extra_rate = round(final_rate - base_rate, 2)
+        if req.adjust_stock and d.get("inventory_id") and stock_adj == 0 and (loss_ct > 0 or pcs_loss > 0):
+            cur.execute("""
+                UPDATE kv_inventory
+                SET remaining_carat = MAX(0.0, ROUND(COALESCE(remaining_carat, 0.0) - ?, 2)),
+                    remaining_pcs = MAX(0, COALESCE(remaining_pcs, 0) - ?)
+                WHERE id = ?
+            """, (max(0.0, loss_ct), max(0, pcs_loss), d["inventory_id"]))
+            stock_adj = 1
+    else:
+        status_new = "partial"
+        pend_ct = round(max(0.0, sent_ct - cum_ct), 2)
+        pend_pcs = max(0, sent_pcs - cum_pcs) if sent_pcs > 0 else 0
+        # NEVER calculate false loss or inflated ₹/ct while part of the parcel is still with Shailesh!
+        loss_ct = 0.0
+        loss_pct = 0.0
+        pcs_loss = 0
+        tot_after = 0.0
+        final_rate = 0.0
+        extra_rate = 0.0
 
-    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    old_notes = (d.get("notes") or "").strip()
-    new_notes = (old_notes + (" | " if old_notes and (req.notes or "").strip() else "") + (req.notes or "").strip()).strip()
     cur.execute("""
         UPDATE repairing_jobs SET
-            status = 'returned', return_date = ?, return_pcs = ?, return_carats = ?,
+            status = ?, return_date = ?, return_pcs = ?, return_carats = ?,
+            pending_carats = ?, pending_pcs = ?,
             weight_loss_ct = ?, weight_loss_pct = ?, pcs_loss = ?,
             repair_labour_amount = ?, total_after_repair = ?, final_rate_per_ct = ?, extra_cost_per_ct = ?,
-            stock_adjusted = ?, notes = ?, returned_by = ?, updated_at = ?
+            stock_adjusted = ?, parts_count = ?, notes = ?, returned_by = ?, updated_at = ?
         WHERE id = ?
     """, (
-        req.return_date, ret_pcs, ret_ct,
+        status_new, req.return_date, cum_pcs, cum_ct,
+        pend_ct, pend_pcs,
         loss_ct, loss_pct, pcs_loss,
-        lab, tot_after, final_rate, extra_rate,
-        stock_adj, new_notes, req.user_name or "Shailesh Bhai", now_s, rep_id
+        cum_lab, tot_after, final_rate, extra_rate,
+        stock_adj, parts_cnt, new_notes, req.user_name or "Shailesh Bhai", now_s, rep_id
     ))
     conn.commit()
     conn.close()
     log_audit(req.user_name or "Shailesh Bhai", "UPDATE", "repairing_job", str(rep_id),
-              f"Returned {d['rep_no']}: {sent_ct} -> {ret_ct} ct (loss {loss_ct} ct / {loss_pct}%), labour ₹{lab}, final ₹{final_rate}/ct (+₹{extra_rate}/ct)")
+              f"Part {part_no} ({status_new}) {d['rep_no']}: +{this_ct} ct (cum {cum_ct}/{sent_ct} ct, pend {pend_ct} ct), lab +₹{this_lab}")
     return {
         "status": "success",
+        "job_status": status_new,
         "rep_no": d["rep_no"],
+        "part_no": part_no,
+        "return_carats": cum_ct,
+        "pending_carats": pend_ct,
         "weight_loss_ct": loss_ct,
         "weight_loss_pct": loss_pct,
         "pcs_loss": pcs_loss,
@@ -6595,6 +6767,54 @@ def return_repairing_job(rep_id: int, req: RepairReturnReq):
         "extra_cost_per_ct": extra_rate,
         "stock_adjusted": bool(stock_adj)
     }
+
+
+@router.post("/api/repairing/{rep_id}/reopen")
+def reopen_repairing_job(rep_id: int):
+    """Reopen a mistakenly closed repairing job back to 'partial' (restoring any auto-adjusted loss)."""
+    conn = get_db()
+    _repairing_ensure_table(conn)
+    cur = conn.cursor()
+    row = cur.execute("SELECT * FROM repairing_jobs WHERE id = ?", (rep_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Not found")
+    d = dict(row)
+    sent_ct = float(d.get("sent_carats") or 0.0)
+    ret_ct = float(d.get("return_carats") or 0.0)
+    sent_pcs = int(d.get("sent_pcs") or 0)
+    ret_pcs = int(d.get("return_pcs") or 0)
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if int(d.get("stock_adjusted") or 0) == 1 and d.get("inventory_id"):
+        cur.execute("""
+            UPDATE kv_inventory
+            SET remaining_carat = ROUND(COALESCE(remaining_carat, 0.0) + ?, 2),
+                remaining_pcs = COALESCE(remaining_pcs, 0) + ?
+            WHERE id = ?
+        """, (max(0.0, float(d.get("weight_loss_ct") or 0.0)), max(0, int(d.get("pcs_loss") or 0)), d["inventory_id"]))
+    # Seed Part 1 if legacy row had no child rows
+    cnt_p = cur.execute("SELECT COUNT(*) FROM repairing_returns WHERE rep_id = ?", (rep_id,)).fetchone()[0]
+    if cnt_p == 0 and ret_ct > 0:
+        cur.execute("""
+            INSERT INTO repairing_returns (rep_id, part_no, return_date, return_pcs, return_carats, labour_amount, is_final, notes, returned_by, created_at)
+            VALUES (?, 1, ?, ?, ?, ?, 0, 'Part 1 (reopened)', ?, ?)
+        """, (rep_id, d.get("return_date") or datetime.now().strftime("%Y-%m-%d"), ret_pcs, ret_ct, float(d.get("repair_labour_amount") or 0.0), d.get("returned_by") or "Shailesh Bhai", now_s))
+        cnt_p = 1
+    new_st = "partial" if ret_ct > 0 else "sent"
+    pend_ct = round(max(0.0, sent_ct - ret_ct), 2)
+    pend_pcs = max(0, sent_pcs - ret_pcs) if sent_pcs > 0 else 0
+    cur.execute("""
+        UPDATE repairing_jobs SET
+            status = ?, pending_carats = ?, pending_pcs = ?,
+            weight_loss_ct = 0.0, weight_loss_pct = 0.0, pcs_loss = 0,
+            total_after_repair = 0.0, final_rate_per_ct = 0.0, extra_cost_per_ct = 0.0,
+            stock_adjusted = 0, parts_count = ?, updated_at = ?
+        WHERE id = ?
+    """, (new_st, pend_ct, pend_pcs, cnt_p, now_s, rep_id))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "UPDATE", "repairing_reopen", str(rep_id), f"Reopened {d['rep_no']} -> {new_st} (pending {pend_ct} ct)")
+    return {"status": "success", "job_status": new_st, "pending_carats": pend_ct}
 
 
 @router.delete("/api/repairing/{rep_id}")
@@ -6606,6 +6826,7 @@ def delete_repairing_job(rep_id: int):
     if not row:
         conn.close()
         raise HTTPException(status_code=404, detail="Not found")
+    cur.execute("DELETE FROM repairing_returns WHERE rep_id = ?", (rep_id,))
     cur.execute("DELETE FROM repairing_jobs WHERE id = ?", (rep_id,))
     conn.commit()
     conn.close()
