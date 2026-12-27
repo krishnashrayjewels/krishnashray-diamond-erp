@@ -5100,14 +5100,62 @@ th { background: #efefef; text-align: center; font-size: 11px; }
             tax_words = _app5_amount_words(float(tot.get("total_tax") or 0), cur_words)
             tax_block = ("<table>%s</table><table class='nb'><tr><td><b>Tax Amount (in words) :</b> %s</td></tr></table>"
                          % (tax_rows, tax_words))
+        is_purchase = ((inv.get("bill_direction") or "sell").strip().lower() == "purchase")
+        notes_low = (inv.get("notes") or "").lower()
+        is_imported = ("imported from drive" in notes_low) or ("imported from upload" in notes_low)
+        if is_purchase:
+            doc_title_eff = "PURCHASE INVOICE (INWARD BILL)"
+            top_name = inv.get("buyer_name") or "Supplier"
+            top_addr = inv.get("buyer_address") or ""
+            top_gst = inv.get("buyer_gstin") or ""
+            top_state = inv.get("buyer_state") or ""
+            top_contact_html = ("GSTIN/UIN : <b>%s</b><br>" % top_gst if top_gst else "") + ("State Name : %s<br>" % top_state if top_state else "")
+            btm_block_html = (
+                "<div style='margin-top:6px'><b>Buyer (Bill to)</b><br><b>%s</b><br>%s<br>"
+                "GSTIN/UIN : <b>%s</b><br>State Name : %s, Code : %s<br>Contact : %s | E-Mail : %s</div>"
+                % (company["company_name"], company["address"], company["gstin"], company["state_name"], company["state_code"],
+                   company.get("phone") or "-", company.get("email") or "-")
+            )
+            bank_block_html = "<b>Supplier Bill — Inward Record</b><br><span class='small'>Original Purchase Invoice received from party (no seller bank details auto-printed).</span>"
+            sig_cell_html = (
+                "<div style='margin-top:16px;padding:10px;border:1px dashed #64748b;display:inline-block;text-align:center;font-size:10px;color:#475569'>"
+                "<b>%s</b><br>Purchase / Supplier Bill<br>(Krishnashray stamp not applied)"
+                "</div>" % top_name
+            )
+        else:
+            doc_title_eff = title
+            top_name = company["company_name"]
+            top_addr = company["address"]
+            top_contact_html = (
+                "GSTIN/UIN : <b>%s</b><br>State Name : %s, Code : %s<br>Contact : %s<br>E-Mail : %s"
+                % (company["gstin"], company["state_name"], company["state_code"], company.get("phone") or "-", company.get("email") or "-")
+            )
+            btm_block_html = (
+                "<div style='margin-top:6px'><b>Buyer (Bill to)</b><br><b>%s</b><br>%s<br>"
+                "GSTIN/UIN : <b>%s</b><br>State Name : %s</div>"
+                % (inv.get("buyer_name") or "", inv.get("buyer_address") or "", inv.get("buyer_gstin") or "", inv.get("buyer_state") or "")
+            )
+            bank_block_html = (
+                "<b>Company's Bank Details</b><br>Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s<br>Branch : %s"
+                % (company["bank_name"], company["account_no"], company["ifsc"], company.get("branch") or "")
+            )
+            if is_imported:
+                sig_cell_html = (
+                    "<div style='margin-top:16px;padding:10px;border:1px dashed #64748b;display:inline-block;text-align:center;font-size:10px;color:#475569'>"
+                    "for <b>%s</b><br>Imported Original Record (Drive)<br>(Auto stamp/sign only on new bills)"
+                    "</div>" % company["company_name"]
+                )
+            else:
+                sig_cell_html = (
+                    "<div style='margin-top:10px'>for <b>%s</b>%s<b>Authorised Signatory</b></div><div class='r small'>E. &amp; O.E</div>"
+                    % (company["company_name"], _app5_sig_html(company))
+                )
         body = """
 <div class='c big' style='text-align:center;width:100%%;font-size:18px;margin-bottom:2px'>%s</div>
 <table class='nb'><tr>
 <td style='width:55%%'><div class='big'>%s</div>%s<br>
-GSTIN/UIN : <b>%s</b><br>State Name : %s, Code : %s<br>
-Contact : %s<br>E-Mail : %s
-<div style='margin-top:6px'><b>Buyer (Bill to)</b><br><b>%s</b><br>%s<br>
-GSTIN/UIN : <b>%s</b><br>State Name : %s</div></td>
+%s
+%s</td>
 <td style='width:45%%'>
 <table class='nb'><tr><td>Invoice No.<br><b>%s</b></td><td>Dated<br><b>%s</b></td></tr>
 <tr><td>Dispatch Doc No.<br>%s</td><td>Delivery Note Date<br>%s</td></tr>
@@ -5121,22 +5169,18 @@ GSTIN/UIN : <b>%s</b><br>State Name : %s</div></td>
 <table class='nb'><tr><td><b>Amount Chargeable (in words)</b><br>%s</td></tr></table>
 %s
 <table class='nb'><tr>
-<td style='width:55%%'><b>Company's Bank Details</b><br>
-Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s %s<br>Branch : %s
+<td style='width:55%%'>%s
 <div style='margin-top:5px'><b>Declaration</b><br>%s</div><div style='margin-top:5px' class='small'><b>Terms:</b><br>1. Payment to be made as per agreed terms. Kindly report any discrepancy in this bill within 7 days of receipt.<br>2. Goods once sold will be taken back only with our prior written consent.<br>3. All transactions are subject to Navsari (Gujarat) jurisdiction.</div></td>
-<td style='width:45%%' class='r'><div style='margin-top:10px'>for <b>%s</b>%s
-<b>Authorised Signatory</b></div><div class='r small'>E. &amp; O.E</div></td>
+<td style='width:45%%' class='r'>%s</td>
 </tr></table>
-""" % (title, company["company_name"], company["address"], company["gstin"], company["state_name"], company["state_code"],
-            company.get("phone") or "-", company.get("email") or "-",
-            inv.get("buyer_name") or "", inv.get("buyer_address") or "", inv.get("buyer_gstin") or "", inv.get("buyer_state") or "",
+""" % (doc_title_eff, top_name, top_addr, top_contact_html, btm_block_html,
             inv.get("invoice_no") or "", inv.get("invoice_date") or "",
             inv.get("dispatch_doc") or "", inv.get("delivery_note") or "", inv.get("buyer_order") or "", inv.get("other_refs") or "",
             inv.get("dispatched_through") or "", inv.get("destination") or "", inv.get("delivery_terms") or "", inv.get("payment_terms") or "",
             inv.get("other_refs") or "",
             rows_html, words, tax_block,
-            company["bank_name"], company["account_no"], company["ifsc"], "", company.get("branch") or "",
-            inv.get("notes") or company.get("declaration") or "", company["company_name"], _app5_sig_html(company))
+            bank_block_html,
+            inv.get("notes") or company.get("declaration") or "", sig_cell_html)
         body = body.replace("<th>Amount</th>", "<th>Amount" + show_cur + "</th>", 1)
         if not (inv.get("buyer_gstin") or "").strip():
             body = body.replace("GSTIN/UIN : <b></b><br>", "")
