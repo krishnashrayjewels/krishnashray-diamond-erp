@@ -4604,8 +4604,19 @@ def _app5_ensure_tables():
         cols = [r[1] for r in cur.execute("PRAGMA table_info(app5_invoices)").fetchall()]
         if "bill_direction" not in cols:
             cur.execute("ALTER TABLE app5_invoices ADD COLUMN bill_direction TEXT DEFAULT 'sell'")
+        if "original_file_id" not in cols:
+            cur.execute("ALTER TABLE app5_invoices ADD COLUMN original_file_id TEXT DEFAULT ''")
+        if "original_file_name" not in cols:
+            cur.execute("ALTER TABLE app5_invoices ADD COLUMN original_file_name TEXT DEFAULT ''")
     except Exception:
         pass
+    cur.execute('''CREATE TABLE IF NOT EXISTS app5_original_pdfs (
+        inv_id INTEGER PRIMARY KEY,
+        file_name TEXT,
+        mime_type TEXT,
+        data BLOB,
+        updated_at TEXT
+    )''')
     try:
         ccols = [r[1] for r in cur.execute("PRAGMA table_info(app5_company)").fetchall()]
         if "signature_data" not in ccols:
@@ -5909,13 +5920,170 @@ def create_app5_challan_return(inv_id: int, req: App5ChallanReturnReq):
             "orig_ct": orig_ct, "sold_ct": sold_ct, "returned_ct": ret_ct, "recon_line": recon_line}
 
 
-@router.get("/api/app5/invoices/{inv_id}/print")
-def print_app5_invoice(inv_id: int, copy: Optional[str] = None, all_copies: int = 0):
+def _cache_original_pdf(inv_id: int, fname: str, mime_type: str, raw_bytes: bytes):
+    if not inv_id or not raw_bytes:
+        return
+    try:
+        conn = get_db()
+        _app5_ensure_tables()
+        conn.execute(
+            "INSERT OR REPLACE INTO app5_original_pdfs (inv_id, file_name, mime_type, data, updated_at) VALUES (?,?,?,?,?)",
+            (int(inv_id), fname or "bill.pdf", mime_type or "application/pdf", raw_bytes, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
+def _list_all_drive_bills_files(creds):
+    import requests as _req
+    hdr = {"Authorization": "Bearer " + creds.token}
+    q = f"'{DIAMOND_BILLS_FOLDER_ID}' in parents and trashed = false"
+    all_files = []
+    page_token = None
+    for _ in range(10):
+        params = {"q": q, "pageSize": 100, "includeItemsFromAllDrives": "true", "supportsAllDrives": "true", "fields": "nextPageToken,files(id,name,mimeType,size)"}
+        if page_token:
+            params["pageToken"] = page_token
+        r = _req.get("https://www.googleapis.com/drive/v3/files", headers=hdr, params=params, timeout=25)
+        if not r.ok:
+            break
+        data = r.json()
+        all_files.extend(data.get("files") or [])
+        page_token = data.get("nextPageToken")
+        if not page_token:
+            break
+    return all_files
+
+
+def _link_drive_pdfs_to_app5(files=None):
+    """Attach exact Google Drive original_file_id & file_name to existing imported app5_invoices WITHOUT altering any invoice data."""
+    try:
+        if files is None:
+            creds = _get_drive_creds()
+            if not creds:
+                return 0
+            hdr = {"Authorization": "Bearer " + creds.token}
+        files = _list_all_drive_bills_files(creds)
+        if not files:
+            return 0
+        by_name = {(f.get("name") or "").strip().lower(): f for f in files if f.get("id") and f.get("name")}
+        conn = get_db()
+        _app5_ensure_tables()
+        invs = conn.execute("SELECT id, invoice_no, notes, original_file_id FROM app5_invoices WHERE COALESCE(original_file_id,'') = ''").fetchall()
+        synced_rows = conn.execute("SELECT file_id, file_name, invoice_no FROM app5_drive_synced").fetchall()
+        synced_by_inv = {}
+        for sr in synced_rows:
+            sno = str(sr["invoice_no"] or "").strip().lower()
+            if sno:
+                synced_by_inv[sno] = (sr["file_id"], sr["file_name"])
+        linked = 0
+        for row in invs:
+            notes_l = (row["notes"] or "").lower()
+            hit_id, hit_name = "", ""
+            # 1. Exact filename match inside notes (e.g. "Document from Kamlesh V Dobariya4.pdf")
+            for fn_l, fobj in by_name.items():
+                if fn_l and fn_l in notes_l:
+                    hit_id = fobj["id"]
+                    hit_name = fobj["name"]
+                    break
+            # 2. Fallback via app5_drive_synced.invoice_no
+            if not hit_id:
+                ino = str(row["invoice_no"] or "").strip().lower()
+                if ino in synced_by_inv:
+                    hit_id, hit_name = synced_by_inv[ino]
+            if hit_id:
+                conn.execute(
+                    "UPDATE app5_invoices SET original_file_id = ?, original_file_name = ? WHERE id = ?",
+                    (hit_id, hit_name, row["id"]),
+                )
+                linked += 1
+        conn.commit()
+        conn.close()
+        return linked
+    except Exception:
+        return 0
+
+
+@router.get("/api/app5/invoices/{inv_id}/original")
+def get_app5_original_pdf(inv_id: int, download: int = 0):
+    from fastapi.responses import Response
     inv = _app5_invoice_get(inv_id)
     if not inv:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    company = _app5_company_row()
+    # 1. Serve from local BLOB cache first (instant!)
+    conn = get_db()
+    _app5_ensure_tables()
+    cached = conn.execute("SELECT file_name, mime_type, data FROM app5_original_pdfs WHERE inv_id = ?", (inv_id,)).fetchone()
+    conn.close()
+    if cached and cached["data"]:
+        fname = (cached["file_name"] or f"bill-{inv_id}.pdf").replace('"', "")
+        disp = "attachment" if download else "inline"
+        return Response(content=bytes(cached["data"]), media_type=cached["mime_type"] or "application/pdf",
+                        headers={"Content-Disposition": f'{disp}; filename="{fname}"'})
+    # 2. Fetch live original PDF from Google Drive (and cache it!)
+    fid = (inv.get("original_file_id") or "").strip()
+    fname = (inv.get("original_file_name") or f"bill-{inv_id}.pdf").replace('"', "")
+    if not fid and "imported from drive" in (inv.get("notes") or "").lower():
+        _link_drive_pdfs_to_app5()
+        inv = _app5_invoice_get(inv_id) or inv
+        fid = (inv.get("original_file_id") or "").strip()
+        fname = (inv.get("original_file_name") or fname).replace('"', "")
+    if not fid:
+        raise HTTPException(status_code=404, detail="Original Drive PDF not linked for this bill")
+    creds = _get_drive_creds()
+    if not creds:
+        raise HTTPException(status_code=503, detail="Google Drive credentials not configured")
+    import requests as _req
+    dl = _req.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media",
+                  headers={"Authorization": "Bearer " + creds.token}, timeout=35)
+    if not dl.ok or not dl.content:
+        raise HTTPException(status_code=502, detail=f"Drive fetch failed ({dl.status_code})")
+    mime = dl.headers.get("Content-Type", "application/pdf").split(";")[0].strip() or "application/pdf"
+    if fname.lower().endswith(".pdf"):
+        mime = "application/pdf"
+    _cache_original_pdf(inv_id, fname, mime, dl.content)
+    disp = "attachment" if download else "inline"
+    return Response(content=dl.content, media_type=mime, headers={"Content-Disposition": f'{disp}; filename="{fname}"'})
+
+
+@router.get("/api/app5/invoices/{inv_id}/print")
+def print_app5_invoice(inv_id: int, copy: Optional[str] = None, all_copies: int = 0, raw_html: int = 0):
     from fastapi.responses import HTMLResponse
+    inv = _app5_invoice_get(inv_id)
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    # For Drive-imported / uploaded bills, ALWAYS show the EXACT original PDF as-is (zero format changes!)
+    if not raw_html:
+        notes_low = (inv.get("notes") or "").lower()
+        has_orig = bool((inv.get("original_file_id") or "").strip())
+        conn = get_db()
+        _app5_ensure_tables()
+        has_cache = bool(conn.execute("SELECT 1 FROM app5_original_pdfs WHERE inv_id = ?", (inv_id,)).fetchone())
+        conn.close()
+        if not has_orig and not has_cache and "imported from drive" in notes_low:
+            _link_drive_pdfs_to_app5()
+            inv = _app5_invoice_get(inv_id) or inv
+            has_orig = bool((inv.get("original_file_id") or "").strip())
+        if has_orig or has_cache:
+            o_name = (inv.get("original_file_name") or f"Bill-{inv.get('invoice_no') or inv_id}.pdf")
+            o_url = f"/api/app5/invoices/{inv_id}/original"
+            viewer = f"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Original PDF — {inv.get('invoice_no') or inv_id}</title>
+<style>html,body{{margin:0;height:100%;background:#0f172a;font-family:Arial,sans-serif;display:flex;flex-direction:column}}
+.bar{{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:#111827;border-bottom:1px solid #334155;color:#f8fafc;flex-wrap:wrap;font-size:12px}}
+.btn{{padding:6px 12px;border-radius:6px;font-weight:700;text-decoration:none;font-size:12px;border:0;cursor:pointer}}
+iframe{{flex:1;width:100%;border:0;background:#fff}}</style></head>
+<body><div class='bar'>
+  <div>✅ <b>Original Drive Bill (As-Is, No Changes):</b> {inv.get('invoice_no') or ''} — {inv.get('buyer_name') or ''} <span style='color:#94a3b8'>({o_name})</span></div>
+  <div style='display:flex;gap:8px;flex-wrap:wrap'>
+    <a class='btn' style='background:#059669;color:#fff' href='{o_url}?download=1'>⬇ Download Original PDF</a>
+    <a class='btn' style='background:#0ea5e9;color:#fff' target='_blank' href='{o_url}'>↗ Open Full PDF</a>
+    <a class='btn' style='background:#334155;color:#e2e8f0' href='?raw_html=1'>Summary View</a>
+  </div>
+</div><iframe src='{o_url}'></iframe></body></html>"""
+            return HTMLResponse(viewer)
+    company = _app5_company_row()
     return HTMLResponse(_app5_print_html(inv, company, copy or inv.get("copy_type") or "buyer", all_copies=all_copies))
 
 
@@ -6181,7 +6349,7 @@ def _get_gemini_key() -> str:
     return ""
 
 
-def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str = "auto", source_label: str = "Upload"):
+def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str = "auto", source_label: str = "Upload", drive_file_id: str = ""):
     import io as _io
     import re as _re
     import google.generativeai as genai
@@ -6301,6 +6469,13 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
     for r in rows:
         r_no = str(r["invoice_no"] or "").strip()
         if r_no.lower() == inv_no.lower() or (r_no.lstrip("0") or "0") == norm_no:
+            if drive_file_id:
+                conn.execute(
+                    "UPDATE app5_invoices SET original_file_id = COALESCE(NULLIF(original_file_id,''), ?), original_file_name = COALESCE(NULLIF(original_file_name,''), ?) WHERE id = ?",
+                    (drive_file_id, fname, r["id"]),
+                )
+                conn.commit()
+                _cache_original_pdf(r["id"], fname, "application/pdf" if fname.lower().endswith(".pdf") else "image/jpeg", raw_bytes)
             conn.close()
             return {"status": "skipped", "id": r["id"], "invoice_no": inv_no, "buyer_name": party_name, "grand": grand, "bill_direction": bdir}
 
@@ -6309,19 +6484,21 @@ def _parse_and_save_bill_bytes(raw_bytes: bytes, fname: str, bill_direction: str
         (invoice_type, bill_direction, invoice_no, invoice_date, copy_type,
          buyer_name, buyer_address, buyer_gstin, buyer_state,
          currency, exchange_rate, igst_pct, cgst_pct, sgst_pct,
-         items_json, totals_json, notes)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+         items_json, totals_json, notes, original_file_id, original_file_name)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             itype, bdir, inv_no, inv_date, "buyer",
             party_name, str(data.get("party_address") or ""), str(data.get("party_gstin") or ""), str(data.get("party_state") or ""),
             str(data.get("currency") or "INR"), float(data.get("exchange_rate") or 1),
             float(data.get("igst_pct") or 0), float(data.get("cgst_pct") or 0), float(data.get("sgst_pct") or 0),
             json.dumps(items), json.dumps(totals), f"Auto-imported ({source_label}: {fname})",
+            drive_file_id or "", fname or "",
         ),
     )
     new_id = cur.lastrowid
     conn.commit()
     conn.close()
+    _cache_original_pdf(new_id, fname, "application/pdf" if fname.lower().endswith(".pdf") else "image/jpeg", raw_bytes)
     try:
         import cloud_vault
         cloud_vault.trigger_auto_sync("app5_bill_import")
@@ -6365,17 +6542,8 @@ def _sync_diamond_bills_drive(force: bool = False):
             return {"status": "no_credentials", "new_count": 0}
 
         hdr = {"Authorization": "Bearer " + creds.token}
-        q = f"'{DIAMOND_BILLS_FOLDER_ID}' in parents and trashed = false"
-        r = _req.get(
-            "https://www.googleapis.com/drive/v3/files",
-            headers=hdr,
-            params={"q": q, "pageSize": 100, "includeItemsFromAllDrives": "true", "supportsAllDrives": "true", "fields": "files(id,name,mimeType,size)"},
-            timeout=20,
-        )
-        if not r.ok:
-            return {"status": "drive_error", "code": r.status_code, "new_count": 0}
-
-        files = r.json().get("files") or []
+        files = _list_all_drive_bills_files(creds)
+        linked_existing = _link_drive_pdfs_to_app5(files)
         conn = get_db()
         synced_ids = {row["file_id"] for row in conn.execute("SELECT file_id FROM app5_drive_synced").fetchall()}
         conn.close()
@@ -6383,6 +6551,7 @@ def _sync_diamond_bills_drive(force: bool = False):
         results = []
         new_count = 0
         processed = 0
+        max_batch = 100 if force else 25
         for f in files:
             fid = f.get("id")
             fname = f.get("name") or "bill.pdf"
@@ -6393,14 +6562,14 @@ def _sync_diamond_bills_drive(force: bool = False):
                 continue
             if int(f.get("size") or 0) > 10 * 1024 * 1024:
                 continue
-            if processed >= 4:
+            if processed >= max_batch:
                 break
             processed += 1
 
             dl = _req.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media", headers=hdr, timeout=30)
             if not dl.ok or not dl.content:
                 continue
-            res = _parse_and_save_bill_bytes(dl.content, fname, bill_direction="auto", source_label="Drive Diamond Bills")
+            res = _parse_and_save_bill_bytes(dl.content, fname, bill_direction="auto", source_label="Drive Diamond Bills", drive_file_id=fid)
             results.append({"file": fname, **res})
             if res.get("status") in ("saved", "skipped", "not_a_bill"):
                 if res.get("status") == "saved":
@@ -6413,7 +6582,7 @@ def _sync_diamond_bills_drive(force: bool = False):
                 c2.commit()
                 c2.close()
 
-        return {"status": "ok", "checked": len(files), "new_count": new_count, "results": results}
+        return {"status": "ok", "checked": len(files), "linked_existing": linked_existing, "new_count": new_count, "results": results}
     except Exception as ex:
         return {"status": "error", "error": str(ex)[:200], "new_count": 0}
     finally:
