@@ -481,6 +481,7 @@ def create_app1_lot(req: App1RoughCreate):
 def get_app2_lots(month: Optional[str] = None):
     conn = get_db()
     _run_once_remove_test_01(conn)
+    _run_once_remove_lot_970(conn)
     cursor = conn.cursor()
     if month and month != "all":
         cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
@@ -726,11 +727,12 @@ def sell_app2_lot_to_kamlesh(lot_id: int, user_name: str = "Shailesh Bhai"):
             _b_gst = (_prev_p["buyer_gstin"] if _prev_p else "") or ""
             _b_state = (_prev_p["buyer_state"] if _prev_p else "Gujarat, Code : 24") or "Gujarat, Code : 24"
             _jw_items = [{
-                "description": f"DIAMOND JOB WORK (NOS) (Lot {lot_no}, {carats:.2f} CT)",
+                "desc": f"DIAMOND JOB WORK (NOS) (Lot {lot_no})",
+                "description": f"DIAMOND JOB WORK (NOS) (Lot {lot_no})",
                 "hsn": "9988",
                 "qty": pcs,
                 "pcs": pcs,
-                "carats": pcs,
+                "carats": round(carats, 2),
                 "rate": p_rate,
                 "per": "NOS",
                 "less_pct": 0,
@@ -833,6 +835,44 @@ def get_app2_wip_lots():
             "total_target": 60000,
         }
     }
+
+def _run_once_remove_lot_970(conn):
+    """One-time safe removal of user's LOT-970 / JW-20261227-25 test lot and linked bills."""
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)""")
+    fix_key = "remove_lot_970_test_20261227"
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    deleted = {}
+    for tbl, where_sql, params in [
+        ("rough_lots", "UPPER(TRIM(COALESCE(lot_no,''))) = 'LOT-970'", ()),
+        ("sales_records", "UPPER(TRIM(COALESCE(lot_no,''))) = 'LOT-970' OR UPPER(TRIM(COALESCE(invoice_no,''))) = 'JW-20261227-25'", ()),
+        ("kv_inventory", "UPPER(TRIM(COALESCE(lot_no,''))) = 'LOT-970'", ()),
+    ]:
+        try:
+            rows = [dict(r) for r in cur.execute(f"SELECT * FROM {tbl} WHERE {where_sql}", params).fetchall()]
+            if rows:
+                deleted[tbl] = rows
+                cur.execute(f"DELETE FROM {tbl} WHERE {where_sql}", params)
+        except Exception:
+            pass
+    try:
+        rows5 = [dict(r) for r in cur.execute("SELECT * FROM app5_invoices WHERE UPPER(COALESCE(other_refs,'')) LIKE '%LOT-970%' OR UPPER(COALESCE(other_refs,'')) LIKE '%JW-20261227-25%' OR UPPER(COALESCE(notes,'')) LIKE '%LOT-970%'").fetchall()]
+        if rows5:
+            deleted["app5_invoices"] = rows5
+            cur.execute("DELETE FROM app5_invoices WHERE UPPER(COALESCE(other_refs,'')) LIKE '%LOT-970%' OR UPPER(COALESCE(other_refs,'')) LIKE '%JW-20261227-25%' OR UPPER(COALESCE(notes,'')) LIKE '%LOT-970%'")
+    except Exception:
+        pass
+    detail_txt = json.dumps(deleted, ensure_ascii=False, default=str)[:3500]
+    cur.execute(
+        "INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+        (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), detail_txt),
+    )
+    conn.commit()
+    try:
+        log_audit("System", "DELETE", "cleanup_lot_970", fix_key, f"Removed LOT-970 / JW-20261227-25 test entries. Backup: {detail_txt}")
+    except Exception:
+        pass
 
 def _run_once_remove_test_01(conn):
     """One-time safe removal of user's TEST-01 / TEST 01 dummy lot and JW-20261227-24 bill."""
@@ -2025,6 +2065,7 @@ def get_app4_job_work_bills():
     """Dedicated endpoint for Vepari Job-Work labour bills (Mahendra Brothers etc.), kept separate from Sales."""
     conn = get_db()
     _run_once_remove_test_01(conn)
+    _run_once_remove_lot_970(conn)
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM sales_records WHERE sale_type='job_work_bill' OR lot_type='job_work' ORDER BY id DESC")
     rows = [dict(r) for r in cursor.fetchall()]
@@ -5292,7 +5333,7 @@ function downloadPdf(){{
       {extra_note}
       <div style='margin-top:4px;color:#64748b'>Note: Formal GST Tax Invoice / Rule 55 Delivery Challan mate App 5 vaparo. AA bill internal account &amp; party reconciliation PDF che (Navsari Jurisdiction).</div>
     </div>
-    <div class='sig'>for <b>{company.get('company_name') or 'KRISHNASHRAY JEWELS'}</b>{sig_html}<b>Authorised Signatory (Proprietor)</b><div class='small'>E. &amp; O.E.</div></div>
+    <div class='sig'>for <b>{company.get('company_name') or 'KRISHNASHRAY JEWELS'}</b><br>{sig_html}<br><b>Authorised Signatory (Proprietor)</b><div class='small'>E. &amp; O.E.</div></div>
   </div>
 </div>
 </body></html>"""
@@ -5324,24 +5365,65 @@ def view_app4_sale_pdf(sale_id: int):
                    if bal <= 1 else
                    f"<b style='color:#dc2626;font-size:13px'>DUE: ₹{bal:,.0f}</b><div class='small'>Received: ₹{paid:,.0f}<br>Due Date: {s.get('due_date') or '-'}</div>")
     if is_jw:
+        # ALWAYS render Job-Work bills in the exact Jayantibhai Mangalji Gevariya / App 5 GST Tax Invoice format!
+        # (Never touch Parmes Diamonds or normal Sell Tax Invoices; no brokerage line shown on party Tax Invoice.)
+        conn2 = get_db()
+        _app5_ensure_tables()
+        inv_s = (s.get("invoice_no") or "").strip()
+        lot_s = (s.get("lot_no") or "").strip()
+        linked_a5 = None
+        for r5 in conn2.execute("SELECT * FROM app5_invoices WHERE invoice_type='gst' ORDER BY id DESC").fetchall():
+            ref5 = (r5["other_refs"] or "")
+            if (inv_s and inv_s in ref5) or (lot_s and f"Lot {lot_s}" in ref5):
+                linked_a5 = dict(r5)
+                break
+        if linked_a5:
+            conn2.close()
+            return HTMLResponse(_app5_print_html(linked_a5, company, linked_a5.get("copy_type") or "buyer", all_copies=0))
+        prev_p = conn2.execute(
+            "SELECT buyer_name, buyer_address, buyer_gstin, buyer_state FROM app5_invoices WHERE LOWER(TRIM(COALESCE(buyer_name,''))) LIKE ? ORDER BY id DESC LIMIT 1",
+            (f"%{party.strip().lower()}%",),
+        ).fetchone()
+        conn2.close()
         pcs = int(s.get("pcs") or 0)
         rate_pc = float(s.get("rate_per_pc") or 0)
+        carats_v = float(s.get("carats") or 0)
         gross = round(float(s.get("grand_total") or s.get("total_amount") or pcs * rate_pc), 2)
-        dalali = round(float(s.get("dalali_amount") or 0), 2)
-        dalali_pc = float(s.get("broker_dalali_per_pc") or (2.0 if rate_pc > 65 else 1.5))
-        net = round(float(s.get("net_in_hand_amount") or gross - dalali), 2)
-        rows_html = (
-            "<tr><th>#</th><th>Description</th><th class='r'>Carats</th><th class='r'>Pieces</th><th class='r'>Rate/Pc</th><th class='r'>Amount (₹)</th></tr>"
-            f"<tr><td class='c'>1</td><td>Diamond Job-Work Labour (Lot {s.get('lot_no') or '-'})</td>"
-            f"<td class='r'>{float(s.get('carats') or 0):.2f} ct</td><td class='r'>{pcs:,}</td>"
-            f"<td class='r'>₹{rate_pc:.2f}</td><td class='r'><b>₹{gross:,.2f}</b></td></tr>"
-        )
-        summary_html = (
-            f"<tr><td>Gross Labour Bill</td><td class='r'>₹{gross:,.2f}</td></tr>"
-            f"<tr><td>Less: Brokerage ({broker} @ ₹{dalali_pc}/pc)</td><td class='r'>-₹{dalali:,.2f}</td></tr>"
-            f"<tr class='tot'><td>Net Receivable</td><td class='r'>₹{net:,.2f}</td></tr>"
-        )
-        return HTMLResponse(_app4_pdf_doc_html("JOB-WORK LABOUR BILL", "Vepari Majuri Bill", doc_no, doc_date, party, meta, rows_html, summary_html, status_html, company, f"<b>Notes:</b> {s.get('notes') or 'Job-Work Labour Bill'}<br>"))
+        jw_items = [{
+            "desc": "DIAMOND JOB WORK (NOS)",
+            "description": "DIAMOND JOB WORK (NOS)",
+            "hsn": "9988",
+            "qty": pcs,
+            "pcs": pcs,
+            "carats": round(carats_v, 2),
+            "rate": rate_pc,
+            "per": "NOS",
+            "less_pct": 0,
+            "amount": gross,
+        }]
+        jw_tot = _app5_compute(jw_items, False, 0.0, 0.75, 0.75)
+        fake_inv = {
+            "invoice_type": "gst",
+            "bill_direction": "sell",
+            "invoice_no": doc_no,
+            "invoice_date": doc_date,
+            "copy_type": "buyer",
+            "buyer_name": (prev_p["buyer_name"] if prev_p else party) or party,
+            "buyer_address": (prev_p["buyer_address"] if prev_p else (s.get("customer_city") or "")) or "",
+            "buyer_gstin": (prev_p["buyer_gstin"] if prev_p else "") or "",
+            "buyer_state": (prev_p["buyer_state"] if prev_p else "Gujarat, Code : 24") or "Gujarat, Code : 24",
+            "payment_terms": f"{int(s.get('terms_days') or 30)} Days",
+            "other_refs": f"Lot {lot_s} ({carats_v:.2f} CT)",
+            "lut_used": 0,
+            "igst_pct": 0.0,
+            "cgst_pct": 0.75,
+            "sgst_pct": 0.75,
+            "exchange_rate": 1.0,
+            "items_json": json.dumps(jw_items, ensure_ascii=False),
+            "totals_json": json.dumps(jw_tot),
+            "notes": company.get("declaration") or "",
+        }
+        return HTMLResponse(_app5_print_html(fake_inv, company, "buyer", all_copies=0))
     orig_ct = float(s.get("original_carats") or s.get("carats") or 0)
     billed_ct = float(s.get("carats") or 0)
     rate_ct = float(s.get("rate_per_carat") or 0)
@@ -5412,6 +5494,7 @@ def get_app5_invoices():
     except Exception:
         pass
     conn = get_db()
+    _run_once_remove_lot_970(conn)
     cur = conn.cursor()
     cur.execute("SELECT * FROM app5_invoices ORDER BY id DESC")
     rows = [dict(r) for r in cur.fetchall()]
