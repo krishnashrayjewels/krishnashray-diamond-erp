@@ -616,20 +616,46 @@ async function submitChallanReturn(){
 
 async function loadSaved(){
   const r = await fetch("/api/app5/invoices"); const d = await r.json(); SAVED = d.invoices||[];
+  const sorted = [...SAVED].sort((a, b) => {
+    const aPur = String(a.bill_direction||"sell").toLowerCase() === "purchase";
+    const bPur = String(b.bill_direction||"sell").toLowerCase() === "purchase";
+    const aCh = (a.invoice_type === "challan");
+    const bCh = (b.invoice_type === "challan");
+    const aNo = String(a.invoice_no||"").trim();
+    const bNo = String(b.invoice_no||"").trim();
+    const aNum = /^\d+$/.test(aNo);
+    const bNum = /^\d+$/.test(bNo);
+    const bucket = (pur, ch, isN) => ch ? 3 : (pur ? 2 : (isN ? 0 : 1));
+    const ba = bucket(aPur, aCh, aNum), bb = bucket(bPur, bCh, bNum);
+    if (ba !== bb) return ba - bb;
+    if (ba === 0) return parseInt(aNo, 10) - parseInt(bNo, 10);
+    return String(a.invoice_date||"").localeCompare(String(b.invoice_date||"")) || aNo.localeCompare(bNo);
+  });
   let h="";
-  SAVED.forEach(v=>{
+  sorted.forEach(v=>{
     let grand="";try{grand=num(JSON.parse(v.totals_json).grand)}catch(e){}
     const isCh = (v.invoice_type === "challan");
     const isRet = String(v.invoice_no||"").startsWith("RET/");
-    const typeBadge = isRet
+    const isPur = (String(v.bill_direction||"sell").toLowerCase() === "purchase");
+    const typeUpper = String(v.invoice_type||"").toUpperCase();
+    const baseBadge = isRet
       ? "<span style='background:#7c2d12;color:#fed7aa;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>RETURN</span>"
-      : (isCh ? "<span style='background:#0f766e;color:#ccfbf1;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>MEMO/DC</span>" : v.invoice_type);
+      : (isCh ? "<span style='background:#0f766e;color:#ccfbf1;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700'>MEMO/DC</span>"
+              : "<span style='background:"+(isPur?"#581c87":"#1e3a8a")+";color:"+(isPur?"#f3e8ff":"#dbeafe")+";padding:2px 6px;border-radius:5px;font-size:10px;font-weight:800;letter-spacing:0.4px'>"+typeUpper+"</span>");
+    const purTag = isPur
+      ? " <span style='background:#7e22ce;color:#faf5ff;padding:2px 6px;border-radius:5px;font-size:9px;font-weight:800'>🛒 PURCHASE</span>"
+      : "";
+    const typeBadge = baseBadge + purTag;
+    const rowStyle = isPur
+      ? " style='background:rgba(88,28,135,0.28);border-left:4px solid #c084fc;'"
+      : (isCh ? " style='background:rgba(15,118,110,0.14);border-left:4px solid #2dd4bf;'" : "");
+    const noColor = isPur ? "#e9d5ff" : "#f8fafc";
     const retBtn = (isCh && !isRet)
       ? "<button type='button' onclick='openChallanReturnModal("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#0f766e;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>↩️ Return</button>" +
         "<button type='button' onclick='markChallanReturnedDelete("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#b91c1c;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>✅ પરત થયું</button>"
       : "";
-    h += "<tr><td>"+v.id+"</td><td>"+typeBadge+"</td><td><b>"+v.invoice_no+"</b></td><td>"+fmtD(v.invoice_date)+"</td><td>"+
-      (v.buyer_name||v.consignee_name||"")+"</td><td>"+grand+"</td><td style='white-space:nowrap'>"+
+    h += "<tr"+rowStyle+"><td>"+v.id+"</td><td style='white-space:nowrap'>"+typeBadge+"</td><td><b style='color:"+noColor+"'>"+v.invoice_no+"</b></td><td>"+fmtD(v.invoice_date)+"</td><td style='"+(isPur?"color:#f3e8ff;font-weight:700;":"")+"'>"+
+      (v.buyer_name||v.consignee_name||"")+"</td><td style='"+(isPur?"color:#e9d5ff;font-weight:700;":"")+"'>"+grand+"</td><td style='white-space:nowrap'>"+
       "<button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:5px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button>"+
       "<button type='button' onclick='shareSavedDocWa("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#16a34a;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>📲 WA</button>"+
       retBtn+
