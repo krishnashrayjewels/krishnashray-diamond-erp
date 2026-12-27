@@ -460,7 +460,7 @@
             </thead>
             <tbody id="javakTableBody" class="divide-y divide-slate-800/40">
               <tr>
-                <td colspan="6" class="text-center py-8 text-slate-500">જાવક લોડ થઈ રહી છે...</td>
+                <td colspan="7" class="text-center py-8 text-slate-500">જાવક લોડ થઈ રહી છે...</td>
               </tr>
             </tbody>
             <tfoot id="javakTableFoot" class="bg-slate-900 border-t-2 border-rose-500/50 font-bold font-mono text-[11px] sticky bottom-0 text-white"></tfoot>
@@ -630,28 +630,36 @@
         </div>
       </div>
 
-      <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden">
-        <div class="overflow-x-auto max-h-[60vh]">
-          <table class="excel-table w-full text-left">
+      <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+        <div class="flex items-center justify-between px-3 py-1.5 bg-slate-900/70 border-b border-slate-800 text-[10px] text-slate-400">
+          <span>💡 ડાબે-જમણે જોવા માટે ટેબલની અંદર સ્ક્રોલ કરો અથવા બટન દબાવો:</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="scrollBox('app4JobWorkScroll', -300)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+            <button type="button" onclick="scrollBox('app4JobWorkScroll', 300)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+          </div>
+        </div>
+        <div id="app4JobWorkScroll" class="overflow-x-auto max-h-[60vh]">
+          <table class="sheet-table w-full min-w-[1220px] text-left">
             <thead class="sticky top-0 bg-slate-900 z-10">
-              <tr>
+              <tr class="text-slate-300 border-b border-slate-800 whitespace-nowrap">
                 <th>Date</th>
                 <th>Bill No.</th>
                 <th>Lot</th>
                 <th>વેપારી પાર્ટી</th>
                 <th>દલાલ</th>
-                <th>નંગ (Pcs)</th>
-                <th>ભાવ/નંગ</th>
-                <th>કુલ બિલ</th>
-                <th>દલાલી (-)</th>
-                <th>નેટ રકમ</th>
-                <th>શૈલેષ @₹50</th>
-                <th>ચોખ્ખો નફો</th>
-                <th>બાકી</th>
+                <th class="text-right">નંગ</th>
+                <th class="text-right">ભાવ/નંગ</th>
+                <th class="text-right">કુલ બિલ</th>
+                <th class="text-right">દલાલી (-)</th>
+                <th class="text-right">નેટ રકમ</th>
+                <th class="text-right">શૈલેષ @₹50</th>
+                <th class="text-right">ચોખ્ખો નફો</th>
+                <th class="text-right">બાકી</th>
+                <th class="text-center">PDF બિલ</th>
               </tr>
             </thead>
-            <tbody id="jobWorkTableBody" class="divide-y divide-slate-800/40">
-              <tr><td colspan="13" class="text-center py-8 text-slate-500">હજુ કોઈ વેપારી Job-Work બિલ બન્યું નથી.</td></tr>
+            <tbody id="jobWorkTableBody" class="divide-y divide-slate-800/40 text-[11px]">
+              <tr><td colspan="14" class="text-center py-8 text-slate-500">હજુ કોઈ વેપારી Job-Work બિલ બન્યું નથી.</td></tr>
             </tbody>
           </table>
         </div>
@@ -690,9 +698,16 @@
         </div>
       </div>
 
-      <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden">
-        <div class="overflow-x-auto max-h-[60vh]">
-          <table class="excel-table w-full text-left">
+      <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+        <div class="flex items-center justify-between px-3 py-1.5 bg-slate-900/70 border-b border-slate-800 text-[10px] text-slate-400">
+          <span>💡 ડાબે-જમણે જોવા માટે ટેબલની અંદર સ્ક્રોલ કરો અથવા બટન દબાવો:</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="scrollBox('app4RepairingScroll', -300)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">◀ ડાબે</button>
+            <button type="button" onclick="scrollBox('app4RepairingScroll', 300)" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-bold">જમણે ▶</button>
+          </div>
+        </div>
+        <div id="app4RepairingScroll" class="overflow-x-auto max-h-[60vh]">
+          <table class="sheet-table w-full min-w-[1080px] text-left">
             <thead class="sticky top-0 bg-slate-900 z-10">
               <tr>
                 <th>REP No</th>
@@ -2040,29 +2055,30 @@
         document.getElementById('jwSumShailesh').innerText = '₹' + Math.round(t.shailesh_labour_50 || 0).toLocaleString('en-IN');
         document.getElementById('jwSumMargin').innerText = '₹' + Math.round(t.kamlesh_margin || 0).toLocaleString('en-IN');
         if (!bills.length) {
-          tb.innerHTML = '<tr><td colspan="13" class="text-center py-8 text-slate-500">હજુ કોઈ વેપારી Job-Work બિલ બન્યું નથી. (App 2 માં "વેપારી મજૂરી કામ" લોટ Sell કરતા આપોઆપ અહીં આવશે!)</td></tr>';
+          tb.innerHTML = '<tr><td colspan="14" class="text-center py-8 text-slate-500">હજુ કોઈ વેપારી Job-Work બિલ બન્યું નથી. (App 2 માં "વેપારી મજૂરી કામ" લોટ Sell કરતા આપોઆપ અહીં આવશે!)</td></tr>';
           return;
         }
         tb.innerHTML = bills.map(b => {
           const bal = Math.round(b.balance_amount || 0);
           return `<tr class="hover:bg-indigo-950/30 transition">
-            <td class="whitespace-nowrap">${fmtD(b.date)}</td>
-            <td class="font-bold text-indigo-300 whitespace-nowrap">${b.invoice_no || '-'}</td>
+            <td class="whitespace-nowrap text-slate-300">${fmtD(b.date)}</td>
+            <td class="font-bold text-indigo-300 whitespace-nowrap font-mono text-[11px]">${b.invoice_no || '-'}</td>
             <td class="font-bold text-white whitespace-nowrap">${b.lot_no || '-'}</td>
             <td class="font-semibold text-white whitespace-nowrap">${b.customer_party || '-'}</td>
             <td class="text-amber-300 whitespace-nowrap">${b.broker_name || '-'}</td>
-            <td class="font-bold text-emerald-400 whitespace-nowrap">${Number(b.pcs || 0).toLocaleString('en-IN')}</td>
-            <td class="whitespace-nowrap">₹${Number(b.rate_per_pc || 0).toFixed(2)}</td>
-            <td class="font-bold text-white whitespace-nowrap">₹${Math.round(b.gross_bill || 0).toLocaleString('en-IN')}</td>
-            <td class="text-amber-400 whitespace-nowrap">₹${Math.round(b.dalali_amount || 0).toLocaleString('en-IN')} <span class="text-[9px] text-slate-400">(@₹${b.dalali_per_pc})</span></td>
-            <td class="font-bold text-cyan-300 whitespace-nowrap">₹${Math.round(b.net_in_hand_amount || 0).toLocaleString('en-IN')}</td>
-            <td class="text-slate-300 whitespace-nowrap">₹${Math.round(b.shailesh_labour_50 || 0).toLocaleString('en-IN')}</td>
-            <td class="font-black text-emerald-400 whitespace-nowrap">₹${Math.round(b.kamlesh_margin || 0).toLocaleString('en-IN')}</td>
-            <td class="font-bold ${bal > 1 ? 'text-rose-400' : 'text-emerald-400'} whitespace-nowrap">${bal > 1 ? '₹' + bal.toLocaleString('en-IN') : '✓ જમા'}</td>
+            <td class="font-bold text-emerald-400 whitespace-nowrap text-right">${Number(b.pcs || 0).toLocaleString('en-IN')}</td>
+            <td class="whitespace-nowrap text-right">₹${Number(b.rate_per_pc || 0).toFixed(2)}</td>
+            <td class="font-bold text-white whitespace-nowrap text-right">₹${Math.round(b.gross_bill || 0).toLocaleString('en-IN')}</td>
+            <td class="text-amber-400 whitespace-nowrap text-right">₹${Math.round(b.dalali_amount || 0).toLocaleString('en-IN')} <span class="text-[9px] text-slate-400">(@₹${b.dalali_per_pc})</span></td>
+            <td class="font-bold text-cyan-300 whitespace-nowrap text-right">₹${Math.round(b.net_in_hand_amount || 0).toLocaleString('en-IN')}</td>
+            <td class="text-slate-300 whitespace-nowrap text-right">₹${Math.round(b.shailesh_labour_50 || 0).toLocaleString('en-IN')}</td>
+            <td class="font-black text-emerald-400 whitespace-nowrap text-right">₹${Math.round(b.kamlesh_margin || 0).toLocaleString('en-IN')}</td>
+            <td class="font-bold ${bal > 1 ? 'text-rose-400' : 'text-emerald-400'} whitespace-nowrap text-right">${bal > 1 ? '₹' + bal.toLocaleString('en-IN') : '✓ જમા'}</td>
+            <td class="whitespace-nowrap text-center"><a href="/api/app4/sales/${b.id}/pdf" target="_blank" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/50 text-[10px] font-bold transition">📄 PDF</a></td>
           </tr>`;
         }).join('');
       } catch (err) {
-        tb.innerHTML = '<tr><td colspan="13" class="text-center py-8 text-rose-400">લોડ કરવામાં ભૂલ: ' + err.message + '</td></tr>';
+        tb.innerHTML = '<tr><td colspan="14" class="text-center py-8 text-rose-400">લોડ કરવામાં ભૂલ: ' + err.message + '</td></tr>';
       }
     }
 
@@ -2478,6 +2494,7 @@
                   ? `<span class="text-[10px] font-bold text-emerald-400">✓ ઓપનિંગ સ્ટોક</span>`
                   : (!isPurPaid ? `<button onclick="openPayPurchaseModal(${r.id})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-bold transition shadow">💸 પેમેન્ટ</button>` : `<span class="text-[10px] font-bold text-emerald-400">✓ ચૂકવાઈ ગયું</span>`)
                 }
+                <a href="/api/app4/purchases/${r.id}/pdf" target="_blank" class="px-2 py-1 rounded bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/50 text-[10px] font-bold transition" title="PDF View Bill">📄 PDF</a>
               </div>
             </td>
           </tr>
@@ -2647,6 +2664,9 @@
                 ` : `
                   <span class="text-emerald-400 text-xs font-semibold mr-1">✓ Paid</span>
                 `}
+                <a href="/api/app4/sales/${s.id}/pdf" target="_blank" class="px-2 py-1 rounded bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/50 text-[10px] font-bold transition" title="PDF View Bill">
+                  📄 PDF
+                </a>
                 <button onclick="openEditSaleModal(${s.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-sans font-bold transition">
                   ✏️ સુધારો
                 </button>

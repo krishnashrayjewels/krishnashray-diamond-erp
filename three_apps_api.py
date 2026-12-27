@@ -480,6 +480,7 @@ def create_app1_lot(req: App1RoughCreate):
 @router.get("/api/app2/lots")
 def get_app2_lots(month: Optional[str] = None):
     conn = get_db()
+    _run_once_remove_test_01(conn)
     cursor = conn.cursor()
     if month and month != "all":
         cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
@@ -778,6 +779,44 @@ def get_app2_wip_lots():
             "total_target": 60000,
         }
     }
+
+def _run_once_remove_test_01(conn):
+    """One-time safe removal of user's TEST-01 / TEST 01 dummy lot and JW-20261227-24 bill."""
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)""")
+    fix_key = "remove_test_01_and_jw_20261227_24"
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    deleted = {}
+    for tbl, where_sql, params in [
+        ("rough_lots", "UPPER(TRIM(COALESCE(lot_no,''))) IN ('TEST-01','TEST 01')", ()),
+        ("sales_records", "UPPER(TRIM(COALESCE(invoice_no,''))) = 'JW-20261227-24' OR UPPER(TRIM(COALESCE(lot_no,''))) IN ('TEST-01','TEST 01')", ()),
+        ("kv_inventory", "UPPER(TRIM(COALESCE(lot_no,''))) IN ('TEST-01','TEST 01')", ()),
+    ]:
+        try:
+            rows = [dict(r) for r in cur.execute(f"SELECT * FROM {tbl} WHERE {where_sql}", params).fetchall()]
+            if rows:
+                deleted[tbl] = rows
+                cur.execute(f"DELETE FROM {tbl} WHERE {where_sql}", params)
+        except Exception:
+            pass
+    try:
+        rows5 = [dict(r) for r in cur.execute("SELECT * FROM app5_invoices WHERE UPPER(TRIM(COALESCE(invoice_no,''))) = 'JW-20261227-24'").fetchall()]
+        if rows5:
+            deleted["app5_invoices"] = rows5
+            cur.execute("DELETE FROM app5_invoices WHERE UPPER(TRIM(COALESCE(invoice_no,''))) = 'JW-20261227-24'")
+    except Exception:
+        pass
+    detail_txt = json.dumps(deleted, ensure_ascii=False, default=str)[:3500]
+    cur.execute(
+        "INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+        (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), detail_txt),
+    )
+    conn.commit()
+    try:
+        log_audit("System", "DELETE", "cleanup_test_01", fix_key, f"Removed TEST-01 / JW-20261227-24 dummy entries. Backup: {detail_txt}")
+    except Exception:
+        pass
 
 def _run_once_remove_shailesh_61000(conn):
     """One-time Kamlesh order (Dec 27 2026): remove ONLY Shailesh App 2's ₹61,000 uchhina pair
@@ -1931,6 +1970,7 @@ APP4_EXPENSE_CATS = ("kharcho", "office_kharch", "manufacturing_kharch", "galaxy
 def get_app4_job_work_bills():
     """Dedicated endpoint for Vepari Job-Work labour bills (Mahendra Brothers etc.), kept separate from Sales."""
     conn = get_db()
+    _run_once_remove_test_01(conn)
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM sales_records WHERE sale_type='job_work_bill' OR lot_type='job_work' ORDER BY id DESC")
     rows = [dict(r) for r in cursor.fetchall()]
@@ -5113,6 +5153,185 @@ def create_app5_invoice(req: App5InvoiceCreate):
     except Exception:
         pass
     return {"status": "success", "invoice": inv}
+
+
+def _app4_pdf_doc_html(title: str, subtitle: str, doc_no: str, doc_date: str, party_name: str, party_meta_html: str,
+                       rows_html: str, summary_html: str, status_html: str, company: dict, extra_note: str = "") -> str:
+    sig_html = _app5_sig_html(company)
+    css = (
+        "body{font-family:Arial,Helvetica,sans-serif;background:#e5e7eb;margin:0;padding:18px;color:#111827}"
+        ".toolbar{max-width:820px;margin:0 auto 12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}"
+        ".toolbar button{background:#0f172a;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:12px}"
+        ".toolbar button.dl{background:#059669}"
+        ".doc{max-width:820px;margin:0 auto;background:#fff;border:1.5px solid #111827;padding:22px 26px;box-sizing:border-box}"
+        ".hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111827;padding-bottom:10px;margin-bottom:12px;gap:14px}"
+        ".cname{font-size:20px;font-weight:800;letter-spacing:.4px;color:#0f172a}"
+        ".small{font-size:11px;line-height:1.45;color:#374151}"
+        ".badge{display:inline-block;background:#eff6ff;border:1px solid #2563eb;color:#1d4ed8;font-size:11px;font-weight:700;padding:3px 9px;border-radius:4px;margin-bottom:4px}"
+        ".grid{display:flex;justify-content:space-between;gap:14px;border:1px solid #cbd5e1;padding:10px 12px;margin-bottom:12px;font-size:12px;border-radius:4px;background:#f8fafc}"
+        "table.it{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:12px}"
+        "table.it th,table.it td{border:1px solid #94a3b8;padding:7px 9px;text-align:left}"
+        "table.it th{background:#0f172a;color:#fff;font-size:11px;text-transform:uppercase}"
+        ".r{text-align:right !important}.c{text-align:center !important}"
+        ".sum{width:340px;margin-left:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px}"
+        ".sum td{border:1px solid #cbd5e1;padding:6px 9px}"
+        ".sum tr.tot td{font-weight:800;background:#f1f5f9;font-size:13px;border-top:2px solid #0f172a}"
+        ".ftr{display:flex;justify-content:space-between;align-items:flex-end;border-top:1.5px solid #cbd5e1;padding-top:12px;margin-top:12px;gap:16px}"
+        ".sig{text-align:right;min-width:220px;font-size:11px}"
+        "@media print{body{background:#fff;padding:0}.toolbar{display:none}.doc{border:1px solid #111;max-width:100%}}"
+    )
+    safe_name = (f"{doc_no or 'Bill'}").replace(" ", "-")
+    return f"""<!DOCTYPE html><html lang='gu'><head><meta charset='utf-8'><title>{title} - {doc_no}</title><style>{css}</style></head>
+<body>
+<div class='toolbar'>
+  <button onclick='window.print()'>Print</button>
+  <button class='dl' onclick='downloadPdf()'>Download PDF</button>
+</div>
+<script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script>
+<script>
+function downloadPdf(){{
+  try {{
+    var el = document.querySelector('.doc');
+    html2pdf().set({{margin:[6,8,6,8],filename:'{safe_name}.pdf',image:{{type:'jpeg',quality:0.98}},html2canvas:{{scale:2,useCORS:true}},jsPDF:{{unit:'mm',format:'a4',orientation:'portrait'}}}}).from(el).save();
+  }} catch(e) {{
+    alert('PDF download error. Print button dabao aur Save as PDF chuno.');
+  }}
+}}
+</script>
+<div class='doc'>
+  <div class='hdr'>
+    <div>
+      <div class='cname'>{company.get('company_name') or 'KRISHNASHRAY JEWELS'}</div>
+      <div class='small'>{company.get('address') or ''}<br>
+      GSTIN/UIN: <b>{company.get('gstin') or '-'}</b> | PAN: <b>{company.get('pan') or 'AILPD6947Q'}</b> | IEC: <b>{company.get('iec') or '5212015359'}</b><br>
+      Contact: <b>{company.get('phone') or '-'}</b> | Email: {company.get('email') or '-'}</div>
+    </div>
+    <div style='text-align:right;min-width:190px'>
+      <div class='badge'>{title}</div>
+      <div class='small'><b>{subtitle}</b><br>Bill No: <b>{doc_no}</b><br>Date: <b>{doc_date}</b></div>
+    </div>
+  </div>
+  <div class='grid'>
+    <div><div class='small' style='color:#64748b;font-weight:700'>PARTY / BILL TO</div><b style='font-size:14px'>{party_name}</b><div class='small'>{party_meta_html}</div></div>
+    <div style='text-align:right'><div class='small' style='color:#64748b;font-weight:700'>PAYMENT STATUS</div>{status_html}</div>
+  </div>
+  <table class='it'>{rows_html}</table>
+  <table class='sum'>{summary_html}</table>
+  <div class='ftr'>
+    <div class='small' style='max-width:460px'>
+      <b>Bank Details:</b> {company.get('bank_name') or '-'} | A/c: <b>{company.get('account_no') or '-'}</b> | IFSC: <b>{company.get('ifsc') or '-'}</b><br>
+      {extra_note}
+      <div style='margin-top:4px;color:#64748b'>Note: Formal GST Tax Invoice / Rule 55 Delivery Challan mate App 5 vaparo. AA bill internal account &amp; party reconciliation PDF che (Navsari Jurisdiction).</div>
+    </div>
+    <div class='sig'>for <b>{company.get('company_name') or 'KRISHNASHRAY JEWELS'}</b>{sig_html}<b>Authorised Signatory (Proprietor)</b><div class='small'>E. &amp; O.E.</div></div>
+  </div>
+</div>
+</body></html>"""
+
+
+@router.get("/api/app4/sales/{sale_id}/pdf")
+def view_app4_sale_pdf(sale_id: int):
+    from fastapi.responses import HTMLResponse
+    conn = get_db()
+    row = conn.execute("SELECT * FROM sales_records WHERE id = ?", (sale_id,)).fetchone()
+    conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Sale/Job-Work bill not found")
+    s = dict(row)
+    company = _app5_company_row()
+    is_jw = (s.get("sale_type") == "job_work_bill") or (s.get("lot_type") == "job_work")
+    doc_no = s.get("invoice_no") or f"SALE-{sale_id}"
+    doc_date = s.get("date") or "-"
+    party = s.get("customer_party") or "-"
+    broker = s.get("broker_name") or "-"
+    meta = f"Lot: <b>{s.get('lot_no') or '-'}</b> | Broker: <b>{broker}</b>"
+    if s.get("customer_city"):
+        meta += f"<br>City: {s.get('customer_city')}"
+    if s.get("customer_mobile"):
+        meta += f" | Mob: {s.get('customer_mobile')}"
+    paid = round(float(s.get("paid_amount") or 0), 2)
+    bal = round(float(s.get("balance_amount") or 0), 2)
+    status_html = (f"<b style='color:#059669;font-size:13px'>&#10003; PAID</b><div class='small'>Received: ₹{paid:,.0f}</div>"
+                   if bal <= 1 else
+                   f"<b style='color:#dc2626;font-size:13px'>DUE: ₹{bal:,.0f}</b><div class='small'>Received: ₹{paid:,.0f}<br>Due Date: {s.get('due_date') or '-'}</div>")
+    if is_jw:
+        pcs = int(s.get("pcs") or 0)
+        rate_pc = float(s.get("rate_per_pc") or 0)
+        gross = round(float(s.get("grand_total") or s.get("total_amount") or pcs * rate_pc), 2)
+        dalali = round(float(s.get("dalali_amount") or 0), 2)
+        dalali_pc = float(s.get("broker_dalali_per_pc") or (2.0 if rate_pc > 65 else 1.5))
+        net = round(float(s.get("net_in_hand_amount") or gross - dalali), 2)
+        rows_html = (
+            "<tr><th>#</th><th>Description</th><th class='r'>Carats</th><th class='r'>Pieces</th><th class='r'>Rate/Pc</th><th class='r'>Amount (₹)</th></tr>"
+            f"<tr><td class='c'>1</td><td>Diamond Job-Work Labour (Lot {s.get('lot_no') or '-'})</td>"
+            f"<td class='r'>{float(s.get('carats') or 0):.2f} ct</td><td class='r'>{pcs:,}</td>"
+            f"<td class='r'>₹{rate_pc:.2f}</td><td class='r'><b>₹{gross:,.2f}</b></td></tr>"
+        )
+        summary_html = (
+            f"<tr><td>Gross Labour Bill</td><td class='r'>₹{gross:,.2f}</td></tr>"
+            f"<tr><td>Less: Brokerage ({broker} @ ₹{dalali_pc}/pc)</td><td class='r'>-₹{dalali:,.2f}</td></tr>"
+            f"<tr class='tot'><td>Net Receivable</td><td class='r'>₹{net:,.2f}</td></tr>"
+        )
+        return HTMLResponse(_app4_pdf_doc_html("JOB-WORK LABOUR BILL", "Vepari Majuri Bill", doc_no, doc_date, party, meta, rows_html, summary_html, status_html, company, f"<b>Notes:</b> {s.get('notes') or 'Job-Work Labour Bill'}<br>"))
+    orig_ct = float(s.get("original_carats") or s.get("carats") or 0)
+    billed_ct = float(s.get("carats") or 0)
+    rate_ct = float(s.get("rate_per_carat") or 0)
+    less_pct = float(s.get("less_pct") or 0)
+    gross = round(float(s.get("grand_total") or s.get("total_amount") or 0), 2)
+    dalali = round(float(s.get("dalali_amount") or 0), 2)
+    net = round(float(s.get("net_in_hand_amount") or gross - dalali), 2)
+    rows_html = (
+        "<tr><th>#</th><th>Description</th><th class='r'>Orig Ct</th><th class='r'>Billed Ct</th><th class='r'>Rate/Ct</th><th class='r'>Less %</th><th class='r'>Gross (₹)</th></tr>"
+        f"<tr><td class='c'>1</td><td>Polished Diamonds — {s.get('packet_marking') or s.get('lot_no') or '-'}</td>"
+        f"<td class='r'>{orig_ct:.2f}</td><td class='r'>{billed_ct:.2f}</td>"
+        f"<td class='r'>₹{rate_ct:,.0f}</td><td class='r'>{less_pct:.2f}%</td><td class='r'><b>₹{gross:,.2f}</b></td></tr>"
+    )
+    summary_html = (
+        f"<tr><td>Gross Sale Amount</td><td class='r'>₹{gross:,.2f}</td></tr>"
+        f"<tr><td>Less: Brokerage ({float(s.get('dalali_pct') or 0):.2f}%)</td><td class='r'>-₹{dalali:,.2f}</td></tr>"
+        f"<tr class='tot'><td>Net In-Hand Amount</td><td class='r'>₹{net:,.2f}</td></tr>"
+    )
+    return HTMLResponse(_app4_pdf_doc_html("SALE BILL / VOUCHER", "App 4 Diamond Sale", doc_no, doc_date, party, meta, rows_html, summary_html, status_html, company, f"<b>Notes:</b> {s.get('notes') or '-'}<br>"))
+
+
+@router.get("/api/app4/purchases/{inv_id}/pdf")
+def view_app4_purchase_pdf(inv_id: int):
+    from fastapi.responses import HTMLResponse
+    conn = get_db()
+    row = conn.execute("SELECT * FROM kv_inventory WHERE id = ?", (inv_id,)).fetchone()
+    conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Purchase voucher not found")
+    r = dict(row)
+    company = _app5_company_row()
+    lot_no = r.get("lot_no") or f"LOT-{inv_id}"
+    doc_no = f"PUR-{inv_id}-{lot_no}"
+    doc_date = r.get("inward_date") or "-"
+    party = r.get("party_name") or "Factory (Shailesh)"
+    is_ghat = "ghat" in party.lower() or float(r.get("labour_cost_per_pc") or 0) == 40.0
+    pcs = int(r.get("total_pcs") or 0)
+    ct = float(r.get("polish_carat") or 0)
+    lab_pc = float(r.get("labour_cost_per_pc") or (40.0 if is_ghat else 50.0))
+    rough_share = round(float(r.get("rough_cost_share") or 0), 2)
+    lab_tot = round(pcs * lab_pc, 2)
+    tot = round(float(r.get("total_cost") or (rough_share + lab_tot)), 2)
+    paid = round(float(r.get("paid_amount") or 0), 2)
+    bal = round(float(r.get("balance_amount") if r.get("balance_amount") is not None else max(0, tot - paid)), 2)
+    status_html = (f"<b style='color:#059669;font-size:13px'>&#10003; PAID</b><div class='small'>Paid: ₹{paid:,.0f}</div>"
+                   if bal <= 1 else
+                   f"<b style='color:#dc2626;font-size:13px'>BALANCE: ₹{bal:,.0f}</b><div class='small'>Paid: ₹{paid:,.0f}</div>")
+    meta = f"Lot: <b>{lot_no}</b> | Type: <b>{'GHAT @ ₹40/pc' if is_ghat else 'ROUGH @ ₹50/pc'}</b>"
+    rows_html = (
+        "<tr><th>#</th><th>Description</th><th class='r'>Carats</th><th class='r'>Pieces</th><th class='r'>Labour/Pc</th><th class='r'>Total (₹)</th></tr>"
+        f"<tr><td class='c'>1</td><td>Polished Lot {lot_no} — Material Cost Share</td><td class='r'>{ct:.2f} ct</td><td class='r'>{pcs:,}</td><td class='r'>-</td><td class='r'>₹{rough_share:,.2f}</td></tr>"
+        f"<tr><td class='c'>2</td><td>Factory Making Labour ({'Ghat' if is_ghat else 'Rough'})</td><td class='r'>-</td><td class='r'>{pcs:,}</td><td class='r'>₹{lab_pc:.2f}</td><td class='r'>₹{lab_tot:,.2f}</td></tr>"
+    )
+    summary_html = (
+        f"<tr><td>Total Purchase Cost</td><td class='r'>₹{tot:,.2f}</td></tr>"
+        f"<tr><td>Paid to Shailesh / Party</td><td class='r'>-₹{paid:,.2f}</td></tr>"
+        f"<tr class='tot'><td>Balance Payable</td><td class='r'>₹{bal:,.2f}</td></tr>"
+    )
+    return HTMLResponse(_app4_pdf_doc_html("PURCHASE VOUCHER", "Ghat / Rough Purchase", doc_no, doc_date, party, meta, rows_html, summary_html, status_html, company))
 
 
 @router.get("/api/app5/invoices")

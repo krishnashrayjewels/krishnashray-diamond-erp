@@ -1235,12 +1235,12 @@
       body.innerHTML = `<table class="w-full min-w-[520px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">Lot</th><th class="pr-3">કુલ @50</th><th class="pr-3">જમા</th><th class="text-right">લેવાના બાકી</th></tr></thead><tbody>` +
         rows.map(r => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(r.inward_date||r.date)}</td><td class="pr-3 text-cyan-300 font-mono whitespace-nowrap">${r.lot_no||'-'}</td><td class="pr-3 whitespace-nowrap">₹${Math.round(r.total_cost||0).toLocaleString('en-IN')}</td><td class="pr-3 text-emerald-400 whitespace-nowrap">₹${Math.round(r.paid_amount||0).toLocaleString('en-IN')}</td><td class="text-right text-amber-400 font-bold whitespace-nowrap">₹${Math.round(r.balance_amount||0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
     } else if (kind === 'rough_payable') {
-      t.innerText = '🏭 રફ વાળાને ચૂકવવાના બાકી — પાર્ટી / લોટ વિગત';
-      const rows = app2Lots.filter(l => (l.lot_type || 'own_rough') === 'own_rough' && Number(l.balance_amount ?? l.total_rough_amount ?? 0) > 1);
+      t.innerText = '🏭 રફ / ઘાટ વાળાને ચૂકવવાના બાકી — પાર્ટી / લોટ વિગત';
+      const rows = app2Lots.filter(l => (l.lot_type || 'own_rough') !== 'job_work' && Number(l.balance_amount ?? l.total_rough_amount ?? 0) > 1);
       const tot = rows.reduce((a, l) => a + Number(l.balance_amount ?? l.total_rough_amount ?? 0), 0);
       sub.innerText = `${rows.length} લોટ • કુલ ચૂકવવાના બાકી: ₹${Math.round(tot).toLocaleString('en-IN')}`;
       body.innerHTML = `<table class="w-full min-w-[520px] text-left border-collapse"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-1.5 pr-3">તારીખ</th><th class="pr-3">Lot</th><th class="pr-3">પાર્ટી</th><th class="pr-3">કુલ રકમ</th><th class="text-right">ચૂકવવાના બાકી</th></tr></thead><tbody>` +
-        rows.map(l => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(l.date)}</td><td class="pr-3 text-cyan-300 font-mono whitespace-nowrap">${l.lot_no||'-'}</td><td class="pr-3 whitespace-nowrap">${l.party_name||l.supplier_party||'-'}</td><td class="pr-3 whitespace-nowrap">₹${Math.round(l.total_rough_amount||0).toLocaleString('en-IN')}</td><td class="text-right text-rose-400 font-bold whitespace-nowrap">₹${Math.round(l.balance_amount ?? l.total_rough_amount ?? 0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
+        rows.map(l => `<tr class="border-b border-slate-800/60"><td class="py-1.5 pr-3 whitespace-nowrap">${fmtD(l.date)}</td><td class="pr-3 text-cyan-300 font-mono whitespace-nowrap">${l.lot_no||'-'}${(l.lot_type==='ghat')?' <span class="text-[9px] text-violet-300 font-bold">⚡GHAT</span>':''}</td><td class="pr-3 whitespace-nowrap">${l.party_name||l.supplier_party||'-'}</td><td class="pr-3 whitespace-nowrap">₹${Math.round(l.total_rough_amount||0).toLocaleString('en-IN')}</td><td class="text-right text-rose-400 font-bold whitespace-nowrap">₹${Math.round(l.balance_amount ?? l.total_rough_amount ?? 0).toLocaleString('en-IN')}</td></tr>`).join('') + `</tbody></table>`;
     } else {
       let list = app2Lots;
       if (kind === 'ready_pcs') list = app2Lots.filter(l => Number(l.actual_pieces || 0) > 0);
@@ -1398,8 +1398,12 @@
               <td class="py-2 px-3 text-white font-bold">₹${tot.toLocaleString('en-IN')}</td>
               <td class="py-2 px-3 text-emerald-400 font-bold">₹${paid.toLocaleString('en-IN')}</td>
               <td class="py-2 px-3 font-black ${bal <= 1 ? 'text-emerald-400' : 'text-rose-400'}">${bal <= 1 ? '✓ પૂર્ણ ચૂકવેલ' : '₹' + bal.toLocaleString('en-IN')}${ghatMalLine}</td>
-              <td class="py-2 px-3 text-right">
-                ${(isGhatRow ? malBal > 1 : bal > 1) ? `<button onclick="openPayRoughModal2(${l.id})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">💸 પેમેન્ટ આપો</button>` : ((l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) ? `<button onclick="openReceiveFromKamleshModal(${l.kv_inv_id}, '${l.lot_no}', ${Math.round(l.kamlesh_total_50 || 0)}, ${Math.round(l.kamlesh_credit_paid || 0)}, ${Math.round(l.kamlesh_credit_balance || 0)})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">જમા નોંધો</button>` : (bal <= 1 ? '<span class="text-emerald-400 text-[10px]">✓ Paid</span>' : ''))}
+              <td class="py-2 px-3 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1 justify-end">
+                  ${(isGhatRow ? malBal > 1 : bal > 1) ? `<button onclick="openPayRoughModal2(${l.id})" class="px-2 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">💸 પેમેન્ટ આપો</button>` : ''}
+                  ${(l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) ? `<button onclick="openReceiveFromKamleshModal(${l.kv_inv_id}, '${l.lot_no}', ${Math.round(l.kamlesh_total_50 || 0)}, ${Math.round(l.kamlesh_credit_paid || 0)}, ${Math.round(l.kamlesh_credit_balance || 0)})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-sans font-bold">💰 જમા નોંધો</button>` : ''}
+                  ${(!(isGhatRow ? malBal > 1 : bal > 1) && !(l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) && bal <= 1) ? '<span class="text-emerald-400 text-[10px]">✓ Paid</span>' : ''}
+                </div>
               </td>
             </tr>
           `;
@@ -1431,12 +1435,12 @@
         if (elKS) elKS.innerText = `${(window.shaileshKamleshDueRows).length} લોટ બાકી • ક્લિક કરીને વિગત જુઓ`;
       } catch(e) {}
       try {
-        const rRows = app2Lots.filter(l => (l.lot_type || 'own_rough') === 'own_rough' && Number(l.balance_amount ?? l.total_rough_amount ?? 0) > 1);
+        const rRows = app2Lots.filter(l => (l.lot_type || 'own_rough') !== 'job_work' && Number(l.balance_amount ?? l.total_rough_amount ?? 0) > 1);
         const rTot = rRows.reduce((a, l) => a + Number(l.balance_amount ?? l.total_rough_amount ?? 0), 0);
         const elR = document.getElementById('shaileshRoughPayable');
         const elRS = document.getElementById('shaileshRoughPayableSub');
         if (elR) elR.innerText = '₹' + Math.round(rTot).toLocaleString('en-IN');
-        if (elRS) elRS.innerText = `${rRows.length} રફ લોટ બાકી • ક્લિક કરીને વિગત જુઓ`;
+        if (elRS) elRS.innerText = `${rRows.length} રફ/ઘાટ લોટ બાકી • ક્લિક કરીને વિગત જુઓ`;
       } catch(e) {}
       try {
         const rm = await fetch('/api/app4/market_stock_value');
@@ -1740,16 +1744,16 @@
         const roughBal = _isJw ? 0 : (l.balance_amount !== undefined ? l.balance_amount : l.total_rough_amount);
         if (!_isJw && roughBal > 1) {
           actionCol += `
-            <button onclick="openPayRoughModal2(${l.id})" class="p-1 px-2 rounded bg-emerald-950/80 hover:bg-emerald-700 text-emerald-300 border border-emerald-700/60 transition text-[10px] font-sans font-bold" title="રફ પાર્ટી પેમેન્ટ આપો (Partial Pay)">
+            <button onclick="openPayRoughModal2(${l.id})" class="p-1 px-2 rounded bg-emerald-950/80 hover:bg-emerald-700 text-emerald-300 border border-emerald-700/60 transition text-[10px] font-sans font-bold" title="રફ/ઘાટ પાર્ટી પેમેન્ટ આપો (Partial Pay)">
               💸 પેમેન્ટ
             </button>
           `;
-        } else if (!_isJw && isSold && l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) {
-          // Dec 18 Boss rule: mal rate pending ho (rate-0 ghat lot) par Kamleshbhai ka paisa baki ho
-          // to bhi payment action dikhna chahiye — જમા નોંધો (App 4 pay, paid hote hi ✓ ચૂકવેબ)
+        }
+        if (!_isJw && isSold && l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) {
+          // Show Kamleshbhai jama button even if rough/ghat supplier payment is still pending!
           actionCol += `
-            <button onclick="openReceiveFromKamleshModal(${l.kv_inv_id}, '${l.lot_no}', ${Math.round(l.kamlesh_total_50 || 0)}, ${Math.round(l.kamlesh_credit_paid || 0)}, ${Math.round(l.kamlesh_credit_balance || 0)})" class="p-1 px-2 rounded bg-emerald-950/80 hover:bg-emerald-700 text-emerald-300 border border-emerald-700/60 transition text-[10px] font-sans font-bold" title="Kamleshbhai ni jama (payment) note karo — App 4 ma auto">
-              💸 જમા નોંધો
+            <button onclick="openReceiveFromKamleshModal(${l.kv_inv_id}, '${l.lot_no}', ${Math.round(l.kamlesh_total_50 || 0)}, ${Math.round(l.kamlesh_credit_paid || 0)}, ${Math.round(l.kamlesh_credit_balance || 0)})" class="p-1 px-2 rounded bg-cyan-950/80 hover:bg-cyan-700 text-cyan-300 border border-cyan-700/60 transition text-[10px] font-sans font-bold" title="Kamleshbhai ni jama (payment) note karo — App 4 ma auto">
+              💰 જમા નોંધો
             </button>
           `;
         }
