@@ -1365,9 +1365,55 @@ def get_master_portfolio_summary():
 # 5. APP 4: KAMLESH TRADING & ACCOUNT API
 # ==========================================
 
+def _run_once_set_app4_cash_25000(conn):
+    """One-time safe adjustment of App 4 Opening Cash row (#105) so live Cash on Hand equals exact ₹25,000.00.
+    BoB Bank and every daily Aavak/Javak transaction remain 100% untouched."""
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)""")
+    fix_key = "set_app4_cash_25000_20261227"
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    # Compute exact live Cash on Hand using identical App 4 logic
+    def _is_av(r):
+        return r.get("type") in ("aavak", "uchhina_lidha") or r.get("category") in ("party_payment", "uchhina_aavak", "investment", "aavak", "safe_deposit", "safe_transfer_in", "kamlesh_payment")
+    def _is_jv(r):
+        return (not _is_av(r)) and (r.get("type") in ("javak", "upad", "partner_upad", "kharcho", "manager_pagar", "uchhina_aapya") or r.get("category") in ("safe_withdraw", "safe_transfer_out", "uchhina_javak", "rough_payment", "labour_charge", "payment_to_party"))
+    k_rows = [dict(r) for r in cur.execute("SELECT id, type, category, amount, location FROM rojmel WHERE COALESCE(app_scope, 'kamlesh') = 'kamlesh'").fetchall()]
+    cur_cash = round(
+        sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) == "cash_haath" and _is_av(r))
+        - sum(float(r.get("amount") or 0.0) for r in k_rows if _norm_loc(r.get("location")) == "cash_haath" and _is_jv(r)),
+        2,
+    )
+    delta = round(25000.0 - cur_cash, 2)
+    op_row = cur.execute(
+        "SELECT * FROM rojmel WHERE id = 105 AND COALESCE(app_scope,'kamlesh')='kamlesh' AND LOWER(COALESCE(notes,'')) LIKE '%opening%'"
+    ).fetchone()
+    if not op_row:
+        op_row = cur.execute(
+            "SELECT * FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND COALESCE(location,'cash_haath')='cash_haath' AND (LOWER(COALESCE(notes,'')) LIKE '%opening cash%' OR LOWER(COALESCE(party_name,'')) LIKE '%opening cash%') ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+    if not op_row:
+        return
+    old_d = dict(op_row)
+    old_amt = float(old_d.get("amount") or 0.0)
+    new_amt = round(old_amt + delta, 2)
+    new_note = (old_d.get("notes") or "") + f" [Adjusted 27/12/2026: Cash set to ₹25,000 (delta {delta:+.2f})]"
+    cur.execute("UPDATE rojmel SET amount = ?, notes = ? WHERE id = ?", (new_amt, new_note, old_d["id"]))
+    detail_txt = json.dumps({"row_id": old_d["id"], "before_amount": old_amt, "after_amount": new_amt, "cash_before": cur_cash, "cash_after": 25000.0, "delta": delta}, ensure_ascii=False)
+    cur.execute(
+        "INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+        (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), detail_txt),
+    )
+    conn.commit()
+    try:
+        log_audit("Kamlesh Dobariya", "UPDATE", "rojmel_opening_cash", str(old_d["id"]), f"Cash set to ₹25,000 (before ₹{cur_cash:,.2f}, delta {delta:+,.2f}). Backup: {json.dumps(old_d, ensure_ascii=False, default=str)[:800]}")
+    except Exception:
+        pass
+
 @router.get("/api/app4/summary")
 def get_app4_summary():
     conn = get_db()
+    _run_once_set_app4_cash_25000(conn)
     cursor = conn.cursor()
     
     # 1. Purchases & Stock (EXCLUDES Vepari Job-Work — separate from own trading!)
