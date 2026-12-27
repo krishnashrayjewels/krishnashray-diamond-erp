@@ -5809,3 +5809,203 @@ async def import_app5_pdf_bill(
     if res.get("status") == "error":
         raise HTTPException(422, res.get("error") or "Parse failed")
     return res
+
+
+# ============================================================
+# REPAIRING TRACKER (App 4 Kamlesh <-> App 2 Shailesh Live Sync)
+# ============================================================
+
+def _repairing_ensure_table(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS repairing_jobs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rep_no TEXT,
+            sent_date TEXT,
+            lot_no TEXT,
+            inventory_id INTEGER,
+            packet_marking TEXT,
+            sent_pcs INTEGER DEFAULT 0,
+            sent_carats REAL DEFAULT 0.0,
+            base_rate_per_ct REAL DEFAULT 0.0,
+            base_value REAL DEFAULT 0.0,
+            status TEXT DEFAULT 'sent',
+            return_date TEXT,
+            return_pcs INTEGER DEFAULT 0,
+            return_carats REAL DEFAULT 0.0,
+            weight_loss_ct REAL DEFAULT 0.0,
+            weight_loss_pct REAL DEFAULT 0.0,
+            pcs_loss INTEGER DEFAULT 0,
+            repair_labour_amount REAL DEFAULT 0.0,
+            total_after_repair REAL DEFAULT 0.0,
+            final_rate_per_ct REAL DEFAULT 0.0,
+            extra_cost_per_ct REAL DEFAULT 0.0,
+            stock_adjusted INTEGER DEFAULT 0,
+            notes TEXT,
+            created_by TEXT,
+            returned_by TEXT,
+            created_at TEXT,
+            updated_at TEXT
+        )
+    """)
+
+
+class RepairSendReq(BaseModel):
+    sent_date: str
+    lot_no: Optional[str] = ""
+    inventory_id: Optional[int] = None
+    packet_marking: Optional[str] = ""
+    sent_pcs: Optional[int] = 0
+    sent_carats: float
+    base_rate_per_ct: float
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+
+class RepairReturnReq(BaseModel):
+    return_date: str
+    return_pcs: Optional[int] = 0
+    return_carats: float
+    repair_labour_amount: Optional[float] = 0.0
+    adjust_stock: Optional[bool] = False
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Shailesh Bhai"
+
+
+@router.get("/api/repairing")
+def list_repairing_jobs():
+    conn = get_db()
+    _repairing_ensure_table(conn)
+    rows = [dict(r) for r in conn.execute("SELECT * FROM repairing_jobs ORDER BY id DESC").fetchall()]
+    conn.close()
+    sent_open = [r for r in rows if (r.get("status") or "sent") != "returned"]
+    returned = [r for r in rows if (r.get("status") or "sent") == "returned"]
+    return {
+        "jobs": rows,
+        "summary": {
+            "open_count": len(sent_open),
+            "open_carats": round(sum(float(r.get("sent_carats") or 0.0) for r in sent_open), 2),
+            "open_pcs": sum(int(r.get("sent_pcs") or 0) for r in sent_open),
+            "returned_count": len(returned),
+            "total_loss_ct": round(sum(float(r.get("weight_loss_ct") or 0.0) for r in returned), 2),
+            "total_repair_labour": round(sum(float(r.get("repair_labour_amount") or 0.0) for r in returned), 2),
+        }
+    }
+
+
+@router.post("/api/repairing")
+def create_repairing_job(req: RepairSendReq):
+    if req.sent_carats <= 0:
+        raise HTTPException(status_code=400, detail="Repairing carats > 0 જોઈએ")
+    if req.base_rate_per_ct < 0:
+        raise HTTPException(status_code=400, detail="Rate negative ના હોઈ શકે")
+    conn = get_db()
+    _repairing_ensure_table(conn)
+    cur = conn.cursor()
+    cur.execute("SELECT COUNT(*) as c FROM repairing_jobs")
+    mx = int(cur.fetchone()["c"] or 0)
+    rep_no = f"REP-{mx + 1:03d}"
+    base_val = round(float(req.sent_carats) * float(req.base_rate_per_ct), 2)
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cur.execute("""
+        INSERT INTO repairing_jobs (
+            rep_no, sent_date, lot_no, inventory_id, packet_marking,
+            sent_pcs, sent_carats, base_rate_per_ct, base_value,
+            status, notes, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)
+    """, (
+        rep_no, req.sent_date, (req.lot_no or "").strip(), req.inventory_id, (req.packet_marking or "").strip(),
+        int(req.sent_pcs or 0), round(float(req.sent_carats), 2), round(float(req.base_rate_per_ct), 2), base_val,
+        (req.notes or "").strip(), req.user_name or "Kamlesh Dobariya", now_s, now_s
+    ))
+    rid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    log_audit(req.user_name or "Kamlesh Dobariya", "CREATE", "repairing_job", str(rid),
+              f"Sent {rep_no} to Shailesh for repairing: {req.sent_carats} ct ({req.sent_pcs} pcs) @ ₹{req.base_rate_per_ct}/ct = ₹{base_val:,.0f}")
+    return {"status": "success", "id": rid, "rep_no": rep_no, "base_value": base_val}
+
+
+@router.post("/api/repairing/{rep_id}/return")
+def return_repairing_job(rep_id: int, req: RepairReturnReq):
+    if req.return_carats <= 0:
+        raise HTTPException(status_code=400, detail="Return carats > 0 જોઈએ")
+    conn = get_db()
+    _repairing_ensure_table(conn)
+    cur = conn.cursor()
+    row = cur.execute("SELECT * FROM repairing_jobs WHERE id = ?", (rep_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Repairing job not found")
+    d = dict(row)
+    sent_ct = float(d.get("sent_carats") or 0.0)
+    sent_pcs = int(d.get("sent_pcs") or 0)
+    base_rate = float(d.get("base_rate_per_ct") or 0.0)
+    base_val = round(sent_ct * base_rate, 2)
+    ret_ct = round(float(req.return_carats), 2)
+    ret_pcs = int(req.return_pcs or sent_pcs)
+    loss_ct = round(sent_ct - ret_ct, 2)
+    loss_pct = round((loss_ct / sent_ct) * 100.0, 2) if sent_ct > 0 else 0.0
+    pcs_loss = sent_pcs - ret_pcs if sent_pcs > 0 else 0
+    lab = round(float(req.repair_labour_amount or 0.0), 2)
+    tot_after = round(base_val + lab, 2)
+    final_rate = round(tot_after / ret_ct, 2) if ret_ct > 0 else 0.0
+    extra_rate = round(final_rate - base_rate, 2)
+
+    stock_adj = int(d.get("stock_adjusted") or 0)
+    if req.adjust_stock and d.get("inventory_id") and stock_adj == 0 and (loss_ct > 0 or pcs_loss > 0):
+        cur.execute("""
+            UPDATE kv_inventory
+            SET remaining_carat = MAX(0.0, ROUND(COALESCE(remaining_carat, 0.0) - ?, 2)),
+                remaining_pcs = MAX(0, COALESCE(remaining_pcs, 0) - ?)
+            WHERE id = ?
+        """, (max(0.0, loss_ct), max(0, pcs_loss), d["inventory_id"]))
+        stock_adj = 1
+
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    old_notes = (d.get("notes") or "").strip()
+    new_notes = (old_notes + (" | " if old_notes and (req.notes or "").strip() else "") + (req.notes or "").strip()).strip()
+    cur.execute("""
+        UPDATE repairing_jobs SET
+            status = 'returned', return_date = ?, return_pcs = ?, return_carats = ?,
+            weight_loss_ct = ?, weight_loss_pct = ?, pcs_loss = ?,
+            repair_labour_amount = ?, total_after_repair = ?, final_rate_per_ct = ?, extra_cost_per_ct = ?,
+            stock_adjusted = ?, notes = ?, returned_by = ?, updated_at = ?
+        WHERE id = ?
+    """, (
+        req.return_date, ret_pcs, ret_ct,
+        loss_ct, loss_pct, pcs_loss,
+        lab, tot_after, final_rate, extra_rate,
+        stock_adj, new_notes, req.user_name or "Shailesh Bhai", now_s, rep_id
+    ))
+    conn.commit()
+    conn.close()
+    log_audit(req.user_name or "Shailesh Bhai", "UPDATE", "repairing_job", str(rep_id),
+              f"Returned {d['rep_no']}: {sent_ct} -> {ret_ct} ct (loss {loss_ct} ct / {loss_pct}%), labour ₹{lab}, final ₹{final_rate}/ct (+₹{extra_rate}/ct)")
+    return {
+        "status": "success",
+        "rep_no": d["rep_no"],
+        "weight_loss_ct": loss_ct,
+        "weight_loss_pct": loss_pct,
+        "pcs_loss": pcs_loss,
+        "total_after_repair": tot_after,
+        "final_rate_per_ct": final_rate,
+        "extra_cost_per_ct": extra_rate,
+        "stock_adjusted": bool(stock_adj)
+    }
+
+
+@router.delete("/api/repairing/{rep_id}")
+def delete_repairing_job(rep_id: int):
+    conn = get_db()
+    _repairing_ensure_table(conn)
+    cur = conn.cursor()
+    row = cur.execute("SELECT rep_no, lot_no, sent_carats FROM repairing_jobs WHERE id = ?", (rep_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Not found")
+    cur.execute("DELETE FROM repairing_jobs WHERE id = ?", (rep_id,))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "DELETE", "repairing_job", str(rep_id),
+              f"Deleted repairing entry {row['rep_no']} ({row['lot_no']}, {row['sent_carats']} ct)")
+    return {"status": "success"}
