@@ -4664,15 +4664,15 @@ def _app5_sig_html(company):
     has_stamp = bool(stamp and stamp.startswith("data:image/"))
     if has_stamp and has_sig:
         return (
-            "<div style='position:relative;display:inline-block;width:195px;height:76px;margin:2px 0'>"
+            "<div style='position:relative;display:block;width:195px;height:74px;margin:4px 0 2px auto'>"
             "<img src='%s' alt='Stamp' style='width:195px;height:74px;object-fit:contain;display:block;opacity:0.95'>"
-            "<img src='%s' alt='Signature' style='position:absolute;left:50%%;top:46%%;transform:translate(-50%%,-50%%);max-height:46px;max-width:118px;object-fit:contain'>"
+            "<img src='%s' alt='Signature' style='position:absolute;left:78%%;top:50%%;transform:translate(-50%%,-50%%);max-height:38px;max-width:92px;object-fit:contain'>"
             "</div>" % (stamp, sig)
         )
     if has_stamp:
-        return "<div style='margin:2px 0'><img src='%s' alt='Stamp' style='max-height:70px;max-width:195px;object-fit:contain'></div>" % stamp
+        return "<div style='display:block;margin:4px 0 2px auto;text-align:right'><img src='%s' alt='Stamp' style='max-height:70px;max-width:195px;object-fit:contain;display:inline-block'></div>" % stamp
     if has_sig:
-        return "<div style='margin:4px 0;min-height:52px;display:flex;align-items:center;justify-content:flex-end'><img src='%s' alt='Signature' style='max-height:52px;max-width:165px;object-fit:contain'></div>" % sig
+        return "<div style='display:flex;margin:4px 0 2px auto;min-height:52px;align-items:center;justify-content:flex-end'><img src='%s' alt='Signature' style='max-height:52px;max-width:165px;object-fit:contain'></div>" % sig
     return "<div style='height:38px'></div>"
 
 
