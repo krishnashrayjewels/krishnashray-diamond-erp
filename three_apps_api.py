@@ -6112,3 +6112,58 @@ def delete_app1_assortment(sheet_id: int):
     conn.commit()
     conn.close()
     return {"status": "success"}
+
+
+class AssortmentDefaultRatesReq(BaseModel):
+    rates: List[dict] = []
+    updated_by: Optional[str] = "Kamlesh Dobariya"
+
+
+@router.get("/api/app1/assortment_default_rates")
+def get_app1_assortment_default_rates():
+    conn = get_db()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS assortment_default_rates (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            rates_json TEXT,
+            updated_at TEXT,
+            updated_by TEXT
+        )
+    """)
+    row = conn.execute("SELECT rates_json, updated_at, updated_by FROM assortment_default_rates WHERE id = 1").fetchone()
+    conn.close()
+    if not row:
+        return {"rates": [], "updated_at": None, "updated_by": None}
+    try:
+        rates = json.loads(row["rates_json"] or "[]")
+    except Exception:
+        rates = []
+    return {"rates": rates, "updated_at": row["updated_at"], "updated_by": row["updated_by"]}
+
+
+@router.post("/api/app1/assortment_default_rates")
+def save_app1_assortment_default_rates(req: AssortmentDefaultRatesReq):
+    conn = get_db()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS assortment_default_rates (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            rates_json TEXT,
+            updated_at TEXT,
+            updated_by TEXT
+        )
+    """)
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cleaned = [
+        {"mark": (r.get("mark") or "").strip(), "r_m2": r.get("r_m2", ""), "r_p2": r.get("r_p2", ""), "r_p65": r.get("r_p65", "")}
+        for r in (req.rates or []) if (r.get("mark") or "").strip()
+    ]
+    conn.execute("""
+        INSERT INTO assortment_default_rates (id, rates_json, updated_at, updated_by)
+        VALUES (1, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET rates_json=excluded.rates_json, updated_at=excluded.updated_at, updated_by=excluded.updated_by
+    """, (json.dumps(cleaned, ensure_ascii=False), now_s, req.updated_by or "Kamlesh Dobariya"))
+    conn.commit()
+    conn.close()
+    log_audit(req.updated_by or "Kamlesh Dobariya", "UPDATE", "app1_assortment_rates", "1",
+              f"Updated default assortment rate card ({len(cleaned)} marks)")
+    return {"status": "success", "count": len(cleaned), "updated_at": now_s}

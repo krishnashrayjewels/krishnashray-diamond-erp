@@ -342,8 +342,10 @@
         <div class="flex flex-wrap items-center gap-2">
           <input type="text" id="asNotes" placeholder="નોંધ (Optional — દા.ત. રશિયન બિલ નં. / માર્કેટ રેટ)" class="flex-1 min-w-[180px] bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white">
           <button type="button" onclick="addCustomAssortMark()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">+ કસ્ટમ માર્કો</button>
+          <button type="button" onclick="saveAssortDefaultRates()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow">⭐ આ ભાવ ડિફોલ્ટ સેવ કરો</button>
           <button type="button" onclick="saveAssortSheet()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow">💾 એસોર્ટમેન્ટ સેવ કરો</button>
         </div>
+        <div id="asDefaultRateStatus" class="text-[10px] text-amber-300/90"></div>
 
         <div class="pt-2 border-t border-slate-800 space-y-2">
           <div class="flex items-center justify-between">
@@ -1283,7 +1285,52 @@
     // ============================================================
     const DEFAULT_ASSORT_MARKS = ['JEW','SC','COLL','SD','DEL','RANGE','EX5','OWLB','OLB','TTLB','TLB','LBD','TLC','NATTS','REPAIRING'];
     let assortMarks = DEFAULT_ASSORT_MARKS.map(m => ({ mark: m, wt: '', r_m2: '', r_p2: '', r_p65: '' }));
+    let savedDefaultRates = [];
     let savedAssortSheets = [];
+
+    function _applyDefaultRatesToMarks() {
+      const byM = {};
+      (savedDefaultRates || []).forEach(x => { if (x.mark) byM[x.mark] = x; });
+      assortMarks = assortMarks.map(r => {
+        const d = byM[r.mark];
+        if (!d) return r;
+        return { ...r, r_m2: (d.r_m2 ?? ''), r_p2: (d.r_p2 ?? ''), r_p65: (d.r_p65 ?? '') };
+      });
+    }
+
+    async function loadAssortDefaultRates(applyNow = true) {
+      try {
+        const res = await fetch('/api/app1/assortment_default_rates');
+        const d = await res.json();
+        savedDefaultRates = d.rates || [];
+        const st = document.getElementById('asDefaultRateStatus');
+        if (st) {
+          st.innerText = savedDefaultRates.length && d.updated_at
+            ? `⭐ ડિફોલ્ટ ભાવ સેવ છે (${savedDefaultRates.length} માર્કા • અપડેટ: ${fmtD(d.updated_at)}) — બધા ભાવ હંમેશા editable છે!`
+            : '💡 ટીપ: એકવાર બધા માર્કાના -2, +2, +6.5 ભાવ લખીને "⭐ આ ભાવ ડિફોલ્ટ સેવ કરો" દબાવો — પછી દરેક નવા પાર્સલમાં આપોઆપ ભરાઈને આવશે!';
+        }
+        if (applyNow && savedDefaultRates.length) {
+          _applyDefaultRatesToMarks();
+          renderAssortRows();
+        }
+      } catch (e) {}
+    }
+
+    async function saveAssortDefaultRates() {
+      const payload = {
+        rates: assortMarks.map(r => ({ mark: r.mark, r_m2: r.r_m2, r_p2: r.r_p2, r_p65: r.r_p65 })),
+        updated_by: 'Kamlesh Dobariya'
+      };
+      const res = await fetch('/api/app1/assortment_default_rates', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const d = await res.json();
+      if (!res.ok) { alert(d.detail || 'Error'); return; }
+      savedDefaultRates = payload.rates;
+      alert(`⭐ ${d.count} માર્કાના ડિફોલ્ટ ભાવ સેવ થઈ ગયા! હવે દરેક નવા પાર્સલમાં આ ભાવ આપોઆપ ભરાઈને આવશે.`);
+      loadAssortDefaultRates(false);
+    }
 
     function toggleAssortPanel() {
       const b = document.getElementById('assortPanelBody');
@@ -1330,6 +1377,7 @@
       document.getElementById('asPctP65').value = '0';
       document.getElementById('asNotes').value = '';
       assortMarks = DEFAULT_ASSORT_MARKS.map(m => ({ mark: m, wt: '', r_m2: '', r_p2: '', r_p65: '' }));
+      if (savedDefaultRates.length) _applyDefaultRatesToMarks();
       renderAssortRows();
     }
 
@@ -1479,7 +1527,7 @@
       loadAssortSheets();
     }
 
-    document.addEventListener('DOMContentLoaded', () => { renderAssortRows(); loadAssortSheets(); });
+    document.addEventListener('DOMContentLoaded', () => { renderAssortRows(); loadAssortDefaultRates(true); loadAssortSheets(); });
 
   </script>
 <button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
