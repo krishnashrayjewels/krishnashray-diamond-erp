@@ -2519,6 +2519,9 @@
               : `<button onclick="settleUchhinaEntry(${e.id})" class="px-2 py-1 rounded mr-1 ${e.type === 'uchhina_aapya' ? 'bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 border-emerald-500/50' : 'bg-rose-600/30 hover:bg-rose-600 text-rose-300 border-rose-500/50'} hover:text-white border text-[10px] font-sans font-bold transition">${e.type === 'uchhina_aapya' ? '💰 જમા કરો' : '💸 ચૂકવો'}</button>`)
           : '';
 
+        const revBtn = (e.ref_type === 'rough_payment')
+          ? `<button onclick="reverseRoughPaymentApp2(${e.id})" class="px-2 py-1 mr-1 rounded bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-500/50 text-[10px] font-sans font-bold transition" title="ભૂલથી થયેલ પેમેન્ટ રદ કરો">↩️ રદ કરો</button>`
+          : '';
         return `
           <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition">
             <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${fmtD(e.date)}</td>
@@ -2530,7 +2533,7 @@
             <td class="py-2.5 px-3 whitespace-nowrap">${debitCol}</td>
             <td class="py-2.5 px-3 whitespace-nowrap">${creditCol}</td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap">
-              ${settleBtn}<button onclick="openEditAccountModalApp2(${e.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-sans font-bold transition">
+              ${settleBtn}${revBtn}<button onclick="openEditAccountModalApp2(${e.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-600/30 text-amber-400 border border-slate-700 text-[10px] font-sans font-bold transition">
                 ✏️ સુધારો
               </button>
             </td>
@@ -2662,15 +2665,32 @@
       openModal('editAccountModalApp2');
     }
 
+    async function reverseRoughPaymentApp2(entryId) {
+      const entry = app2Entries.find(e => e.id === entryId);
+      if (!entry) return;
+      const ok = confirm(`⚠️ શું તમે ખરેખર આ રફ પેમેન્ટ રદ કરવા માંગો છો?\n\nપાર્ટી: ${entry.party_name}\nરકમ: ₹${Math.round(entry.amount || 0).toLocaleString('en-IN')}\nતારીખ: ${fmtD(entry.date)}\n\nઆ રદ કરતાં લોટની બાકી રકમ આપોઆપ પાછી અપડેટ થઈ જશે.`);
+      if (!ok) return;
+      try {
+        const res = await fetch(`/api/app2/account/entry/${entryId}/reverse_rough_payment`, { method: 'POST' });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || 'પેમેન્ટ રદ કરવામાં ભૂલ આવી.');
+        alert(`✅ પેમેન્ટ ₹${Math.round(d.amount || 0).toLocaleString('en-IN')} (${d.party}) રદ થઈ ગયું — લોટની બાકી અપડેટ થઈ ગઈ!`);
+        await Promise.all([loadAccountSummary(), loadAccountEntries(), loadLots(), loadRoughPaymentLedger(), loadShaileshTopSummary()]);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
     async function submitEditAccountEntryApp2(e) {
       e.preventDefault();
       const entryId = document.getElementById('editAccId').value;
+      const origEntry = app2Entries.find(x => String(x.id) === String(entryId)) || {};
       const payload = {
         date: document.getElementById('editAccDate').value,
         type: document.getElementById('editAccType').value,
         partner_name: document.getElementById('editAccPartner').value,
         party_name: document.getElementById('editAccParty').value.trim(),
-        category: document.getElementById('editAccType').value,
+        category: origEntry.category || document.getElementById('editAccType').value,
         amount: parseFloat(document.getElementById('editAccAmount').value) || 0,
         notes: document.getElementById('editAccNotes').value.trim(),
         edited_by: document.getElementById('editAccBy').value
@@ -2684,8 +2704,8 @@
         });
         if (!res.ok) throw new Error("સુધારો સેવ કરવામાં ભૂલ આવી.");
         closeModal('editAccountModalApp2');
-        alert("✅ રોજમેળ એન્ટ્રી સફળતાપૂર્વક સુધારી લેવાઈ! (✏️ સુધારેલ બેજ દર્શાવાશે)");
-        await Promise.all([loadAccountSummary(), loadAccountEntries()]);
+        alert("✅ રોજમેળ એન્ટ્રી સફળતાપૂર્વક સુધારી લેવાઈ! (લોટ બેલેન્સ પણ આપોઆપ સિંક થઈ ગયું)");
+        await Promise.all([loadAccountSummary(), loadAccountEntries(), loadLots(), loadRoughPaymentLedger(), loadShaileshTopSummary()]);
       } catch (err) {
         alert(err.message);
       }

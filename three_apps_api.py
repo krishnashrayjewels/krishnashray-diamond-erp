@@ -477,11 +477,66 @@ def create_app1_lot(req: App1RoughCreate):
 # 2. APP 2: REAL ROUGH RESULT & FACTORY ACCOUNT
 # ==========================================
 
+def _resync_rough_lot_payments(cursor, lot_id: int):
+    row = cursor.execute("SELECT id, total_rough_amount FROM rough_lots WHERE id = ?", (lot_id,)).fetchone()
+    if not row:
+        return None
+    tot = round(float(row["total_rough_amount"] or 0.0), 2)
+    paid_row = cursor.execute(
+        "SELECT COALESCE(SUM(amount), 0.0) FROM rojmel WHERE COALESCE(app_scope,'')='factory' AND ref_type='rough_payment' AND ref_id = ?",
+        (lot_id,)
+    ).fetchone()
+    paid = round(float(paid_row[0] or 0.0), 2)
+    bal = round(max(0.0, tot - paid), 2)
+    st = "paid" if (tot > 0 and bal <= 1.0) else ("partial" if paid > 0.01 else "unpaid")
+    cursor.execute(
+        "UPDATE rough_lots SET paid_amount = ?, balance_amount = ?, payment_status = ? WHERE id = ?",
+        (paid, bal, st, lot_id)
+    )
+    return {"lot_id": lot_id, "total": tot, "paid": paid, "balance": bal, "status": st}
+
+
+def _run_once_fix_bipin_1101_and_1334(conn):
+    """One-time safe fix per Shailesh/Kamlesh (29 Dec 2026):
+    1) Remove mistaken rojmel #101 (₹95,700 rough_payment to Bipin on LOT-1101 #17).
+    2) Resync LOT-1101 (#17) -> paid ₹0, bal ₹95,700, unpaid.
+    3) Fix stuck LOT-1334 (#16) -> paid ₹0, bal ₹1,15,884, unpaid.
+    """
+    fix_key = "fix_bipin_1101_and_1334_20261229"
+    cur = conn.cursor()
+    cur.execute("CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)")
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    notes = []
+    r101 = cur.execute(
+        "SELECT id, amount, party_name, ref_type, ref_id FROM rojmel WHERE id = 101 AND app_scope='factory' AND ref_type='rough_payment' AND ref_id=17 AND ABS(amount - 95700.0) < 0.01 AND LOWER(TRIM(party_name))='bipin'"
+    ).fetchone()
+    if r101:
+        cur.execute("DELETE FROM rojmel WHERE id = 101")
+        notes.append("Deleted mistaken rojmel #101 (₹95,700 Bipin LOT-1101)")
+    res17 = _resync_rough_lot_payments(cur, 17)
+    if res17:
+        notes.append(f"LOT-1101 #17 -> paid={res17['paid']}, bal={res17['balance']}, st={res17['status']}")
+    res16 = _resync_rough_lot_payments(cur, 16)
+    if res16:
+        notes.append(f"LOT-1334 #16 -> paid={res16['paid']}, bal={res16['balance']}, st={res16['status']}")
+    cur.execute(
+        "INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+        (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "; ".join(notes) or "already clean")
+    )
+    conn.commit()
+    try:
+        log_audit("Shailesh Bhai", "UPDATE", "rough_payment_fix", "bipin_1101_1334", "; ".join(notes))
+    except Exception:
+        pass
+
+
 @router.get("/api/app2/lots")
 def get_app2_lots(month: Optional[str] = None):
     conn = get_db()
     _run_once_remove_test_01(conn)
     _run_once_remove_lot_970(conn)
+    _run_once_fix_bipin_1101_and_1334(conn)
     cursor = conn.cursor()
     if month and month != "all":
         cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
@@ -3137,14 +3192,44 @@ def update_app2_account_entry(entry_id: int, req: App2AccountUpdate):
     ))
     cursor.execute("SELECT app_scope, ref_type, ref_id FROM rojmel WHERE id = ?", (entry_id,))
     _r = cursor.fetchone()
-    if _r and dict(_r).get("ref_type") == "sale_receipt" and dict(_r).get("ref_id"):
-        _resync_sale_payments(cursor, int(dict(_r)["ref_id"]))
+    if _r:
+        _rd = dict(_r)
+        if _rd.get("ref_type") == "sale_receipt" and _rd.get("ref_id"):
+            _resync_sale_payments(cursor, int(_rd["ref_id"]))
+        elif _rd.get("ref_type") == "rough_payment" and _rd.get("ref_id"):
+            _resync_rough_lot_payments(cursor, int(_rd["ref_id"]))
     conn.commit()
     conn.close()
     
     log_audit(req.edited_by or "Shailesh Bhai", "UPDATE", "rojmel", str(entry_id),
               f"Updated Cashbook Entry #{entry_id}: {req.type.upper()} ₹{req.amount} ({req.party_name})")
     return {"status": "success", "id": entry_id}
+
+
+@router.post("/api/app2/account/entry/{entry_id}/reverse_rough_payment")
+def reverse_app2_rough_payment(entry_id: int):
+    """Safely reverse/delete a mistaken rough_payment entry and resync its rough_lot balance."""
+    conn = get_db()
+    cursor = conn.cursor()
+    row = cursor.execute("SELECT * FROM rojmel WHERE id = ?", (entry_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Entry not found")
+    d = dict(row)
+    if (d.get("app_scope") or "") != "factory" or (d.get("ref_type") or "") != "rough_payment":
+        conn.close()
+        raise HTTPException(status_code=400, detail="ફક્ત રફ ખરીદી પેમેન્ટ (rough_payment) જ અહીંથી રદ કરી શકાય છે.")
+    lot_id = d.get("ref_id")
+    amt = float(d.get("amount") or 0)
+    party = d.get("party_name") or ""
+    dt = d.get("date") or ""
+    cursor.execute("DELETE FROM rojmel WHERE id = ?", (entry_id,))
+    synced = _resync_rough_lot_payments(cursor, int(lot_id)) if lot_id else None
+    conn.commit()
+    conn.close()
+    log_audit("Shailesh Bhai", "REVERSE", "rough_payment", str(entry_id),
+              f"Reversed mistaken rough_payment #{entry_id}: ₹{amt:,.0f} to {party} ({dt}), Lot #{lot_id} resynced={synced}")
+    return {"status": "success", "reversed_id": entry_id, "amount": amt, "party": party, "lot_sync": synced}
 
 @router.post("/api/app3/entries/{entry_id}/update")
 def update_app3_karigar_entry(entry_id: int, req: App3KarigarUpdate):
@@ -3822,6 +3907,7 @@ def record_safe_cash(req: SafeCashReq):
 @router.get("/api/app2/rough_payments")
 def get_app2_rough_payments():
     conn = get_db()
+    _run_once_fix_bipin_1101_and_1334(conn)
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM rough_lots ORDER BY COALESCE(balance_amount, total_rough_amount) DESC, id DESC")
     lots = [dict(r) for r in cursor.fetchall()]
@@ -8402,6 +8488,7 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
     sc = (scope or "kamlesh").strip().lower()
     conn = get_db()
     _run_once_merge_duplicate_names_20261229(conn)
+    _run_once_fix_bipin_1101_and_1334(conn)
     cur = conn.cursor()
     items = []
 
