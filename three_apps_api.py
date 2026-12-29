@@ -7007,53 +7007,64 @@ def export_app5_ca_google_sheet(month: Optional[str] = "all"):
         "No Challans recorded."
     )
 
-    # Summary dashboard values with live formulas referencing 'Sales' & 'Purchase' tabs
-    net_lbl = "PAYABLE" if st["net_gst_payable"] >= 0 else "ITC CREDIT"
-    sum_vals = [
-        ["KRISHNASHRAY JEWELS — CA GST & TAX SUMMARY REPORT"],
-        [f"GSTIN: 24AILPD6947Q1ZL  |  State: Gujarat (Code 24)  |  Period: {m_lbl}  |  Generated: {gen_on}"],
-        [""],
-        ["1. MONTHLY OVERVIEW — SALES vs PURCHASE (LIVE LINKED TABS)"],
-        ["Particulars (વિગત)", "Tab Name", "Bills", "Taxable Value (₹)", "CGST (₹)", "SGST (₹)", "IGST (₹)", "Total GST (₹)", "Grand Total (₹)", "Type"],
-        ["Outward Supplies — SALES & Job-Work (વેચાણ)", "Sales", st["sell_count"],
-         f"='Sales'!M{sales_tot_r}", f"='Sales'!N{sales_tot_r}", f"='Sales'!O{sales_tot_r}",
-         f"='Sales'!P{sales_tot_r}", f"='Sales'!Q{sales_tot_r}", f"='Sales'!R{sales_tot_r}", "Output Tax"],
-        ["Inward Supplies — PURCHASE / ITC (ખરીદી)", "Purchase", st["purchase_count"],
-         f"='Purchase'!M{pur_tot_r}", f"='Purchase'!N{pur_tot_r}", f"='Purchase'!O{pur_tot_r}",
-         f"='Purchase'!P{pur_tot_r}", f"='Purchase'!Q{pur_tot_r}", f"='Purchase'!R{pur_tot_r}", "Input ITC"],
-        ["NET GST PAYABLE / (ITC CREDIT)", "-", st["total_bills"],
-         "=D6-D7", "=E6-E7", "=F6-F7", "=G6-G7", "=H6-H7", "=I6-I7", net_lbl],
-        [""],
-        ["2. HSN / SAC SUMMARY (GSTR-1 TABLE 12 READY)"],
-        ["Direction", "HSN / SAC", "Description", "UQC", "Bills", "Qty / Ct", "Taxable (₹)", "CGST + SGST (₹)", "IGST (₹)", "Total GST (₹)"],
-    ]
-    hsn_hdr_r = 11
-    for hr in data["hsn_rows"]:
-        sum_vals.append([
-            hr["direction"], hr["hsn"], hr["desc"], hr["uqc"], hr["bills"], hr["qty"],
-            hr["taxable"], round(hr["cgst"] + hr["sgst"], 2), hr["igst"], hr["gst"]
-        ])
-    if not data["hsn_rows"]:
-        sum_vals.append(["No HSN records for this period."])
+    def _make_sum_vals(s_tab: str, p_tab: str):
+        net_lbl = "PAYABLE" if st["net_gst_payable"] >= 0 else "ITC CREDIT"
+        sv = [
+            ["KRISHNASHRAY JEWELS — CA GST & TAX SUMMARY REPORT"],
+            [f"GSTIN: 24AILPD6947Q1ZL  |  State: Gujarat (Code 24)  |  Period: {m_lbl}  |  Generated: {gen_on}"],
+            [""],
+            ["1. MONTHLY OVERVIEW — SALES vs PURCHASE (LIVE LINKED TABS)"],
+            ["Particulars (વિગત)", "Tab Name", "Bills", "Taxable Value (₹)", "CGST (₹)", "SGST (₹)", "IGST (₹)", "Total GST (₹)", "Grand Total (₹)", "Type"],
+            ["Outward Supplies — SALES & Job-Work (વેચાણ)", s_tab, st["sell_count"],
+             f"='{s_tab}'!M{sales_tot_r}", f"='{s_tab}'!N{sales_tot_r}", f"='{s_tab}'!O{sales_tot_r}",
+             f"='{s_tab}'!P{sales_tot_r}", f"='{s_tab}'!Q{sales_tot_r}", f"='{s_tab}'!R{sales_tot_r}", "Output Tax"],
+            ["Inward Supplies — PURCHASE / ITC (ખરીદી)", p_tab, st["purchase_count"],
+             f"='{p_tab}'!M{pur_tot_r}", f"='{p_tab}'!N{pur_tot_r}", f"='{p_tab}'!O{pur_tot_r}",
+             f"='{p_tab}'!P{pur_tot_r}", f"='{p_tab}'!Q{pur_tot_r}", f"='{p_tab}'!R{pur_tot_r}", "Input ITC"],
+            ["NET GST PAYABLE / (ITC CREDIT)", "-", st["total_bills"],
+             "=D6-D7", "=E6-E7", "=F6-F7", "=G6-G7", "=H6-H7", "=I6-I7", net_lbl],
+            [""],
+            ["2. HSN / SAC SUMMARY (GSTR-1 TABLE 12 READY)"],
+            ["Direction", "HSN / SAC", "Description", "UQC", "Bills", "Qty / Ct", "Taxable (₹)", "CGST + SGST (₹)", "IGST (₹)", "Total GST (₹)"],
+        ]
+        hh_r = 11
+        for hr in data["hsn_rows"]:
+            sv.append([
+                hr["direction"], hr["hsn"], hr["desc"], hr["uqc"], hr["bills"], hr["qty"],
+                hr["taxable"], round(hr["cgst"] + hr["sgst"], 2), hr["igst"], hr["gst"]
+            ])
+        if not data["hsn_rows"]:
+            sv.append(["No HSN records for this period."])
 
-    sum_vals.append([""])
-    party_sec_r = len(sum_vals) + 1
-    sum_vals.append(["3. PARTY-WISE / SUPPLIER-WISE SUMMARY"])
-    party_hdr_r = len(sum_vals) + 1
-    sum_vals.append(["Direction", "Party / Supplier Name", "GSTIN", "State", "Bills", "Taxable (₹)", "Total GST (₹)", "Grand Total (₹)"])
-    for pr in data["party_rows"]:
-        sum_vals.append([pr["direction"], pr["party"], pr["gstin"], pr["state"], pr["bills"], pr["taxable"], pr["gst"], pr["grand"]])
+        sv.append([""])
+        ps_r = len(sv) + 1
+        sv.append(["3. PARTY-WISE / SUPPLIER-WISE SUMMARY"])
+        ph_r = len(sv) + 1
+        sv.append(["Direction", "Party / Supplier Name", "GSTIN", "State", "Bills", "Taxable (₹)", "Total GST (₹)", "Grand Total (₹)"])
+        for pr in data["party_rows"]:
+            sv.append([pr["direction"], pr["party"], pr["gstin"], pr["state"], pr["bills"], pr["taxable"], pr["gst"], pr["grand"]])
 
-    sum_vals.append([""])
-    sum_vals.append([f"NOTES: Separate 'Sales' ({st['sell_count']} bills) & 'Purchase' ({st['purchase_count']} bills) tabs included. Challans/Proforma excluded from GST totals. HSN 9988 uses UQC=NOS, HSN 7102xxxx uses UQC=CTS."])
+        sv.append([""])
+        sv.append([f"NOTES: Separate '{s_tab}' ({st['sell_count']} bills) & '{p_tab}' ({st['purchase_count']} bills) tabs included. Challans/Proforma excluded from GST totals. HSN 9988 uses UQC=NOS, HSN 7102xxxx uses UQC=CTS."])
+        return sv, hh_r, ps_r, ph_r
 
     sheet_url = None
     sheet_err = None
     tabs_created = []
+    written_tabs = []
+    diag_notes = []
     if ck:
         headers = {"x-api-key": ck, "Content-Type": "application/json"}
         uid = "pg-test-ad2fd328-6a25-46b5-a7c9-198945321b4c"
         acc_id = "ca_6J6bZWdkV2KX"
+
+        def _unwrap_data(resp_json: dict) -> dict:
+            if not isinstance(resp_json, dict):
+                return {}
+            raw = resp_json.get("data") or resp_json
+            if isinstance(raw, dict) and isinstance(raw.get("response_data"), dict):
+                return raw["response_data"]
+            return raw if isinstance(raw, dict) else {}
 
         def _gs_call(slug: str, args: dict, timeout: int = 20):
             try:
@@ -7063,135 +7074,243 @@ def export_app5_ca_google_sheet(month: Optional[str] = "all"):
                     json={"connected_account_id": acc_id, "user_id": uid, "arguments": args},
                     timeout=timeout,
                 )
-                if rr.ok:
-                    return True, rr.json()
-                return False, f"{slug} {rr.status_code}: {rr.text[:160]}"
+                if not rr.ok:
+                    return False, f"{slug} HTTP {rr.status_code}: {rr.text[:160]}"
+                j = rr.json()
+                # CRITICAL: Composio v3 returns HTTP 200 even when successful=False!
+                if isinstance(j, dict) and (j.get("successful") is False or j.get("error")):
+                    return False, f"{slug} ERR: {str(j.get('error') or j)[:180]}"
+                inner = j.get("data") if isinstance(j, dict) else None
+                if isinstance(inner, dict) and inner.get("error"):
+                    return False, f"{slug} INNER ERR: {str(inner.get('error'))[:180]}"
+                return True, j
             except Exception as ex:
-                return False, f"{slug}: {str(ex)[:100]}"
+                return False, f"{slug} EXC: {str(ex)[:120]}"
 
-        def _fmt_range(sid: str, rng: str, r: float, g: float, b: float, bold: bool = True):
-            _gs_call("GOOGLESHEETS_FORMAT_CELL", {
-                "spreadsheet_id": sid,
-                "range": rng,
-                "bold": bold,
-                "red": round(r, 3),
-                "green": round(g, 3),
-                "blue": round(b, 3),
-            }, timeout=12)
+        def _extract_added_props(resp_json: dict):
+            d = _unwrap_data(resp_json)
+            replies = d.get("replies") or (resp_json.get("data") or {}).get("replies") or []
+            if replies and isinstance(replies[0], dict):
+                ap = (replies[0].get("addSheet") or {}).get("properties") or {}
+                if ap:
+                    return ap.get("sheetId"), ap.get("title")
+            props = d.get("properties") or {}
+            if props.get("title"):
+                return props.get("sheetId"), props.get("title")
+            return None, None
+
+        def _try_rename_sheet(sid: str, sheet_id_num, new_title: str) -> bool:
+            if sheet_id_num is None:
+                return False
+            for payload in (
+                {"spreadsheet_id": sid, "sheet_id": sheet_id_num, "title": new_title},
+                {"spreadsheetId": sid, "sheetId": sheet_id_num, "title": new_title},
+                {"spreadsheet_id": sid, "properties": {"sheetId": sheet_id_num, "title": new_title}},
+            ):
+                ok_r, _ = _gs_call("GOOGLESHEETS_UPDATE_SHEET_PROPERTIES", payload, timeout=12)
+                if ok_r:
+                    return True
+            return False
+
+        def _add_tab(sid: str, desired_title: str):
+            # Try adding with desired title (snake_case first, then camelCase)
+            for payload in (
+                {"spreadsheet_id": sid, "title": desired_title},
+                {"spreadsheetId": sid, "title": desired_title},
+            ):
+                ok_a, resp_a = _gs_call("GOOGLESHEETS_ADD_SHEET", payload, timeout=15)
+                if ok_a:
+                    sh_id, sh_title = _extract_added_props(resp_a)
+                    if sh_title and sh_title != desired_title and sh_id is not None:
+                        if _try_rename_sheet(sid, sh_id, desired_title):
+                            sh_title = desired_title
+                    return True, sh_id, (sh_title or desired_title)
+                diag_notes.append(str(resp_a))
+            return False, None, None
+
+        def _fetch_real_tabs(sid: str):
+            for slug, payload in (
+                ("GOOGLESHEETS_GET_SPREADSHEET_INFO", {"spreadsheet_id": sid}),
+                ("GOOGLESHEETS_GET_SPREADSHEET_INFO", {"spreadsheetId": sid}),
+            ):
+                ok_i, resp_i = _gs_call(slug, payload, timeout=15)
+                if ok_i:
+                    info = _unwrap_data(resp_i)
+                    sheets = info.get("sheets") or []
+                    out = []
+                    for s in sheets:
+                        pr = (s or {}).get("properties") or {}
+                        if pr.get("title"):
+                            out.append((pr.get("sheetId"), pr.get("title")))
+                    if out:
+                        return out
+            return []
+
+        def _write_tab(sid: str, tab_name: str, values: list):
+            # Engine 1: Proven legacy GOOGLESHEETS_BATCH_UPDATE (snake_case)
+            ok_w, err_w = _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
+                "spreadsheet_id": sid, "sheet_name": tab_name, "first_cell_location": "A1",
+                "valueInputOption": "USER_ENTERED", "values": values,
+            }, timeout=25)
+            if ok_w:
+                written_tabs.append(tab_name)
+                return True
+            diag_notes.append(str(err_w))
+
+            # Engine 2: Modern GOOGLESHEETS_UPDATE_VALUES_BATCH
+            rng = f"'{tab_name}'!A1"
+            ok_w2, err_w2 = _gs_call("GOOGLESHEETS_UPDATE_VALUES_BATCH", {
+                "spreadsheet_id": sid, "valueInputOption": "USER_ENTERED",
+                "data": [{"range": rng, "values": values}],
+            }, timeout=25)
+            if ok_w2:
+                written_tabs.append(tab_name)
+                return True
+            diag_notes.append(str(err_w2))
+
+            # Engine 3: Direct GOOGLESHEETS_VALUES_UPDATE
+            ok_w3, err_w3 = _gs_call("GOOGLESHEETS_VALUES_UPDATE", {
+                "spreadsheet_id": sid, "range": rng,
+                "valueInputOption": "USER_ENTERED", "values": values,
+            }, timeout=25)
+            if ok_w3:
+                written_tabs.append(tab_name)
+                return True
+            diag_notes.append(str(err_w3))
+            return False
+
+        fmt_state = {"mode": "range"}  # auto-stops or adapts if unsupported
+
+        def _fmt_range(sid: str, tab_name: str, cell_rng: str, r: float, g: float, b: float, bold: bool = True):
+            if fmt_state["mode"] == "off":
+                return
+            rng = f"{tab_name}!{cell_rng}"
+            if fmt_state["mode"] == "range":
+                ok_f, err_f = _gs_call("GOOGLESHEETS_FORMAT_CELL", {
+                    "spreadsheet_id": sid, "range": rng, "bold": bold,
+                    "red": round(r, 3), "green": round(g, 3), "blue": round(b, 3),
+                }, timeout=12)
+                if ok_f:
+                    return
+                # Retry with worksheet_name split once
+                ok_f2, err_f2 = _gs_call("GOOGLESHEETS_FORMAT_CELL", {
+                    "spreadsheet_id": sid, "worksheet_name": tab_name, "range": cell_rng, "bold": bold,
+                    "red": round(r, 3), "green": round(g, 3), "blue": round(b, 3),
+                }, timeout=12)
+                if ok_f2:
+                    fmt_state["mode"] = "split"
+                    return
+                diag_notes.append(f"fmt skipped: {err_f2}")
+                fmt_state["mode"] = "off"
+            elif fmt_state["mode"] == "split":
+                _gs_call("GOOGLESHEETS_FORMAT_CELL", {
+                    "spreadsheet_id": sid, "worksheet_name": tab_name, "range": cell_rng, "bold": bold,
+                    "red": round(r, 3), "green": round(g, 3), "blue": round(b, 3),
+                }, timeout=12)
 
         ok1, d1_raw = _gs_call("GOOGLESHEETS_CREATE_GOOGLE_SHEET1", {"title": sheet_title}, timeout=25)
         if ok1:
-            raw_d1 = (d1_raw or {}).get("data") or {}
-            d1 = raw_d1.get("response_data") or raw_d1
+            d1 = _unwrap_data(d1_raw)
             sid = d1.get("spreadsheetId") or d1.get("spreadsheet_id")
             first_props = ((d1.get("sheets") or [{}])[0].get("properties") or {})
             first_sheet_id = first_props.get("sheetId", 0)
             summary_tab = first_props.get("title") or "Sheet1"
 
             if sid:
-                # 1. Try renaming default Sheet1 -> Summary
-                ok_ren, _ = _gs_call("GOOGLESHEETS_UPDATE_SHEET_PROPERTIES", {
-                    "spreadsheetId": sid, "sheetId": first_sheet_id, "title": "Summary"
-                }, timeout=15)
-                if ok_ren:
+                # 1. Try renaming first sheet -> Summary
+                if summary_tab != "Summary" and _try_rename_sheet(sid, first_sheet_id, "Summary"):
                     summary_tab = "Summary"
-                tabs_created.append(summary_tab)
 
-                # 2. Add separate Sales & Purchase tabs (plus Challan if any)
-                ok_s, _ = _gs_call("GOOGLESHEETS_ADD_SHEET", {"spreadsheetId": sid, "title": "Sales", "forceUnique": False}, timeout=15)
-                if ok_s:
-                    tabs_created.append("Sales")
-                ok_p, _ = _gs_call("GOOGLESHEETS_ADD_SHEET", {"spreadsheetId": sid, "title": "Purchase", "forceUnique": False}, timeout=15)
-                if ok_p:
-                    tabs_created.append("Purchase")
-                ok_c = False
+                # 2. Add separate Sales & Purchase tabs (+ Challan if any)
+                ok_s, s_id, sales_tab = _add_tab(sid, "Sales")
+                ok_p, p_id, pur_tab = _add_tab(sid, "Purchase")
+                ok_c, c_id, chal_tab = (False, None, None)
                 if data["chal_rows"]:
-                    ok_c, _ = _gs_call("GOOGLESHEETS_ADD_SHEET", {"spreadsheetId": sid, "title": "Challan", "forceUnique": False}, timeout=15)
-                    if ok_c:
-                        tabs_created.append("Challan")
+                    ok_c, c_id, chal_tab = _add_tab(sid, "Challan")
 
-                # 3. Populate each separate tab cleanly
-                if ok_s:
-                    ok_ws, err_ws = _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
-                        "spreadsheet_id": sid, "sheet_name": "Sales", "first_cell_location": "A1",
-                        "valueInputOption": "USER_ENTERED", "values": sales_vals,
-                    })
-                    if not ok_ws:
-                        sheet_err = err_ws
-                if ok_p:
-                    ok_wp, err_wp = _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
-                        "spreadsheet_id": sid, "sheet_name": "Purchase", "first_cell_location": "A1",
-                        "valueInputOption": "USER_ENTERED", "values": pur_vals,
-                    })
-                    if not ok_wp and not sheet_err:
-                        sheet_err = err_wp
-                if ok_c and data["chal_rows"]:
-                    _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
-                        "spreadsheet_id": sid, "sheet_name": "Challan", "first_cell_location": "A1",
-                        "valueInputOption": "USER_ENTERED", "values": chal_vals,
-                    })
-
-                if ok_s and ok_p:
-                    ok_sum, err_sum = _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
-                        "spreadsheet_id": sid, "sheet_name": summary_tab, "first_cell_location": "A1",
-                        "valueInputOption": "USER_ENTERED", "values": sum_vals,
-                    })
-                    if not ok_sum and not sheet_err:
-                        sheet_err = err_sum
-
-                    # 4. Apply crisp, colorful, high-contrast headings (dark readable text on vibrant jewel pastels!)
-                    # Summary Tab: Royal Blue Banner, Indigo Section, Mint Sales, Lavender Purchase, Gold Net GST, Teal HSN, Sky Party
-                    _fmt_range(sid, f"{summary_tab}!A1:J1", 0.78, 0.87, 0.99, True)
-                    _fmt_range(sid, f"{summary_tab}!A2:J2", 0.88, 0.94, 1.00, True)
-                    _fmt_range(sid, f"{summary_tab}!A4:J4", 0.83, 0.84, 0.99, True)
-                    _fmt_range(sid, f"{summary_tab}!A5:J5", 0.75, 0.82, 0.99, True)
-                    _fmt_range(sid, f"{summary_tab}!A6:J6", 0.82, 0.98, 0.90, False)
-                    _fmt_range(sid, f"{summary_tab}!A7:J7", 0.93, 0.91, 1.00, False)
-                    _fmt_range(sid, f"{summary_tab}!A8:J8", 1.00, 0.94, 0.54, True)
-                    _fmt_range(sid, f"{summary_tab}!A10:J10", 0.74, 0.93, 0.90, True)
-                    _fmt_range(sid, f"{summary_tab}!A{hsn_hdr_r}:J{hsn_hdr_r}", 0.80, 0.96, 0.94, True)
-                    _fmt_range(sid, f"{summary_tab}!A{party_sec_r}:H{party_sec_r}", 0.73, 0.90, 0.99, True)
-                    _fmt_range(sid, f"{summary_tab}!A{party_hdr_r}:H{party_hdr_r}", 0.88, 0.95, 1.00, True)
-
-                    # Sales Tab: Fresh Emerald theme
-                    _fmt_range(sid, "Sales!A1:S1", 0.65, 0.95, 0.82, True)
-                    _fmt_range(sid, "Sales!A2:S2", 0.82, 0.98, 0.90, True)
-                    _fmt_range(sid, "Sales!A4:S4", 0.43, 0.91, 0.72, True)
-                    _fmt_range(sid, f"Sales!A{sales_tot_r}:S{sales_tot_r}", 0.65, 0.95, 0.82, True)
-
-                    # Purchase Tab: Royal Purple / Lavender theme
-                    _fmt_range(sid, "Purchase!A1:S1", 0.87, 0.84, 1.00, True)
-                    _fmt_range(sid, "Purchase!A2:S2", 0.93, 0.91, 1.00, True)
-                    _fmt_range(sid, "Purchase!A4:S4", 0.77, 0.71, 0.99, True)
-                    _fmt_range(sid, f"Purchase!A{pur_tot_r}:S{pur_tot_r}", 0.87, 0.84, 1.00, True)
-
-                    if ok_c and data["chal_rows"]:
-                        _fmt_range(sid, "Challan!A1:S1", 0.99, 0.90, 0.54, True)
-                        _fmt_range(sid, "Challan!A4:S4", 0.99, 0.87, 0.35, True)
-                        _fmt_range(sid, f"Challan!A{chal_tot_r}:S{chal_tot_r}", 0.99, 0.90, 0.54, True)
+                # 3. Verify ACTUAL tab names directly from Google Sheets (never trust assumptions!)
+                real_tabs = _fetch_real_tabs(sid)
+                if real_tabs:
+                    real_names = [t[1] for t in real_tabs]
+                    tabs_created = real_names[:]
+                    # Map summary/sales/purchase/challan to exact real Google tab names
+                    if "Summary" in real_names:
+                        summary_tab = "Summary"
+                    else:
+                        summary_tab = real_names[0]
+                    if "Sales" in real_names:
+                        sales_tab = "Sales"
+                    elif len(real_names) >= 2 and (not sales_tab or sales_tab not in real_names):
+                        sales_tab = real_names[1]
+                    if "Purchase" in real_names:
+                        pur_tab = "Purchase"
+                    elif len(real_names) >= 3 and (not pur_tab or pur_tab not in real_names):
+                        pur_tab = real_names[2]
+                    if data["chal_rows"]:
+                        if "Challan" in real_names:
+                            chal_tab = "Challan"
+                        elif len(real_names) >= 4 and (not chal_tab or chal_tab not in real_names):
+                            chal_tab = real_names[3]
                 else:
-                    # Fallback to single combined tab if ADD_SHEET was unavailable
-                    fb_rows, _ = _build_app5_ca_rows(month)
-                    _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
-                        "spreadsheet_id": sid, "sheet_name": summary_tab, "first_cell_location": "A1",
-                        "valueInputOption": "USER_ENTERED", "values": fb_rows,
-                    })
-                    sheet_err = "Separate tabs fallback triggered"
+                    tabs_created = [x for x in (summary_tab, sales_tab, pur_tab, chal_tab) if x]
 
+                # 4. Write data to ACTUAL verified tab names!
+                if sales_tab and pur_tab:
+                    sum_vals, hsn_hdr_r, party_sec_r, party_hdr_r = _make_sum_vals(sales_tab, pur_tab)
+                    w_s = _write_tab(sid, sales_tab, sales_vals)
+                    w_p = _write_tab(sid, pur_tab, pur_vals)
+                    w_c = _write_tab(sid, chal_tab, chal_vals) if (chal_tab and data["chal_rows"]) else False
+                    w_sum = _write_tab(sid, summary_tab, sum_vals)
+
+                    # 5. Apply crisp, colorful headings using REAL tab names
+                    if w_sum:
+                        _fmt_range(sid, summary_tab, "A1:J1", 0.78, 0.87, 0.99, True)
+                        _fmt_range(sid, summary_tab, "A2:J2", 0.88, 0.94, 1.00, True)
+                        _fmt_range(sid, summary_tab, "A4:J4", 0.83, 0.84, 0.99, True)
+                        _fmt_range(sid, summary_tab, "A5:J5", 0.75, 0.82, 0.99, True)
+                        _fmt_range(sid, summary_tab, "A6:J6", 0.82, 0.98, 0.90, False)
+                        _fmt_range(sid, summary_tab, "A7:J7", 0.93, 0.91, 1.00, False)
+                        _fmt_range(sid, summary_tab, "A8:J8", 1.00, 0.94, 0.54, True)
+                        _fmt_range(sid, summary_tab, "A10:J10", 0.74, 0.93, 0.90, True)
+                        _fmt_range(sid, summary_tab, f"A{hsn_hdr_r}:J{hsn_hdr_r}", 0.80, 0.96, 0.94, True)
+                        _fmt_range(sid, summary_tab, f"A{party_sec_r}:H{party_sec_r}", 0.73, 0.90, 0.99, True)
+                        _fmt_range(sid, summary_tab, f"A{party_hdr_r}:H{party_hdr_r}", 0.88, 0.95, 1.00, True)
+                    if w_s:
+                        _fmt_range(sid, sales_tab, "A1:S1", 0.65, 0.95, 0.82, True)
+                        _fmt_range(sid, sales_tab, "A2:S2", 0.82, 0.98, 0.90, True)
+                        _fmt_range(sid, sales_tab, "A4:S4", 0.43, 0.91, 0.72, True)
+                        _fmt_range(sid, sales_tab, f"A{sales_tot_r}:S{sales_tot_r}", 0.65, 0.95, 0.82, True)
+                    if w_p:
+                        _fmt_range(sid, pur_tab, "A1:S1", 0.87, 0.84, 1.00, True)
+                        _fmt_range(sid, pur_tab, "A2:S2", 0.93, 0.91, 1.00, True)
+                        _fmt_range(sid, pur_tab, "A4:S4", 0.77, 0.71, 0.99, True)
+                        _fmt_range(sid, pur_tab, f"A{pur_tot_r}:S{pur_tot_r}", 0.87, 0.84, 1.00, True)
+                    if w_c and chal_tab:
+                        _fmt_range(sid, chal_tab, "A1:S1", 0.99, 0.90, 0.54, True)
+                        _fmt_range(sid, chal_tab, "A4:S4", 0.99, 0.87, 0.35, True)
+                        _fmt_range(sid, chal_tab, f"A{chal_tot_r}:S{chal_tot_r}", 0.99, 0.90, 0.54, True)
+                else:
+                    # Fallback: write combined sheet into first real tab
+                    fb_rows, _ = _build_app5_ca_rows(month)
+                    _write_tab(sid, summary_tab, fb_rows)
+                    diag_notes.append("Separate tabs could not be created; wrote combined report to first tab.")
+
+                if diag_notes:
+                    sheet_err = " | ".join(diag_notes[:4])[:450]
                 sheet_url = d1.get("spreadsheetUrl") or f"https://docs.google.com/spreadsheets/d/{sid}/edit"
         else:
-            sheet_err = d1_raw
+            sheet_err = str(d1_raw)[:300]
 
     net_txt = f"₹{abs(st['net_gst_payable']):,.2f} ({'Payable' if st['net_gst_payable'] >= 0 else 'ITC Credit'})"
     wa_msg = (
         f"જય શ્રી કૃષ્ણ CA સાહેબ 🙏\n"
         f"*KRISHNASHRAY JEWELS — GST Report ({m_lbl})*\n"
         f"GSTIN: 24AILPD6947Q1ZL\n\n"
-        f"📊 *Tabs:* Summary | Sales ({st['sell_count']}) | Purchase ({st['purchase_count']})\n"
+        f"📊 *Tabs:* {' | '.join(tabs_created or ['Summary', 'Sales', 'Purchase'])}\n"
         f"🟢 *Sales (વેચાણ):* ₹{st['sell_total']:,.2f} (Output GST: ₹{st['sell_gst']:,.2f})\n"
         f"🟣 *Purchase (ખરીદી):* ₹{st['pur_total']:,.2f} (Input ITC: ₹{st['pur_gst']:,.2f})\n"
         f"🟡 *Net GST:* {net_txt}\n\n"
-        + (f"🔗 *Google Sheet Link (Colorful Multi-Sheet):*\n{sheet_url}" if sheet_url else "📎 Colorful Excel (.xlsx) ફાઈલ સાથે મોકલું છું.")
+        + (f"🔗 *Google Sheet Link:*\n{sheet_url}" if sheet_url else "📎 Colorful Excel (.xlsx) ફાઈલ સાથે મોકલું છું.")
     )
     return {
         "status": "success",
@@ -7199,6 +7318,7 @@ def export_app5_ca_google_sheet(month: Optional[str] = "all"):
         "xlsx_url": f"/api/app5/ca_export_xlsx?month={month or 'all'}",
         "csv_url": f"/api/app5/ca_export_csv?month={month or 'all'}",
         "tabs_created": tabs_created or ["Summary", "Sales", "Purchase"],
+        "written_tabs": written_tabs,
         "stats": st,
         "whatsapp_text": wa_msg,
         "sheet_note": sheet_err,

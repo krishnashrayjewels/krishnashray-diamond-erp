@@ -883,6 +883,8 @@ async function exportCaGoogleSheet(){
     const tabs = (d.tabs_created || ["Summary","Sales","Purchase"]).join("  •  ");
     const netG = Number(st.net_gst_payable || 0);
     const netTxt = "₹" + Math.abs(netG).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}) + (netG >= 0 ? " (Payable)" : " (ITC Credit)");
+    const wt = (d.written_tabs || []);
+    const wtHtml = wt.length ? "<span style='color:#6ee7b7'> (✅ Data written: "+wt.join(", ")+")</span>" : "<span style='color:#fca5a5'> (⚠️ Write check needed)</span>";
     box.classList.remove("hidden");
     box.innerHTML =
       "<div style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px'>" +
@@ -892,8 +894,9 @@ async function exportCaGoogleSheet(){
         "<span style='padding:5px 10px;border-radius:8px;background:#1e3a8a;color:#bfdbfe;font-weight:700'>Input ITC: ₹"+Number(st.pur_gst||0).toLocaleString('en-IN',{minimumFractionDigits:2})+"</span>" +
         "<span style='padding:5px 10px;border-radius:8px;background:#78350f;color:#fde68a;font-weight:700'>Net GST: "+netTxt+"</span>" +
       "</div>" +
-      "<div style='color:#93c5fd;margin-bottom:6px'>📑 <b>અલગ ટેબ (Tabs):</b> "+tabs+"</div>" +
+      "<div style='color:#93c5fd;margin-bottom:6px'>📑 <b>અલગ ટેબ (Tabs):</b> "+tabs+wtHtml+"</div>" +
       (d.sheet_url ? "<div style='margin-top:4px'>🔗 <a target='_blank' style='color:#34d399' href='"+d.sheet_url+"'><b>Google Sheet ખોલો ("+d.sheet_url+")</b></a></div>" : "<div style='margin-top:4px;color:#fca5a5'>Sheet note: "+(d.sheet_note||"Excel (.xlsx) ready")+"</div>") +
+      (d.sheet_note && d.sheet_url ? "<div style='margin-top:4px;font-size:11px;color:#fcd34d;word-break:break-word'>ℹ️ Note: "+String(d.sheet_note).replace(/</g,"&lt;")+"</div>" : "") +
       "<div class='row' style='margin-top:10px;gap:8px;flex-wrap:wrap'>" +
         "<a target='_blank' href='"+waUrl+"' style='padding:7px 12px;background:#16a34a;color:#fff;border-radius:7px;font-weight:700;text-decoration:none'>📲 CA સાહેબને WhatsApp કરો</a>" +
         "<a target='_blank' href='"+(d.xlsx_url||("/api/app5/ca_export_xlsx?month="+encodeURIComponent(m)))+"' style='padding:7px 12px;background:#4f46e5;color:#fff;border-radius:7px;font-weight:700;text-decoration:none'>📗 Colorful Excel (.xlsx) ડાઉનલોડ</a>" +
