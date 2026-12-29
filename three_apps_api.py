@@ -1410,10 +1410,54 @@ def _run_once_set_app4_cash_25000(conn):
     except Exception:
         pass
 
+def _run_once_move_rojmel_123_to_puna_12(conn):
+    """One-time safe transfer of rojmel #123 (₹44,231, 2026-12-23, Manoj Rawal's ₹2,00,000 part 2)
+    from Amitbhai Verma (Sale #7) -> Puna / Manoj Rawal (Sale #12).
+    Cash, BoB Bank, Total Aavak, Total Javak and every other row stay 100% untouched."""
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)""")
+    fix_key = "move_rojmel_123_44231_to_puna_12_20261229"
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    r123 = cur.execute(
+        "SELECT * FROM rojmel WHERE id = 123 AND ABS(COALESCE(amount,0) - 44231.0) < 0.01 AND ref_type = 'sale_receipt' AND ref_id = 7"
+    ).fetchone()
+    if not r123:
+        return
+    old_r = dict(r123)
+    old_s7 = dict(cur.execute("SELECT id, paid_amount, balance_amount, payment_status FROM sales_records WHERE id = 7").fetchone() or {})
+    old_s12 = dict(cur.execute("SELECT id, paid_amount, balance_amount, payment_status FROM sales_records WHERE id = 12").fetchone() or {})
+    new_note = (old_r.get("notes") or "").strip() + " [Moved 29/12/2026: Amitbhai #7 -> Puna / Manoj Rawal #12]"
+    cur.execute(
+        "UPDATE rojmel SET party_name = 'Puna', ref_id = 12, notes = ? WHERE id = 123",
+        (new_note,),
+    )
+    res7 = _resync_sale_payments(cur, 7)
+    res12 = _resync_sale_payments(cur, 12)
+    detail_txt = json.dumps({
+        "rojmel_123_before": old_r,
+        "sale_7_before": old_s7,
+        "sale_7_after": res7,
+        "sale_12_before": old_s12,
+        "sale_12_after": res12,
+    }, ensure_ascii=False, default=str)[:3500]
+    cur.execute(
+        "INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+        (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), detail_txt),
+    )
+    conn.commit()
+    try:
+        log_audit("Kamlesh Dobariya", "UPDATE", "rojmel_123_transfer", "123",
+                  f"Moved ₹44,231 from Amitbhai #7 (new bal ₹{res7['balance_amount']:,.0f}) -> Puna/Manoj Rawal #12 (new bal ₹{res12['balance_amount']:,.0f})")
+    except Exception:
+        pass
+
+
 @router.get("/api/app4/summary")
 def get_app4_summary():
     conn = get_db()
     _run_once_set_app4_cash_25000(conn)
+    _run_once_move_rojmel_123_to_puna_12(conn)
     cursor = conn.cursor()
     
     # 1. Purchases & Stock (EXCLUDES Vepari Job-Work — separate from own trading!)
