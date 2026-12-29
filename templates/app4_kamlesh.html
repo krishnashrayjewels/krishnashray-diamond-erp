@@ -2,7 +2,7 @@
 <html lang="gu" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
   <title>App 4: કમલેશ ટ્રેડિંગ, સેલ્સ & એકાઉન્ટ (Kamlesh Dobariya)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -18,9 +18,84 @@
     div[class*="overflow-y-auto"]::-webkit-scrollbar { width: 10px; height: 10px; }
     div[class*="overflow-y-auto"]::-webkit-scrollbar-thumb { background: #475569; border-radius: 8px; }
     div[class*="overflow-y-auto"]::-webkit-scrollbar-track { background: #0f172a; }
+    /* Full-Screen Tab Viewer Mode */
+    .app4-fs-active {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 45 !important;
+      background: #0b0f19 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      margin: 0 !important;
+      padding: var(--app4-fs-pad-top, 64px) 10px 18px 10px !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      -webkit-overflow-scrolling: touch;
+      gap: 10px !important;
+    }
+    .app4-fs-active > * { flex-shrink: 0; }
+    .app4-fs-active > .glass-card:has(table) {
+      flex: 1 1 auto !important;
+      display: flex !important;
+      flex-direction: column !important;
+      min-height: 58vh !important;
+      min-height: 58dvh !important;
+    }
+    .app4-fs-active div[class*="overflow-x-auto"] {
+      max-height: none !important;
+      overflow: auto !important;
+      -webkit-overflow-scrolling: touch;
+      flex: 1 1 auto !important;
+    }
+    #app4FsHeader {
+      padding-right: 108px; /* Keep clear of global fixed red 'લોક કરો' button */
+    }
+    @media (max-width: 639px) {
+      .app4-fs-active {
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+      }
+      #app4FsHeader {
+        padding-right: 98px;
+      }
+    }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen pb-14">
+
+  <!-- FULL-SCREEN TAB HEADER BAR (Shown when any App 4 tab is clicked) -->
+  <div id="app4FsHeader" class="hidden fixed top-0 left-0 right-0 z-[48] bg-slate-950/95 backdrop-blur-md border-b border-blue-500/40 shadow-2xl px-2.5 sm:px-3 py-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- Top-Left: Back + Active Tab Title -->
+      <div class="flex items-center gap-2 min-w-0">
+        <button type="button" onclick="closeApp4Fullscreen()" class="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 text-xs font-bold flex items-center gap-1 shadow transition" title="પાછા જાઓ (Esc)">
+          <span>← પાછા</span>
+        </button>
+        <div class="min-w-0">
+          <div id="app4FsTitle" class="text-xs sm:text-sm font-black text-white truncate">Purchase Register</div>
+          <div class="hidden sm:block text-[10px] text-blue-300/80">ફુલ-સ્ક્રીન વ્યૂ • મોબાઈલમાં બે આંગળીથી પણ ઝૂમ થાય છે</div>
+        </div>
+      </div>
+
+      <!-- Right: Zoom Controls + Add Entry + Close -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl overflow-hidden shadow-inner">
+          <button type="button" onclick="changeApp4FsZoom(-10)" class="px-2.5 py-1.5 hover:bg-slate-800 text-slate-200 font-black text-sm leading-none transition" title="ઝૂમ આઉટ (નાનું કરો)">−</button>
+          <span id="app4FsZoomPct" class="px-1.5 sm:px-2 text-[11px] font-bold text-cyan-300 min-w-[42px] text-center select-none">100%</span>
+          <button type="button" onclick="changeApp4FsZoom(10)" class="px-2.5 py-1.5 hover:bg-slate-800 text-slate-200 font-black text-sm leading-none transition" title="ઝૂમ ઇન (મોટું કરો)">+</button>
+          <button type="button" onclick="resetApp4FsZoom()" class="px-2 py-1.5 hover:bg-slate-800 text-slate-400 hover:text-white text-[11px] font-bold border-l border-slate-700 transition" title="100% રીસેટ">⟲</button>
+        </div>
+
+        <button type="button" id="app4FsAddBtn" onclick="openApp4FsNewEntry()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow transition whitespace-nowrap">
+          <span>+ નવી એન્ટ્રી</span>
+        </button>
+
+        <button type="button" onclick="closeApp4Fullscreen()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-900/80 hover:bg-rose-700 text-rose-100 border border-rose-500/50 text-xs font-bold flex items-center gap-1 shadow transition whitespace-nowrap" title="બંધ કરો (Esc)">
+          <span>✕ બંધ</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- TOP APP SWITCHER NAVIGATION BAR -->
   <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-3 py-2.5">
@@ -219,7 +294,12 @@
     </div>
 
     <!-- 4 MAIN NOTEBOOK TABS (PURCHASE, SELL, AAVAK, JAVAK) -->
-    <div class="flex items-center space-x-1 border-b border-slate-800 pb-2 text-xs font-bold overflow-x-auto">
+    <div class="space-y-1">
+      <div class="flex items-center justify-between text-[10px] text-cyan-300/80 px-1">
+        <span>⛶ કોઈ પણ ટેબ પર ક્લિક કરો → <strong>ફુલ-સ્ક્રીન</strong> + <strong>ઝૂમ (+/−)</strong> + <strong>નવી એન્ટ્રી</strong> સાથે ખુલશે</span>
+        <button type="button" onclick="openApp4Fullscreen(currentApp4Tab)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-blue-700 text-blue-200 border border-blue-500/40 font-bold transition whitespace-nowrap">⛶ હાલનો ટેબ મોટો કરો</button>
+      </div>
+      <div class="flex items-center space-x-1 border-b border-slate-800 pb-2 text-xs font-bold overflow-x-auto">
       <button onclick="switchApp4Tab('purchase')" id="tabBtn-purchase" class="px-4 py-2 rounded-xl bg-blue-600 text-white shadow transition flex items-center gap-1.5 whitespace-nowrap">
         <i data-lucide="shopping-bag" class="w-4 h-4"></i>
         <span>1. Purchase (ખરીદી @ ₹50)</span>
@@ -250,6 +330,7 @@
         <span>7. Repairing (રિપેરિંગ)</span>
         <span id="repOpenBadge4" class="hidden px-1.5 py-0.5 text-[9px] font-black rounded-full bg-orange-500 text-white">0</span>
       </button>
+      </div>
     </div>
 
     <!-- ========================================== -->
@@ -1959,7 +2040,110 @@
     let app4SoldSummary = {};
     let app4BalSummary = {};
 
-    function switchApp4Tab(tab) {
+    let app4FsOpen = false;
+    let app4FsZoom = Math.min(200, Math.max(50, parseInt(localStorage.getItem('app4FsZoom') || '100', 10) || 100));
+
+    const APP4_FS_META = {
+      'purchase':  { title: '1. Purchase Register (ખરીદી @ ₹50)', addLabel: '+ નવી ખરીદી', btnCls: 'bg-cyan-600 hover:bg-cyan-500', open: () => openPurchaseModal() },
+      'sell':      { title: '2. Sell Register (વેચાણ @ ₹72/62+)', addLabel: '+ નવું વેચાણ', btnCls: 'bg-emerald-600 hover:bg-emerald-500', open: () => openSellModal() },
+      'aavak':     { title: '3. Aavak (આવક હિસાબ)', addLabel: '+ આવક ઉમેરો', btnCls: 'bg-emerald-600 hover:bg-emerald-500', open: () => openAavakModal() },
+      'javak':     { title: '4. Javak (જાવક & ઉપાડ)', addLabel: '+ જાવક ઉમેરો', btnCls: 'bg-rose-600 hover:bg-rose-500', open: () => openJavakModal() },
+      'memo':      { title: '5. Memo (જાંગડ પાવતી)', addLabel: '+ નવો મેમો', btnCls: 'bg-purple-600 hover:bg-purple-500', open: () => openIssueMemoModal() },
+      'jobwork':   { title: '6. Job-Work (મજૂરી બિલ)', addLabel: '+ નવી એન્ટ્રી', btnCls: 'bg-indigo-600 hover:bg-indigo-500', open: () => openQuickEntryModal4() },
+      'repairing': { title: '7. Repairing (રિપેરિંગ હિસાબ)', addLabel: '+ રિપેરિંગ આપો', btnCls: 'bg-orange-600 hover:bg-orange-500', open: () => openSendRepairModal4() }
+    };
+
+    function syncApp4FsPadTop() {
+      if (!app4FsOpen) return;
+      const hdr = document.getElementById('app4FsHeader');
+      if (!hdr) return;
+      const h = hdr.offsetHeight || 56;
+      document.documentElement.style.setProperty('--app4-fs-pad-top', (h + 8) + 'px');
+    }
+
+    function applyApp4FsZoom() {
+      const pct = document.getElementById('app4FsZoomPct');
+      if (pct) pct.innerText = app4FsZoom + '%';
+      document.querySelectorAll('section[id^="panel-"] table').forEach(tbl => {
+        if (tbl.closest('.app4-fs-active')) {
+          tbl.style.zoom = (app4FsZoom / 100).toString();
+        } else {
+          tbl.style.zoom = '';
+        }
+      });
+    }
+
+    function changeApp4FsZoom(delta) {
+      app4FsZoom = Math.min(200, Math.max(50, app4FsZoom + delta));
+      try { localStorage.setItem('app4FsZoom', String(app4FsZoom)); } catch (e) {}
+      applyApp4FsZoom();
+    }
+
+    function resetApp4FsZoom() {
+      app4FsZoom = 100;
+      try { localStorage.setItem('app4FsZoom', '100'); } catch (e) {}
+      applyApp4FsZoom();
+    }
+
+    function openApp4FsNewEntry() {
+      const meta = APP4_FS_META[currentApp4Tab];
+      if (meta && typeof meta.open === 'function') meta.open();
+      else openQuickEntryModal4();
+    }
+
+    function openApp4Fullscreen(tab) {
+      const t = APP4_FS_META[tab] ? tab : (APP4_FS_META[currentApp4Tab] ? currentApp4Tab : 'purchase');
+      const panel = document.getElementById(`panel-${t}`);
+      const hdr = document.getElementById('app4FsHeader');
+      if (!panel || !hdr) return;
+
+      document.querySelectorAll('section[id^="panel-"]').forEach(p => {
+        p.classList.remove('app4-fs-active');
+        if (p.id !== `panel-${t}`) p.classList.add('hidden');
+      });
+
+      panel.classList.remove('hidden');
+      panel.classList.add('app4-fs-active');
+      panel.scrollTop = 0;
+
+      const meta = APP4_FS_META[t];
+      const titleEl = document.getElementById('app4FsTitle');
+      if (titleEl) titleEl.innerText = meta.title;
+      const addBtn = document.getElementById('app4FsAddBtn');
+      if (addBtn) {
+        addBtn.innerHTML = `<span>${meta.addLabel}</span>`;
+        addBtn.className = `px-2.5 sm:px-3 py-1.5 rounded-xl text-white text-xs font-bold flex items-center gap-1 shadow transition whitespace-nowrap ${meta.btnCls}`;
+      }
+
+      hdr.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      app4FsOpen = true;
+      requestAnimationFrame(() => {
+        syncApp4FsPadTop();
+        applyApp4FsZoom();
+      });
+    }
+
+    function closeApp4Fullscreen() {
+      app4FsOpen = false;
+      const hdr = document.getElementById('app4FsHeader');
+      if (hdr) hdr.classList.add('hidden');
+      document.querySelectorAll('section[id^="panel-"]').forEach(p => {
+        p.classList.remove('app4-fs-active');
+      });
+      document.body.classList.remove('overflow-hidden');
+      applyApp4FsZoom();
+    }
+
+    window.addEventListener('resize', syncApp4FsPadTop);
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !app4FsOpen) return;
+      const anyModalOpen = Array.from(document.querySelectorAll('div[id^="modal"], #kpiSourceModal'))
+        .some(el => !el.classList.contains('hidden'));
+      if (!anyModalOpen) closeApp4Fullscreen();
+    });
+
+    function switchApp4Tab(tab, opts) {
       currentApp4Tab = tab;
       ['purchase', 'sell', 'aavak', 'javak', 'ughrani', 'memo', 'jobwork', 'repairing'].forEach(t => {
         const btn = document.getElementById(`tabBtn-${t}`);
@@ -1979,13 +2163,18 @@
         'sell': '+ માલ વેચાણ કરો',
         'aavak': '+ આવક જમા કરો',
         'javak': '+ જાવક ઉધારો',
-        'memo': '+ નવો જાંગડ / મેમો આપો'
+        'memo': '+ નવો જાંગડ / મેમો આપો',
+        'repairing': '+ રિપેરિંગ માટે આપો'
       };
       document.getElementById('quickAddBtnLabel').innerText = labelMap[tab] || '+ નવી એન્ટ્રી કરો';
       if (tab === 'ughrani') loadUghraniDue();
       if (tab === 'memo') loadMemos();
       if (tab === 'jobwork') loadJobWorkBills();
       if (tab === 'repairing') loadRepairingJobs4();
+
+      if (!(opts && opts.noFullscreen) && APP4_FS_META[tab]) {
+        openApp4Fullscreen(tab);
+      }
     }
 
     let app4RepairJobs = [];
