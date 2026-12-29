@@ -1754,8 +1754,8 @@
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block text-slate-400 mb-1">ગ્રાહક / પાર્ટીનું નામ</label>
-            <input type="text" id="memoPartyName" list="app4PartyDatalist" oninput="autoFillApp4Party('memoPartyName','memoPartyMobile',null)" placeholder="દા.ત. કિશોરભાઈ, અમિતભાઈ" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <label class="block text-slate-400 mb-1">ગ્રાહક / પાર્ટીનું નામ <span class="text-amber-300">(મરજિયાત / Optional)</span></label>
+            <input type="text" id="memoPartyName" list="app4PartyDatalist" oninput="autoFillApp4Party('memoPartyName','memoPartyMobile',null)" placeholder="ખાલી રાખી શકો (Broker Memo)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
           </div>
           <div>
             <label class="block text-slate-400 mb-1">પાર્ટી મોબાઈલ</label>
@@ -1833,8 +1833,8 @@
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block text-slate-400 mb-1">પાર્ટીનું નામ</label>
-            <input type="text" id="editMemoPartyName" required class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <label class="block text-slate-400 mb-1">પાર્ટીનું નામ <span class="text-amber-300">(મરજિયાત / Optional)</span></label>
+            <input type="text" id="editMemoPartyName" list="app4PartyDatalist" oninput="autoFillApp4Party('editMemoPartyName','editMemoPartyMobile',null)" placeholder="ખાલી રાખી શકો (Broker Memo)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
           </div>
           <div>
             <label class="block text-slate-400 mb-1">પાર્ટી મોબાઈલ</label>
@@ -1842,7 +1842,7 @@
           </div>
           <div>
             <label class="block text-slate-400 mb-1">દલાલનું નામ</label>
-            <input type="text" id="editMemoBrokerName" placeholder="જો હોય તો" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+            <input type="text" id="editMemoBrokerName" list="app4BrokerDatalist" oninput="autoFillApp4Broker('editMemoBrokerName','editMemoBrokerMobile')" placeholder="જો હોય તો" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
           </div>
           <div>
             <label class="block text-slate-400 mb-1">દલાલ મોબાઈલ</label>
@@ -3762,12 +3762,18 @@
 
     async function submitIssueMemo(e) {
       e.preventDefault();
+      const pName = document.getElementById('memoPartyName').value.trim();
+      const bName = document.getElementById('memoBrokerName').value.trim();
+      if (!pName && !bName) {
+        alert('ઓછામાં ઓછું દલાલ (Broker) અથવા પાર્ટીનું નામ નાખો!');
+        return;
+      }
       const payload = {
         date: document.getElementById('memoDate').value,
         lot_no: document.getElementById('memoLotNo').value.trim() || 'MEMO',
-        party_name: document.getElementById('memoPartyName').value.trim(),
+        party_name: pName,
         party_mobile: document.getElementById('memoPartyMobile').value.trim(),
-        broker_name: document.getElementById('memoBrokerName').value.trim(),
+        broker_name: bName,
         broker_mobile: document.getElementById('memoBrokerMobile').value.trim(),
         pcs: parseInt(document.getElementById('memoPcs').value) || 0,
         carats: parseFloat(document.getElementById('memoCarats').value) || 0,
@@ -3787,6 +3793,7 @@
         closeModal('modalIssueMemo');
         alert(`✅ જાંગડ / મેમો પાવતી (${d.memo_no}) સફળતાપૂર્વક બની ગઈ!`);
         await loadMemos();
+        if (typeof loadPartyDirectory === 'function') loadPartyDirectory();
       } catch (err) {
         alert(err.message);
       }
@@ -3862,12 +3869,18 @@
     async function submitEditMemo(e) {
       e.preventDefault();
       const id = document.getElementById('editMemoId').value;
+      const epName = document.getElementById('editMemoPartyName').value.trim();
+      const ebName = document.getElementById('editMemoBrokerName').value.trim();
+      if (!epName && !ebName) {
+        alert('ઓછામાં ઓછું દલાલ (Broker) અથવા પાર્ટીનું નામ નાખો!');
+        return;
+      }
       const payload = {
         date: document.getElementById('editMemoDate').value,
-        party_name: document.getElementById('editMemoPartyName').value.trim(),
+        party_name: epName,
         lot_no: document.getElementById('editMemoLotNo').value.trim(),
         party_mobile: document.getElementById('editMemoPartyMobile').value.trim(),
-        broker_name: document.getElementById('editMemoBrokerName').value.trim(),
+        broker_name: ebName,
         broker_mobile: document.getElementById('editMemoBrokerMobile').value.trim(),
         pcs: parseInt(document.getElementById('editMemoPcs').value) || 0,
         carats: parseFloat(document.getElementById('editMemoCarats').value) || 0,
@@ -3887,6 +3900,7 @@
         alert(`✅ મેમો ${d.memo_no} અપડેટ થઈ ગયો - ફરી "બહાર છે" થઈ ગયો!`);
         await loadMemos();
         await loadApp4Data();
+        if (typeof loadPartyDirectory === 'function') loadPartyDirectory();
       } catch (err) {
         alert(err.message);
       }
@@ -4014,7 +4028,7 @@
             <tr class="hover:bg-slate-800/40 transition">
               <td class="whitespace-nowrap">${statusBadge}</td>
               <td class="font-mono text-white whitespace-nowrap"><b>${m.memo_no}</b><br><span class="text-[10px] text-slate-400">${fmtD(m.date)}</span></td>
-              <td class="font-bold text-white whitespace-nowrap">${m.party_name}${m.party_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${m.party_mobile}</span>` : ''}</td>
+              <td class="font-bold text-white whitespace-nowrap">${m.party_name || '<span class="text-purple-300 italic">Broker Memo</span>'}${m.party_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${m.party_mobile}</span>` : ''}</td>
               <td class="whitespace-nowrap">${m.broker_name ? `<span class="text-orange-300 font-semibold">${m.broker_name}</span>${m.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${m.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ</span>'}</td>
               <td class="text-cyan-300 font-mono font-bold whitespace-nowrap">${m.lot_no}${m.notes ? `<br><span id="memoNotes_${m.id}" data-open="0" onclick="toggleMemoNotes(${m.id})" class="font-normal text-amber-300/90 text-[10px] whitespace-pre-line inline-block max-w-[140px] leading-tight cursor-pointer select-none">${escHtml('નોંધ: ' + memoNotesPreview(m) + ' ▸')}</span>` : ''}</td>
               <td class="whitespace-nowrap text-white font-mono font-semibold">${m.pcs} pcs | <span class="text-amber-300">${m.carats} ct</span></td>

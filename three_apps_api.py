@@ -219,7 +219,7 @@ class App4SaleCreate(BaseModel):
 
 class App4MemoIssueReq(BaseModel):
     date: str
-    party_name: str
+    party_name: Optional[str] = ""
     party_mobile: Optional[str] = ""
     broker_name: Optional[str] = ""
     broker_mobile: Optional[str] = ""
@@ -1453,11 +1453,61 @@ def _run_once_move_rojmel_123_to_puna_12(conn):
         pass
 
 
+def _run_once_merge_duplicate_names_20261229(conn):
+    """One-time safe merge of duplicate/typo party names + whitespace trim. Zero accounting totals altered."""
+    fix_key = "merge_duplicate_names_20261229_v1"
+    cur = conn.cursor()
+    cur.execute("CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)")
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    changes = []
+    # 1. Amit Verma (Kanpur) -> Amitbhai Verma (Kanpur, Jain)
+    for tbl, col in [("sales_records", "customer_party"), ("rojmel", "party_name"), ("jangad_memo", "party_name")]:
+        c = cur.execute(f"UPDATE {tbl} SET [{col}] = 'Amitbhai Verma (Kanpur, Jain)' WHERE LOWER(TRIM([{col}])) = 'amit verma (kanpur)'").rowcount
+        if c: changes.append(f"{tbl}.{col}: Amit->{c}")
+    # 2. Vallbhbhai -> Vallabhbhai
+    for tbl, col in [("rough_lots", "party_name"), ("rojmel", "party_name")]:
+        c = cur.execute(f"UPDATE {tbl} SET [{col}] = 'Vallabhbhai' WHERE LOWER(TRIM([{col}])) = 'vallbhbhai'").rowcount
+        if c: changes.append(f"{tbl}.{col}: Vallabh->{c}")
+    # 3. Kishorbhai L / Kishorbhai Lunghiya (K Lunghiya) -> K. Lunghiya
+    for tbl, col in [("sales_records", "broker_name"), ("jangad_memo", "broker_name")]:
+        c = cur.execute(
+            f"UPDATE {tbl} SET [{col}] = 'K. Lunghiya' WHERE LOWER(TRIM([{col}])) IN ('kishorbhai l', 'kishorbhai lunghiya (k lunghiya)')"
+        ).rowcount
+        if c: changes.append(f"{tbl}.{col}: KLunghiya->{c}")
+    # Ensure K. Lunghiya party keeps phone 9925459253 and drop duplicate Kishorbhai L party entry
+    kl_row = cur.execute("SELECT id, phone FROM parties WHERE LOWER(TRIM(name)) = 'k. lunghiya' LIMIT 1").fetchone()
+    dup_row = cur.execute("SELECT id, phone FROM parties WHERE LOWER(TRIM(name)) = 'kishorbhai l' LIMIT 1").fetchone()
+    if kl_row and dup_row:
+        if not (kl_row["phone"] or "").strip() and (dup_row["phone"] or "").strip():
+            cur.execute("UPDATE parties SET phone = ? WHERE id = ?", (dup_row["phone"], kl_row["id"]))
+        cur.execute("DELETE FROM parties WHERE id = ?", (dup_row["id"],))
+        changes.append("parties: merged Kishorbhai L -> K. Lunghiya")
+    elif dup_row and not kl_row:
+        cur.execute("UPDATE parties SET name = 'K. Lunghiya' WHERE id = ?", (dup_row["id"],))
+        changes.append("parties: renamed Kishorbhai L -> K. Lunghiya")
+    # 4. City typo Kunagadh -> Junagadh
+    c_city = cur.execute("UPDATE parties SET city = 'Junagadh' WHERE LOWER(TRIM(city)) = 'kunagadh'").rowcount
+    if c_city: changes.append(f"parties.city: Junagadh->{c_city}")
+    # 5. Trim leading/trailing spaces across name columns
+    for tbl, col in [
+        ("rojmel", "party_name"), ("sales_records", "customer_party"), ("sales_records", "broker_name"),
+        ("rough_lots", "party_name"), ("kv_inventory", "party_name"),
+        ("jangad_memo", "party_name"), ("jangad_memo", "broker_name"), ("parties", "name"),
+    ]:
+        c_t = cur.execute(f"UPDATE {tbl} SET [{col}] = TRIM([{col}]) WHERE [{col}] IS NOT NULL AND [{col}] != TRIM([{col}])").rowcount
+        if c_t: changes.append(f"trim {tbl}.{col}->{c_t}")
+    cur.execute("INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+                (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "; ".join(changes) or "already clean"))
+    conn.commit()
+
+
 @router.get("/api/app4/summary")
 def get_app4_summary():
     conn = get_db()
     _run_once_set_app4_cash_25000(conn)
     _run_once_move_rojmel_123_to_puna_12(conn)
+    _run_once_merge_duplicate_names_20261229(conn)
     cursor = conn.cursor()
     
     # 1. Purchases & Stock (EXCLUDES Vepari Job-Work — separate from own trading!)
@@ -3927,6 +3977,10 @@ def get_app4_memos():
 
 @router.post("/api/app4/memos/issue")
 def issue_app4_memo(req: App4MemoIssueReq):
+    party_clean = " ".join((req.party_name or "").strip().split())
+    broker_clean = " ".join((req.broker_name or "").strip().split())
+    if not party_clean and not broker_clean:
+        raise HTTPException(status_code=400, detail="ઓછામાં ઓછું દલાલ (Broker) અથવા પાર્ટીનું નામ નાખો!")
     conn = get_db()
     cursor = conn.cursor()
     
@@ -3954,7 +4008,7 @@ def issue_app4_memo(req: App4MemoIssueReq):
             
     # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
     reject_duplicate_save(cursor, "jangad_memo", {
-        "date": req.date, "party_name": req.party_name, "inventory_id": req.inventory_id,
+        "date": req.date, "party_name": party_clean, "broker_name": broker_clean, "inventory_id": req.inventory_id,
         "pcs": req.pcs, "carats": req.carats, "est_rate": req.est_rate,
     }, what="મેમો")
     cursor.execute("""
@@ -3963,16 +4017,22 @@ def issue_app4_memo(req: App4MemoIssueReq):
             lot_no, inventory_id, pcs, carats, est_rate, total_val, status, notes, created_by
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'out_on_memo', ?, ?)
     """, (
-        memo_no, req.date, req.party_name, req.party_mobile or "", req.broker_name or "", req.broker_mobile or "",
+        memo_no, req.date, party_clean, (req.party_mobile or "").strip(), broker_clean, (req.broker_mobile or "").strip(),
         req.lot_no, req.inventory_id, req.pcs, req.carats, req.est_rate, total_val, req.notes or "", req.user_name or "Kamlesh Dobariya"
     ))
     memo_id = cursor.lastrowid
+    # Auto-save buyer/broker phone numbers globally into party directory
+    if party_clean:
+        _upsert_party_directory(cursor, party_clean, "polish_buyer", phone=(req.party_mobile or "").strip())
+    if broker_clean:
+        _upsert_party_directory(cursor, broker_clean, "broker", phone=(req.broker_mobile or "").strip())
     conn.commit()
     conn.close()
     
+    who_lbl = party_clean or f"Broker: {broker_clean}"
     log_audit(
         req.user_name or "Kamlesh Dobariya", "CREATE", "jangad_memo", str(memo_id),
-        f"Issued Memo {memo_no} to {req.party_name} ({req.pcs} pcs, {req.carats} ct @ est ₹{req.est_rate})"
+        f"Issued Memo {memo_no} to {who_lbl} ({req.pcs} pcs, {req.carats} ct @ est ₹{req.est_rate})"
     )
     return {"status": "success", "memo_id": memo_id, "memo_no": memo_no}
 
@@ -4018,7 +4078,7 @@ def update_app4_memo_notes(memo_id: int, req: App4MemoUpdateNotesReq):
     return {"status": "success", "memo_id": memo_id, "memo_no": m["memo_no"]}
 
 class App4MemoEditReq(BaseModel):
-    party_name: str
+    party_name: Optional[str] = ""
     party_mobile: Optional[str] = ""
     broker_name: Optional[str] = ""
     broker_mobile: Optional[str] = ""
@@ -4032,6 +4092,10 @@ class App4MemoEditReq(BaseModel):
 
 @router.post("/api/app4/memos/{memo_id}/edit")
 def edit_app4_memo(memo_id: int, req: App4MemoEditReq):
+    party_clean = " ".join((req.party_name or "").strip().split())
+    broker_clean = " ".join((req.broker_name or "").strip().split())
+    if not party_clean and not broker_clean:
+        raise HTTPException(status_code=400, detail="ઓછામાં ઓછું દલાલ (Broker) અથવા પાર્ટીનું નામ નાખો!")
     # Kamlesh Dec 8: parat aaya mal to edit karke naya weight ane naya dalal/party set kari ne dobara bahar pathvi jay
     conn = get_db()
     cursor = conn.cursor()
@@ -4049,13 +4113,13 @@ def edit_app4_memo(memo_id: int, req: App4MemoEditReq):
             return 0.0
 
     changes = []
-    if (m.get("party_name") or "") != req.party_name:
-        changes.append(f"party '{m.get('party_name')}' -> '{req.party_name}'")
-    if (m.get("party_mobile") or "") != (req.party_mobile or ""):
+    if (m.get("party_name") or "") != party_clean:
+        changes.append(f"party '{m.get('party_name')}' -> '{party_clean}'")
+    if (m.get("party_mobile") or "") != (req.party_mobile or "").strip():
         changes.append("party mobile changed")
-    if (m.get("broker_name") or "") != (req.broker_name or ""):
-        changes.append(f"broker '{m.get('broker_name')}' -> '{req.broker_name or ''}'")
-    if (m.get("broker_mobile") or "") != (req.broker_mobile or ""):
+    if (m.get("broker_name") or "") != broker_clean:
+        changes.append(f"broker '{m.get('broker_name')}' -> '{broker_clean}'")
+    if (m.get("broker_mobile") or "") != (req.broker_mobile or "").strip():
         changes.append("broker mobile changed")
     if int(m.get("pcs") or 0) != int(req.pcs or 0):
         changes.append(f"pcs {m.get('pcs')} -> {req.pcs}")
@@ -4105,9 +4169,14 @@ def edit_app4_memo(memo_id: int, req: App4MemoEditReq):
             returned_pcs = 0, returned_carats = 0.0, return_date = NULL,
             status = 'out_on_memo', notes = ?, date = COALESCE(?, date), lot_no = COALESCE(?, lot_no)
         WHERE id = ?
-    """, (req.party_name, req.party_mobile or "", req.broker_name or "", req.broker_mobile or "",
+    """, (party_clean, (req.party_mobile or "").strip(), broker_clean, (req.broker_mobile or "").strip(),
           int(req.pcs or 0), req.carats, req.est_rate, total_val, new_notes, new_date_iso,
           (req.lot_no or "").strip() if req.lot_no is not None and req.lot_no.strip() else None, memo_id))
+    # Auto-save buyer/broker phone numbers globally into party directory
+    if party_clean:
+        _upsert_party_directory(cursor, party_clean, "polish_buyer", phone=(req.party_mobile or "").strip())
+    if broker_clean:
+        _upsert_party_directory(cursor, broker_clean, "broker", phone=(req.broker_mobile or "").strip())
     conn.commit()
     conn.close()
 
@@ -4298,10 +4367,11 @@ class WipeTestDataRequest(BaseModel):
     user_name: Optional[str] = "Fo (Assistant)"
 
 def _upsert_party_directory(cursor, name: str, party_type: str = "polish_buyer", phone: str = "", gstin: str = "", address: str = "", city: str = "", state: str = "", pan_no: str = ""):
-    clean_name = (name or "").strip()
-    if not clean_name or clean_name in ("-", "—", "N/A", "Customer"):
+    clean_name = " ".join((name or "").strip().split())
+    clean_phone = (phone or "").strip()
+    if not clean_name or clean_name in ("-", "—", "N/A", "Customer", "Broker Memo"):
         return
-    cursor.execute("SELECT * FROM parties WHERE LOWER(name) = LOWER(?)", (clean_name,))
+    cursor.execute("SELECT * FROM parties WHERE LOWER(TRIM(name)) = LOWER(?)", (clean_name,))
     row = cursor.fetchone()
     if row:
         r = dict(row)
@@ -4314,12 +4384,12 @@ def _upsert_party_directory(cursor, name: str, party_type: str = "polish_buyer",
                 state = COALESCE(NULLIF(?, ''), state),
                 pan_no = COALESCE(NULLIF(?, ''), pan_no)
             WHERE id = ?
-        """, (phone or "", gstin or "", address or "", city or "", state or "", pan_no or "", r["id"]))
+        """, (clean_phone, (gstin or "").strip(), (address or "").strip(), (city or "").strip(), (state or "").strip(), (pan_no or "").strip(), r["id"]))
     else:
         cursor.execute("""
             INSERT INTO parties (name, party_type, phone, gstin, city, state, address, pan_no)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (clean_name, party_type, phone or "", gstin or "", city or "Surat", state or "Gujarat", address or "", pan_no or ""))
+        """, (clean_name, party_type, clean_phone, (gstin or "").strip(), (city or "").strip() or "Surat", (state or "").strip() or "Gujarat", (address or "").strip(), (pan_no or "").strip()))
 
 def _lookup_party_gst_info(cursor, name: str) -> dict:
     clean = (name or "").strip()
@@ -8326,6 +8396,7 @@ def _kw_is_shailesh_inv(party_name: Optional[str]) -> bool:
 def get_khatawahi_parties(scope: str = "kamlesh"):
     sc = (scope or "kamlesh").strip().lower()
     conn = get_db()
+    _run_once_merge_duplicate_names_20261229(conn)
     cur = conn.cursor()
     items = []
 
@@ -8375,7 +8446,7 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
 
         # 3. Direct Rojmel Parties (non-purchase_payment, non-sale_receipt — e.g. Manishbhai, Upad, Angadia)
         cur.execute("""
-            SELECT party_name, type, amount FROM rojmel
+            SELECT party_name, type, category, amount, notes FROM rojmel
             WHERE COALESCE(app_scope,'')='kamlesh'
               AND COALESCE(ref_type,'') NOT IN ('purchase_payment', 'sale_receipt', 'sale_dalali_auto')
               AND TRIM(COALESCE(party_name,'')) != ''
@@ -8385,6 +8456,9 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
             raw_p = (r["party_name"] or "").strip()
             nk = _kw_norm(raw_p)
             if nk in seller_map or _kw_is_shailesh_inv(raw_p):
+                continue
+            # Exclude paper round-trip uchhina_aavak on Manishbhai so Khatawahi shows clean ₹26,84,800 paid!
+            if nk == "manishbhai" and (r["category"] or "").lower() == "uchhina_aavak" and (r["type"] or "").lower() == "aavak":
                 continue
             if nk not in rj_map:
                 rj_map[nk] = {"name": raw_p, "count": 0, "in_amt": 0.0, "out_amt": 0.0}
@@ -8855,6 +8929,9 @@ def get_khatawahi_ledger(
         for r in cur.fetchall():
             rd = dict(r)
             if _kw_norm(rd.get("party_name")) != p_norm:
+                continue
+            # Exclude paper round-trip uchhina_aavak on Manishbhai so Khatawahi shows clean ₹26,84,800 paid!
+            if p_norm == "manishbhai" and (rd.get("category") or "").lower() == "uchhina_aavak" and (rd.get("type") or "").lower() == "aavak":
                 continue
             dt = rd.get("date") or ""
             tp = (rd.get("type") or "").lower()
