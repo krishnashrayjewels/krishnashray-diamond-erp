@@ -178,19 +178,23 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 </div>
 
 <div class="card">
-  <h2>📊 CA Saheb GST Report (Google Sheet + WhatsApp)</h2>
+  <h2>📊 CA Saheb GST Report (Colorful Multi-Sheet: Summary • Sales • Purchase)</h2>
+  <p style="font-size:12px;color:#94a3b8;margin:0 0 10px">દરેક મહિના માટે અલગ <b>Summary</b> (GSTR-1 HSN + Net GST), અલગ <b>Sales (વેચાણ)</b> અને અલગ <b>Purchase (ખરીદી)</b> ટેબ રંગબેરંગી હેડિંગ સાથે બનશે!</p>
   <div class="row" style="gap:10px;flex-wrap:wrap">
-    <select id="caMonthSelect" style="max-width:220px">
+    <select id="caMonthSelect" style="max-width:240px">
       <option value="all">બધા મહિના (All Months)</option>
       <option value="2026-12" selected>December 2026 (2026-12)</option>
-      <option value="2026-11">November 2026 (2026-11)</option>
       <option value="2026-10">October 2026 (2026-10)</option>
       <option value="2026-09">September 2026 (2026-09)</option>
+      <option value="2026-08">August 2026 (2026-08)</option>
+      <option value="2026-07">July 2026 (2026-07)</option>
+      <option value="2026-06">June 2026 (2026-06)</option>
     </select>
-    <button type="button" onclick="exportCaGoogleSheet()" id="btnCaSheet" style="background:#10b981">📊 Google Sheet Link બનાવો</button>
-    <button type="button" class="ghost" onclick="downloadCaCsv()">⬇ Excel / CSV ડાઉનલોડ</button>
+    <button type="button" onclick="exportCaGoogleSheet()" id="btnCaSheet" style="background:#10b981;font-weight:700">📊 Google Sheet Link બનાવો</button>
+    <button type="button" onclick="downloadCaXlsx()" style="background:#4f46e5;font-weight:700">📗 Excel (.xlsx) ડાઉનલોડ</button>
+    <button type="button" class="ghost" onclick="downloadCaCsv()">⬇ CSV</button>
   </div>
-  <div id="caResultBox" class="hidden" style="margin-top:10px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:8px;font-size:12px"></div>
+  <div id="caResultBox" class="hidden" style="margin-top:10px;padding:12px;background:#0b1220;border:1px solid #334155;border-radius:10px;font-size:12px;line-height:1.6"></div>
 </div>
 
 <div class="card">
@@ -845,23 +849,61 @@ F("buyerGstin").addEventListener("input", ()=>{
   const g = (F("buyerGstin").value||"").trim().toUpperCase();
   if(g.length===15 && F("buyerPan") && !F("buyerPan").value) F("buyerPan").value = g.slice(2,12);
 });
+async function loadCaMonths(){
+  const sel = F("caMonthSelect");
+  if(!sel) return;
+  const prev = sel.value;
+  try{
+    const r = await fetch("/api/app5/ca_months");
+    if(!r.ok) return;
+    const d = await r.json();
+    const list = d.months || [];
+    if(!list.length) return;
+    sel.innerHTML = "<option value='all'>બધા મહિના (All Months)</option>" +
+      list.map(x => "<option value='"+x.value+"'>"+x.label+"</option>").join("");
+    if(prev && Array.from(sel.options).some(o => o.value === prev)){
+      sel.value = prev;
+    } else if(d.default && Array.from(sel.options).some(o => o.value === d.default)){
+      sel.value = d.default;
+    }
+  }catch(e){}
+}
+loadCaMonths();
+
 async function exportCaGoogleSheet(){
   const btn = F("btnCaSheet");
   const box = F("caResultBox");
   const m = F("caMonthSelect").value || "all";
-  if(btn) btn.innerText = "⏳ Google Sheet બની રહી છે...";
+  if(btn){ btn.innerText = "⏳ Colorful Multi-Sheet બની રહી છે..."; btn.disabled = true; }
   try{
     const r = await fetch("/api/app5/ca_sheet_export?month="+encodeURIComponent(m), {method:"POST"});
     const d = await r.json();
     const st = d.stats || {};
     const waUrl = "https://wa.me/?text=" + encodeURIComponent(d.whatsapp_text || "");
+    const tabs = (d.tabs_created || ["Summary","Sales","Purchase"]).join("  •  ");
+    const netG = Number(st.net_gst_payable || 0);
+    const netTxt = "₹" + Math.abs(netG).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}) + (netG >= 0 ? " (Payable)" : " (ITC Credit)");
     box.classList.remove("hidden");
     box.innerHTML =
-      "<div><b>કુલ બિલ:</b> "+st.total_bills+" (Sell: "+st.sell_count+" | Purchase: "+st.purchase_count+") • <b>Sell:</b> ₹"+Number(st.sell_total||0).toLocaleString('en-IN')+" • <b>Purchase:</b> ₹"+Number(st.purchase_total||0).toLocaleString('en-IN')+"</div>" +
-      (d.sheet_url ? "<div style='margin-top:6px'>🔗 <a target='_blank' href='"+d.sheet_url+"'><b>Google Sheet ખોલો ("+d.sheet_url+")</b></a></div>" : "<div style='margin-top:6px;color:#fca5a5'>Sheet note: "+(d.sheet_note||"CSV ready")+"</div>") +
-      "<div class='row' style='margin-top:8px'><a target='_blank' href='"+waUrl+"' style='padding:7px 12px;background:#16a34a;color:#fff;border-radius:7px;font-weight:700;text-decoration:none'>📲 CA સાહેબને WhatsApp કરો</a></div>";
+      "<div style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px'>" +
+        "<span style='padding:5px 10px;border-radius:8px;background:#064e3b;color:#a7f3d0;font-weight:700'>🟢 Sales ("+(st.sell_count||0)+"): ₹"+Number(st.sell_total||0).toLocaleString('en-IN',{minimumFractionDigits:2})+"</span>" +
+        "<span style='padding:5px 10px;border-radius:8px;background:#4c1d95;color:#ddd6fe;font-weight:700'>🟣 Purchase ("+(st.purchase_count||0)+"): ₹"+Number(st.pur_total||st.purchase_total||0).toLocaleString('en-IN',{minimumFractionDigits:2})+"</span>" +
+        "<span style='padding:5px 10px;border-radius:8px;background:#134e4a;color:#99f6e4;font-weight:700'>Output GST: ₹"+Number(st.sell_gst||0).toLocaleString('en-IN',{minimumFractionDigits:2})+"</span>" +
+        "<span style='padding:5px 10px;border-radius:8px;background:#1e3a8a;color:#bfdbfe;font-weight:700'>Input ITC: ₹"+Number(st.pur_gst||0).toLocaleString('en-IN',{minimumFractionDigits:2})+"</span>" +
+        "<span style='padding:5px 10px;border-radius:8px;background:#78350f;color:#fde68a;font-weight:700'>Net GST: "+netTxt+"</span>" +
+      "</div>" +
+      "<div style='color:#93c5fd;margin-bottom:6px'>📑 <b>અલગ ટેબ (Tabs):</b> "+tabs+"</div>" +
+      (d.sheet_url ? "<div style='margin-top:4px'>🔗 <a target='_blank' style='color:#34d399' href='"+d.sheet_url+"'><b>Google Sheet ખોલો ("+d.sheet_url+")</b></a></div>" : "<div style='margin-top:4px;color:#fca5a5'>Sheet note: "+(d.sheet_note||"Excel (.xlsx) ready")+"</div>") +
+      "<div class='row' style='margin-top:10px;gap:8px;flex-wrap:wrap'>" +
+        "<a target='_blank' href='"+waUrl+"' style='padding:7px 12px;background:#16a34a;color:#fff;border-radius:7px;font-weight:700;text-decoration:none'>📲 CA સાહેબને WhatsApp કરો</a>" +
+        "<a target='_blank' href='"+(d.xlsx_url||("/api/app5/ca_export_xlsx?month="+encodeURIComponent(m)))+"' style='padding:7px 12px;background:#4f46e5;color:#fff;border-radius:7px;font-weight:700;text-decoration:none'>📗 Colorful Excel (.xlsx) ડાઉનલોડ</a>" +
+      "</div>";
   }catch(e){ alert("CA Export error: "+e.message); }
-  finally{ if(btn) btn.innerText = "📊 Google Sheet Link બનાવો"; }
+  finally{ if(btn){ btn.innerText = "📊 Google Sheet Link બનાવો"; btn.disabled = false; } }
+}
+function downloadCaXlsx(){
+  const m = F("caMonthSelect").value || "all";
+  window.open("/api/app5/ca_export_xlsx?month="+encodeURIComponent(m), "_blank");
 }
 function downloadCaCsv(){
   const m = F("caMonthSelect").value || "all";

@@ -6217,81 +6217,708 @@ def preview_app5_invoice(req: App5InvoiceCreate):
     return HTMLResponse(_app5_print_html(fake, company, req.copy_type or "buyer"))
 
 
-def _build_app5_ca_rows(month: Optional[str] = "all"):
+def _app5_month_label(m: Optional[str]) -> str:
+    ms = (m or "all").strip()
+    if not ms or ms == "all":
+        return "All Months"
+    try:
+        return datetime.strptime(ms + "-01", "%Y-%m-%d").strftime("%B %Y")
+    except Exception:
+        return ms
+
+
+def _app5_natural_inv_key(inv: dict):
+    import re
+    no = str(inv.get("invoice_no") or "").strip()
+    dt = str(inv.get("invoice_date") or "")
+    if re.fullmatch(r"\d+", no):
+        return (0, int(no), dt, inv.get("id") or 0)
+    return (1, dt, no.lower(), inv.get("id") or 0)
+
+
+def _extract_app5_ca_record(inv: dict, sr: int) -> dict:
+    import re
+    items = []
+    tot = {}
+    try:
+        items = json.loads(inv.get("items_json") or "[]")
+    except Exception:
+        pass
+    try:
+        tot = json.loads(inv.get("totals_json") or "{}")
+    except Exception:
+        pass
+
+    b_dir = (inv.get("bill_direction") or "sell").strip().lower()
+    inv_type = (inv.get("invoice_type") or "gst").strip().lower()
+    hsn_raw = str((items[0].get("hsn") if items else "") or ("9988" if inv_type == "job_work" else "71023900")).strip()
+    hsn_clean = re.sub(r"\s+", "", hsn_raw) or "71023900"
+    is_jobwork = (hsn_clean.startswith("9988") or inv_type == "job_work" or any(str(it.get("unit") or "").upper() == "NOS" for it in items))
+    uqc = "NOS" if is_jobwork else "CTS"
+
+    carats = 0.0
+    pcs = 0
+    for it in items:
+        c_val = float(it.get("carats") or 0)
+        p_val = int(float(it.get("pcs") or it.get("qty") or 0))
+        if is_jobwork:
+            # Older imported job-work bills stored piece count in `carats` when unit is NOS
+            if p_val <= 0 and c_val > 0:
+                p_val = int(round(c_val))
+            pcs += p_val
+        else:
+            carats += c_val
+            pcs += p_val
+    qty_num = float(pcs) if is_jobwork else round(carats, 2)
+
+    taxable = round(float(tot.get("taxable") or 0), 2)
+    cgst = round(float(tot.get("cgst") or 0), 2)
+    sgst = round(float(tot.get("sgst") or 0), 2)
+    igst = round(float(tot.get("igst") or 0), 2)
+    tot_gst = round(cgst + sgst + igst, 2)
+    grand = round(float(tot.get("grand") or (taxable + tot_gst)), 2)
+
+    gstin = str(inv.get("buyer_gstin") or "").strip().upper()
+    pan = gstin[2:12] if len(gstin) == 15 else str(inv.get("buyer_pan") or "").strip().upper()
+    party = str(inv.get("buyer_name") or inv.get("consignee_name") or "").strip()
+    state = str(inv.get("buyer_state") or "").strip()
+    notes = str(inv.get("notes") or "").strip()
+
+    type_label = "JOB WORK" if is_jobwork else ("EXPORT" if inv_type == "export" else inv_type.upper())
+    desc = str((items[0].get("desc") if items else "") or ("DIAMOND JOB WORK" if is_jobwork else "CUT & POLISHED DIAMONDS")).strip()
+
+    return {
+        "sr": sr,
+        "id": inv.get("id"),
+        "direction": "purchase" if b_dir == "purchase" else "sell",
+        "doc_type": type_label,
+        "invoice_no": str(inv.get("invoice_no") or "").strip(),
+        "date": str(inv.get("invoice_date") or "").strip(),
+        "party": party,
+        "gstin": gstin,
+        "pan": pan,
+        "state": state,
+        "hsn": hsn_clean,
+        "desc": desc,
+        "uqc": uqc,
+        "qty": qty_num,
+        "carats": round(carats, 2),
+        "pcs": pcs,
+        "taxable": taxable,
+        "cgst": cgst,
+        "sgst": sgst,
+        "igst": igst,
+        "tot_gst": tot_gst,
+        "grand": grand,
+        "notes": notes,
+    }
+
+
+def _build_app5_ca_workbook_data(month: Optional[str] = "all") -> dict:
     _app5_ensure_tables()
     conn = get_db()
     cur = conn.cursor()
     m = (month or "all").strip()
     if m and m != "all":
-        cur.execute("SELECT * FROM app5_invoices WHERE invoice_date LIKE ? AND COALESCE(invoice_type,'gst') NOT IN ('challan','proforma') ORDER BY invoice_date ASC, id ASC", (f"{m}%",))
+        cur.execute("SELECT * FROM app5_invoices WHERE invoice_date LIKE ? ORDER BY invoice_date ASC, id ASC", (f"{m}%",))
     else:
-        cur.execute("SELECT * FROM app5_invoices WHERE COALESCE(invoice_type,'gst') NOT IN ('challan','proforma') ORDER BY invoice_date ASC, id ASC")
-    rows = [dict(r) for r in cur.fetchall()]
+        cur.execute("SELECT * FROM app5_invoices ORDER BY invoice_date ASC, id ASC")
+    all_raw = [dict(r) for r in cur.fetchall()]
     conn.close()
 
-    header = ["Sr", "Sell/Purchase", "Doc Type", "Invoice No", "Date", "Party / Supplier Name", "GSTIN", "State", "HSN", "Carats", "Taxable Value", "CGST", "SGST", "IGST", "Grand Total"]
-    data_rows = [header]
-    sell_tot = 0.0
-    pur_tot = 0.0
-    sell_cnt = 0
-    pur_cnt = 0
-    tot_taxable = 0.0
-    tot_cgst = 0.0
-    tot_sgst = 0.0
-    tot_igst = 0.0
-
-    for idx, inv in enumerate(rows, 1):
-        b_dir = (inv.get("bill_direction") or "sell").lower()
-        dir_label = "PURCHASE (ખરીદી)" if b_dir == "purchase" else "SELL (વેચાણ)"
-        items = []
-        tot = {}
-        try:
-            items = json.loads(inv.get("items_json") or "[]")
-        except Exception:
-            pass
-        try:
-            tot = json.loads(inv.get("totals_json") or "{}")
-        except Exception:
-            pass
-        carats = round(sum(float(it.get("carats") or 0) for it in items), 2)
-        hsn = items[0].get("hsn") if items else "71023900"
-        taxable = round(float(tot.get("taxable") or 0), 2)
-        cgst = round(float(tot.get("cgst") or 0), 2)
-        sgst = round(float(tot.get("sgst") or 0), 2)
-        igst = round(float(tot.get("igst") or 0), 2)
-        grand = round(float(tot.get("grand") or 0), 2)
-        party = inv.get("buyer_name") or inv.get("consignee_name") or ""
-
-        if b_dir == "purchase":
-            pur_cnt += 1
-            pur_tot += grand
+    sell_raw, pur_raw, chal_raw = [], [], []
+    for inv in all_raw:
+        it = (inv.get("invoice_type") or "gst").strip().lower()
+        bd = (inv.get("bill_direction") or "sell").strip().lower()
+        if it in ("challan", "proforma"):
+            chal_raw.append(inv)
+        elif bd == "purchase":
+            pur_raw.append(inv)
         else:
-            sell_cnt += 1
-            sell_tot += grand
-        tot_taxable += taxable
-        tot_cgst += cgst
-        tot_sgst += sgst
-        tot_igst += igst
+            sell_raw.append(inv)
 
-        data_rows.append([
-            idx, dir_label, (inv.get("invoice_type") or "gst").upper(), inv.get("invoice_no") or "",
-            inv.get("invoice_date") or "", party, inv.get("buyer_gstin") or "", inv.get("buyer_state") or "",
-            hsn, carats, taxable, cgst, sgst, igst, grand
-        ])
+    sell_raw.sort(key=_app5_natural_inv_key)
+    pur_raw.sort(key=_app5_natural_inv_key)
+    chal_raw.sort(key=_app5_natural_inv_key)
 
-    data_rows.append([
-        "TOTAL", f"Sell:{sell_cnt} | Pur:{pur_cnt}", "", "", "",
-        f"Sell ₹{sell_tot:,.2f} | Pur ₹{pur_tot:,.2f}", "", "", "", "",
-        round(tot_taxable, 2), round(tot_cgst, 2), round(tot_sgst, 2), round(tot_igst, 2),
-        round(sell_tot + pur_tot, 2)
-    ])
-    return data_rows, {
-        "month": m, "total_bills": len(rows),
-        "sell_count": sell_cnt, "purchase_count": pur_cnt,
-        "sell_total": round(sell_tot, 2), "purchase_total": round(pur_tot, 2),
-        "tot_taxable": round(tot_taxable, 2),
-        "tot_gst": round(tot_cgst + tot_sgst + tot_igst, 2),
+    sell_rows = [_extract_app5_ca_record(r, i) for i, r in enumerate(sell_raw, 1)]
+    pur_rows = [_extract_app5_ca_record(r, i) for i, r in enumerate(pur_raw, 1)]
+    chal_rows = [_extract_app5_ca_record(r, i) for i, r in enumerate(chal_raw, 1)]
+
+    def _agg(recs):
+        return {
+            "count": len(recs),
+            "taxable": round(sum(r["taxable"] for r in recs), 2),
+            "cgst": round(sum(r["cgst"] for r in recs), 2),
+            "sgst": round(sum(r["sgst"] for r in recs), 2),
+            "igst": round(sum(r["igst"] for r in recs), 2),
+            "gst": round(sum(r["tot_gst"] for r in recs), 2),
+            "grand": round(sum(r["grand"] for r in recs), 2),
+            "carats": round(sum(r["carats"] for r in recs), 2),
+            "pcs": sum(r["pcs"] for r in recs),
+        }
+
+    s_agg = _agg(sell_rows)
+    p_agg = _agg(pur_rows)
+
+    # HSN / SAC Summary (GSTR-1 Table 12 style)
+    hsn_map = {}
+    for dir_label, recs in (("SALES", sell_rows), ("PURCHASE", pur_rows)):
+        for r in recs:
+            key = (dir_label, r["hsn"], r["uqc"])
+            if key not in hsn_map:
+                hsn_map[key] = {
+                    "direction": dir_label, "hsn": r["hsn"], "uqc": r["uqc"],
+                    "desc": r["desc"], "bills": 0, "qty": 0.0,
+                    "taxable": 0.0, "cgst": 0.0, "sgst": 0.0, "igst": 0.0, "gst": 0.0, "grand": 0.0,
+                }
+            e = hsn_map[key]
+            e["bills"] += 1
+            e["qty"] = round(e["qty"] + r["qty"], 2)
+            e["taxable"] = round(e["taxable"] + r["taxable"], 2)
+            e["cgst"] = round(e["cgst"] + r["cgst"], 2)
+            e["sgst"] = round(e["sgst"] + r["sgst"], 2)
+            e["igst"] = round(e["igst"] + r["igst"], 2)
+            e["gst"] = round(e["gst"] + r["tot_gst"], 2)
+            e["grand"] = round(e["grand"] + r["grand"], 2)
+    hsn_rows = sorted(hsn_map.values(), key=lambda x: (0 if x["direction"] == "SALES" else 1, x["hsn"]))
+
+    # Party-Wise Summary
+    party_map = {}
+    for dir_label, recs in (("SALES", sell_rows), ("PURCHASE", pur_rows)):
+        for r in recs:
+            key = (dir_label, r["party"], r["gstin"])
+            if key not in party_map:
+                party_map[key] = {
+                    "direction": dir_label, "party": r["party"], "gstin": r["gstin"],
+                    "state": r["state"], "bills": 0, "taxable": 0.0, "gst": 0.0, "grand": 0.0,
+                }
+            e = party_map[key]
+            e["bills"] += 1
+            e["taxable"] = round(e["taxable"] + r["taxable"], 2)
+            e["gst"] = round(e["gst"] + r["tot_gst"], 2)
+            e["grand"] = round(e["grand"] + r["grand"], 2)
+    party_rows = sorted(party_map.values(), key=lambda x: (0 if x["direction"] == "SALES" else 1, -x["grand"]))
+
+    net_cgst = round(s_agg["cgst"] - p_agg["cgst"], 2)
+    net_sgst = round(s_agg["sgst"] - p_agg["sgst"], 2)
+    net_igst = round(s_agg["igst"] - p_agg["igst"], 2)
+    net_gst = round(s_agg["gst"] - p_agg["gst"], 2)
+
+    stats = {
+        "month": m or "all",
+        "month_label": _app5_month_label(m),
+        "total_bills": s_agg["count"] + p_agg["count"],
+        "sell_count": s_agg["count"],
+        "purchase_count": p_agg["count"],
+        "challan_count": len(chal_rows),
+        "sell_taxable": s_agg["taxable"],
+        "sell_cgst": s_agg["cgst"],
+        "sell_sgst": s_agg["sgst"],
+        "sell_igst": s_agg["igst"],
+        "sell_gst": s_agg["gst"],
+        "sell_total": s_agg["grand"],
+        "sell_carats": s_agg["carats"],
+        "sell_pcs": s_agg["pcs"],
+        "pur_taxable": p_agg["taxable"],
+        "pur_cgst": p_agg["cgst"],
+        "pur_sgst": p_agg["sgst"],
+        "pur_igst": p_agg["igst"],
+        "pur_gst": p_agg["gst"],
+        "pur_total": p_agg["grand"],
+        "purchase_total": p_agg["grand"],
+        "pur_carats": p_agg["carats"],
+        "pur_pcs": p_agg["pcs"],
+        "net_cgst": net_cgst,
+        "net_sgst": net_sgst,
+        "net_igst": net_igst,
+        "net_gst_payable": net_gst,
+        "tot_taxable": round(s_agg["taxable"] + p_agg["taxable"], 2),
+        "tot_gst": s_agg["gst"],
     }
+    return {
+        "month": m or "all",
+        "month_label": stats["month_label"],
+        "sell_rows": sell_rows,
+        "pur_rows": pur_rows,
+        "chal_rows": chal_rows,
+        "hsn_rows": hsn_rows,
+        "party_rows": party_rows,
+        "stats": stats,
+    }
+
+
+def _build_app5_ca_rows(month: Optional[str] = "all"):
+    wb_data = _build_app5_ca_workbook_data(month)
+    header = ["Sr", "Sell/Purchase", "Doc Type", "Invoice No", "Date", "Party / Supplier Name", "GSTIN", "PAN", "State", "HSN", "UQC", "Qty/Ct", "Taxable Value", "CGST", "SGST", "IGST", "Total GST", "Grand Total"]
+    data_rows = [header]
+    sr = 1
+    for r in wb_data["sell_rows"] + wb_data["pur_rows"]:
+        dir_label = "PURCHASE (ખરીદી)" if r["direction"] == "purchase" else "SELL (વેચાણ)"
+        data_rows.append([
+            sr, dir_label, r["doc_type"], r["invoice_no"], r["date"],
+            r["party"], r["gstin"], r["pan"], r["state"], r["hsn"], r["uqc"],
+            r["qty"], r["taxable"], r["cgst"], r["sgst"], r["igst"], r["tot_gst"], r["grand"],
+        ])
+        sr += 1
+    st = wb_data["stats"]
+    data_rows.append([
+        "TOTAL", f"Sell:{st['sell_count']} | Pur:{st['purchase_count']}", "", "", "",
+        f"Sell ₹{st['sell_total']:,.2f} | Pur ₹{st['pur_total']:,.2f}", "", "", "", "", "", "",
+        round(st["sell_taxable"] + st["pur_taxable"], 2),
+        round(st["sell_cgst"] + st["pur_cgst"], 2),
+        round(st["sell_sgst"] + st["pur_sgst"], 2),
+        round(st["sell_igst"] + st["pur_igst"], 2),
+        round(st["sell_gst"] + st["pur_gst"], 2),
+        round(st["sell_total"] + st["pur_total"], 2),
+    ])
+    return data_rows, st
+
+
+def _build_app5_ca_xlsx_bytes(month: Optional[str] = "all"):
+    import io
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+
+    data = _build_app5_ca_workbook_data(month)
+    st = data["stats"]
+    m_lbl = data["month_label"]
+    gen_on = datetime.now().strftime("%d-%b-%Y %I:%M %p")
+
+    wb = openpyxl.Workbook()
+    # Common styles
+    thin_gray = Side(style="thin", color="CBD5E1")
+    thin_dark = Side(style="thin", color="334155")
+    double_dark = Side(style="double", color="0F172A")
+    border_cell = Border(left=thin_gray, right=thin_gray, top=thin_gray, bottom=thin_gray)
+    border_hdr = Border(left=thin_dark, right=thin_dark, top=thin_dark, bottom=thin_dark)
+    border_tot = Border(left=thin_dark, right=thin_dark, top=thin_dark, bottom=double_dark)
+
+    def _fill(hex_c):
+        return PatternFill(start_color=hex_c, end_color=hex_c, fill_type="solid")
+
+    def _font(size=10, bold=False, color="0F172A", italic=False):
+        return Font(name="Calibri", size=size, bold=bold, color=color, italic=italic)
+
+    def _setup_print(ws):
+        ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+        ws.page_setup.paperSize = ws.PAPERSIZE_A4
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        ws.page_margins.left = 0.25
+        ws.page_margins.right = 0.25
+        ws.page_margins.top = 0.35
+        ws.page_margins.bottom = 0.35
+
+    def _build_register_sheet(ws, title_text, subtitle_text, tab_color, banner_hex, sub_hex, hdr_hex, zebra_hex, tot_hex, recs, party_col_title, empty_msg):
+        ws.sheet_properties.tabColor = tab_color
+        headers = [
+            "Sr", "Type", "Invoice / Bill No", "Date", party_col_title,
+            "GSTIN", "PAN", "State", "HSN / SAC", "UQC",
+            "Qty / Carats", "Pcs", "Taxable Value (₹)", "CGST (₹)", "SGST (₹)",
+            "IGST (₹)", "Total GST (₹)", "Grand Total (₹)", "Notes / Lot"
+        ]
+        widths = [5, 11, 16, 13, 30, 19, 13, 20, 11, 6, 13, 8, 17, 13, 13, 13, 14, 17, 28]
+        ncols = len(headers)
+        last_col = get_column_letter(ncols)
+
+        # Row 1: Title Banner
+        ws.merge_cells(f"A1:{last_col}1")
+        c1 = ws["A1"]
+        c1.value = title_text
+        c1.fill = _fill(banner_hex)
+        c1.font = _font(15, True, "FFFFFF")
+        c1.alignment = Alignment(horizontal="left", vertical="center", indent=1)
+        ws.row_dimensions[1].height = 32
+
+        # Row 2: Subtitle Bar
+        ws.merge_cells(f"A2:{last_col}2")
+        c2 = ws["A2"]
+        c2.value = subtitle_text
+        c2.fill = _fill(sub_hex)
+        c2.font = _font(10, True, "FFFFFF")
+        c2.alignment = Alignment(horizontal="left", vertical="center", indent=1)
+        ws.row_dimensions[2].height = 20
+
+        ws.row_dimensions[3].height = 8
+
+        # Row 4: Colorful Header Row
+        for col_i, h in enumerate(headers, 1):
+            cell = ws.cell(row=4, column=col_i, value=h)
+            cell.fill = _fill(hdr_hex)
+            cell.font = _font(10, True, "FFFFFF")
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            cell.border = border_hdr
+        ws.row_dimensions[4].height = 28
+
+        r_idx = 5
+        if not recs:
+            ws.merge_cells(f"A{r_idx}:{last_col}{r_idx}")
+            ce = ws.cell(row=r_idx, column=1, value=empty_msg)
+            ce.fill = _fill(zebra_hex)
+            ce.font = _font(10, False, "64748B", italic=True)
+            ce.alignment = Alignment(horizontal="center", vertical="center")
+            ce.border = border_cell
+            ws.row_dimensions[r_idx].height = 26
+            last_data_row = r_idx
+            r_idx += 1
+        else:
+            for i, rec in enumerate(recs):
+                row_fill = _fill(zebra_hex if i % 2 == 1 else "FFFFFF")
+                vals = [
+                    rec["sr"], rec["doc_type"], rec["invoice_no"], rec["date"], rec["party"],
+                    rec["gstin"], rec["pan"], rec["state"], rec["hsn"], rec["uqc"],
+                    rec["qty"], rec["pcs"] if rec["pcs"] else 0,
+                    rec["taxable"], rec["cgst"], rec["sgst"], rec["igst"],
+                    rec["tot_gst"], rec["grand"], rec["notes"]
+                ]
+                for col_i, v in enumerate(vals, 1):
+                    cell = ws.cell(row=r_idx, column=col_i, value=v)
+                    cell.fill = row_fill
+                    cell.border = border_cell
+                    cell.font = _font(10, False, "0F172A")
+                    if col_i in (1, 2, 3, 4, 7, 9, 10):
+                        cell.alignment = Alignment(horizontal="center", vertical="center")
+                    elif col_i in (11, 12, 13, 14, 15, 16, 17, 18):
+                        cell.alignment = Alignment(horizontal="right", vertical="center")
+                        if col_i == 12:
+                            cell.number_format = "#,##0"
+                        elif col_i == 11:
+                            cell.number_format = "#,##0" if rec["uqc"] == "NOS" else "#,##0.00"
+                        else:
+                            cell.number_format = "#,##0.00"
+                    else:
+                        cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=(col_i in (5, 8, 19)))
+                    if col_i == 2:
+                        if v == "JOB WORK":
+                            cell.fill = _fill("E0E7FF")
+                            cell.font = _font(9, True, "3730A3")
+                        elif v == "EXPORT":
+                            cell.fill = _fill("CCFBF1")
+                            cell.font = _font(9, True, "115E59")
+                        else:
+                            cell.fill = _fill("DBEAFE")
+                            cell.font = _font(9, True, "1E40AF")
+                    if col_i in (3, 18):
+                        cell.font = _font(10, True, "0F172A")
+                ws.row_dimensions[r_idx].height = 22
+                r_idx += 1
+            last_data_row = r_idx - 1
+
+        # Total Row (live SUM formulas!)
+        tot_row = r_idx
+        ws.merge_cells(f"A{tot_row}:J{tot_row}")
+        ct = ws.cell(row=tot_row, column=1, value=f"TOTAL ({len(recs)} Bills)")
+        ct.font = _font(10, True, "0F172A")
+        ct.alignment = Alignment(horizontal="right", vertical="center")
+        for col_i in range(1, ncols + 1):
+            c = ws.cell(row=tot_row, column=col_i)
+            c.fill = _fill(tot_hex)
+            c.border = border_tot
+        for col_i in range(11, 19):
+            cl = get_column_letter(col_i)
+            c = ws.cell(row=tot_row, column=col_i)
+            c.value = f"=SUM({cl}5:{cl}{last_data_row})" if recs else 0
+            c.font = _font(10, True, "0F172A")
+            c.alignment = Alignment(horizontal="right", vertical="center")
+            c.number_format = "#,##0" if col_i == 12 else "#,##0.00"
+        ws.row_dimensions[tot_row].height = 26
+
+        for col_i, w in enumerate(widths, 1):
+            ws.column_dimensions[get_column_letter(col_i)].width = w
+        ws.freeze_panes = "A5"
+        ws.auto_filter.ref = f"A4:{last_col}{max(4, last_data_row)}"
+        _setup_print(ws)
+        return last_data_row, tot_row
+
+    # ── Create Tabs: Summary (Tab 1), Sales (Tab 2), Purchase (Tab 3), optional Challan (Tab 4) ──
+    ws_sum = wb.active
+    ws_sum.title = "Summary"
+    ws_sum.sheet_properties.tabColor = "1E3A8A"
+    ws_sum.views.sheetView[0].showGridLines = False
+
+    ws_sales = wb.create_sheet("Sales")
+    ws_pur = wb.create_sheet("Purchase")
+
+    sales_last, sales_tot_r = _build_register_sheet(
+        ws_sales,
+        f"OUTWARD SUPPLIES — SALES & JOB-WORK REGISTER (વેચાણ ખાતાવહી)",
+        f"KRISHNASHRAY JEWELS  |  GSTIN: 24AILPD6947Q1ZL  |  Period: {m_lbl}  |  Bills: {st['sell_count']}  |  Generated: {gen_on}",
+        "059669", "065F46", "047857", "059669", "F0FDF4", "A7F3D0",
+        data["sell_rows"], "Buyer / Party Name",
+        f"No Sales / Job-Work bills recorded for {m_lbl}."
+    )
+    pur_last, pur_tot_r = _build_register_sheet(
+        ws_pur,
+        f"INWARD SUPPLIES — PURCHASE / ITC REGISTER (ખરીદી ખાતાવહી)",
+        f"KRISHNASHRAY JEWELS  |  GSTIN: 24AILPD6947Q1ZL  |  Period: {m_lbl}  |  Bills: {st['purchase_count']}  |  Generated: {gen_on}",
+        "7C3AED", "4C1D95", "5B21B6", "7C3AED", "FAF5FF", "DDD6FE",
+        data["pur_rows"], "Supplier / Seller Name",
+        f"No Purchase bills recorded for {m_lbl}."
+    )
+    if data["chal_rows"]:
+        ws_chal = wb.create_sheet("Challan")
+        _build_register_sheet(
+            ws_chal,
+            f"NON-TAX CHALLAN / PROFORMA (EXCLUDED FROM GST TOTALS)",
+            f"KRISHNASHRAY JEWELS  |  GSTIN: 24AILPD6947Q1ZL  |  Period: {m_lbl}  |  Docs: {st['challan_count']}",
+            "D97706", "92400E", "B45309", "D97706", "FFFBEB", "FDE68A",
+            data["chal_rows"], "Party / Consignee Name",
+            "No Challans recorded."
+        )
+
+    # ── Populate Summary Dashboard Sheet ──
+    ws_sum.merge_cells("A1:J1")
+    ws_sum["A1"].value = "KRISHNASHRAY JEWELS  —  CA GST & TAX AUDIT REPORT"
+    ws_sum["A1"].fill = _fill("0F172A")
+    ws_sum["A1"].font = _font(17, True, "FFFFFF")
+    ws_sum["A1"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
+    ws_sum.row_dimensions[1].height = 36
+
+    ws_sum.merge_cells("A2:J2")
+    ws_sum["A2"].value = f"GSTIN: 24AILPD6947Q1ZL   |   State: Gujarat (Code 24)   |   Period: {m_lbl}   |   Generated: {gen_on}"
+    ws_sum["A2"].fill = _fill("1E3A8A")
+    ws_sum["A2"].font = _font(10, True, "E0F2FE")
+    ws_sum["A2"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
+    ws_sum.row_dimensions[2].height = 22
+    ws_sum.row_dimensions[3].height = 10
+
+    # KPI Cards (Row 4 labels, Row 5 values)
+    net_lbl = "NET GST PAYABLE" if st["net_gst_payable"] >= 0 else "NET ITC CREDIT"
+    kpis = [
+        ("A", "B", "TOTAL SALES (વેચાણ)", f"='Sales'!R{sales_tot_r}", "059669", "ECFDF5", "065F46"),
+        ("C", "D", "TOTAL PURCHASE (ખરીદી)", f"='Purchase'!R{pur_tot_r}", "7C3AED", "F3E8FF", "4C1D95"),
+        ("E", "F", "OUTPUT GST (COLLECTED)", f"='Sales'!Q{sales_tot_r}", "0F766E", "CCFBF1", "115E59"),
+        ("G", "H", "INPUT GST CREDIT (ITC)", f"='Purchase'!Q{pur_tot_r}", "2563EB", "DBEAFE", "1E3A8A"),
+        ("I", "J", net_lbl, f"='Sales'!Q{sales_tot_r}-'Purchase'!Q{pur_tot_r}", "D97706" if st["net_gst_payable"] >= 0 else "059669", "FEF3C7" if st["net_gst_payable"] >= 0 else "D1FAE5", "92400E" if st["net_gst_payable"] >= 0 else "065F46"),
+    ]
+    ws_sum.row_dimensions[4].height = 22
+    ws_sum.row_dimensions[5].height = 30
+    for c_start, c_end, lbl, formula, hdr_c, bg_c, txt_c in kpis:
+        ws_sum.merge_cells(f"{c_start}4:{c_end}4")
+        ws_sum.merge_cells(f"{c_start}5:{c_end}5")
+        cl = ws_sum[f"{c_start}4"]
+        cl.value = lbl
+        cl.fill = _fill(hdr_c)
+        cl.font = _font(9, True, "FFFFFF")
+        cl.alignment = Alignment(horizontal="center", vertical="center")
+        cv = ws_sum[f"{c_start}5"]
+        cv.value = formula
+        cv.fill = _fill(bg_c)
+        cv.font = _font(14, True, txt_c)
+        cv.alignment = Alignment(horizontal="center", vertical="center")
+        cv.number_format = "₹#,##0.00"
+        for rn in (4, 5):
+            ws_sum[f"{c_start}{rn}"].border = border_hdr
+            ws_sum[f"{c_end}{rn}"].border = border_hdr
+
+    ws_sum.row_dimensions[6].height = 12
+
+    # Section 1: Monthly Overview Table
+    ws_sum.merge_cells("A7:J7")
+    s1 = ws_sum["A7"]
+    s1.value = "  1. MONTHLY GST OVERVIEW — SALES vs PURCHASE (LIVE LINKED TO SEPARATE SHEETS)"
+    s1.fill = _fill("312E81")
+    s1.font = _font(11, True, "FFFFFF")
+    s1.alignment = Alignment(horizontal="left", vertical="center")
+    ws_sum.row_dimensions[7].height = 24
+
+    ov_hdr = ["Particulars (વિગત)", "Sheet Tab", "Bills", "Taxable Value (₹)", "CGST (₹)", "SGST (₹)", "IGST (₹)", "Total GST (₹)", "Grand Total (₹)", "Status"]
+    for i, h in enumerate(ov_hdr, 1):
+        c = ws_sum.cell(row=8, column=i, value=h)
+        c.fill = _fill("1E40AF")
+        c.font = _font(10, True, "FFFFFF")
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = border_hdr
+    ws_sum.row_dimensions[8].height = 24
+
+    ov_rows = [
+        ("Outward Supplies — SALES & Job-Work (વેચાણ)", "Sales", st["sell_count"],
+         f"='Sales'!M{sales_tot_r}", f"='Sales'!N{sales_tot_r}", f"='Sales'!O{sales_tot_r}",
+         f"='Sales'!P{sales_tot_r}", f"='Sales'!Q{sales_tot_r}", f"='Sales'!R{sales_tot_r}",
+         "Output Tax", "ECFDF5"),
+        ("Inward Supplies — PURCHASE / ITC (ખરીદી)", "Purchase", st["purchase_count"],
+         f"='Purchase'!M{pur_tot_r}", f"='Purchase'!N{pur_tot_r}", f"='Purchase'!O{pur_tot_r}",
+         f"='Purchase'!P{pur_tot_r}", f"='Purchase'!Q{pur_tot_r}", f"='Purchase'!R{pur_tot_r}",
+         "Input Credit (ITC)", "F3E8FF"),
+        ("NET GST PAYABLE / (CREDIT AVAILABLE)", "-", st["total_bills"],
+         "=D9-D10", "=E9-E10", "=F9-F10", "=G9-G10", "=H9-H10", "=I9-I10",
+         "Payable" if st["net_gst_payable"] >= 0 else "Credit", "FEF3C7"),
+    ]
+    for r_off, row_t in enumerate(ov_rows):
+        rn = 9 + r_off
+        bg = row_t[-1]
+        is_net = (r_off == 2)
+        for col_i, val in enumerate(row_t[:-1], 1):
+            c = ws_sum.cell(row=rn, column=col_i, value=val)
+            c.fill = _fill(bg)
+            c.border = border_tot if is_net else border_cell
+            c.font = _font(10, True if (is_net or col_i in (1, 8, 9)) else False, "0F172A")
+            if col_i in (4, 5, 6, 7, 8, 9):
+                c.alignment = Alignment(horizontal="right", vertical="center")
+                c.number_format = "#,##0.00"
+            elif col_i in (2, 3, 10):
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                c.alignment = Alignment(horizontal="left", vertical="center")
+        ws_sum.row_dimensions[rn].height = 24 if is_net else 22
+
+    # Section 2: HSN / SAC Summary (GSTR-1 Table 12)
+    cur_r = 13
+    ws_sum.merge_cells(f"A{cur_r}:J{cur_r}")
+    s2 = ws_sum[f"A{cur_r}"]
+    s2.value = "  2. HSN / SAC SUMMARY (GSTR-1 TABLE 12 READY)"
+    s2.fill = _fill("0F766E")
+    s2.font = _font(11, True, "FFFFFF")
+    s2.alignment = Alignment(horizontal="left", vertical="center")
+    ws_sum.row_dimensions[cur_r].height = 24
+    cur_r += 1
+
+    hsn_hdr = ["Direction", "HSN / SAC", "Description", "UQC", "Bills", "Qty / Ct", "Taxable (₹)", "CGST + SGST (₹)", "IGST (₹)", "Total GST (₹)"]
+    for i, h in enumerate(hsn_hdr, 1):
+        c = ws_sum.cell(row=cur_r, column=i, value=h)
+        c.fill = _fill("115E59")
+        c.font = _font(10, True, "FFFFFF")
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = border_hdr
+    ws_sum.row_dimensions[cur_r].height = 24
+    cur_r += 1
+
+    if not data["hsn_rows"]:
+        ws_sum.merge_cells(f"A{cur_r}:J{cur_r}")
+        ws_sum[f"A{cur_r}"].value = "No HSN records for this period."
+        ws_sum[f"A{cur_r}"].fill = _fill("F8FAFC")
+        ws_sum[f"A{cur_r}"].font = _font(10, False, "64748B", italic=True)
+        ws_sum[f"A{cur_r}"].alignment = Alignment(horizontal="center", vertical="center")
+        ws_sum[f"A{cur_r}"].border = border_cell
+        cur_r += 1
+    else:
+        for idx, hr in enumerate(data["hsn_rows"]):
+            bg = "F0FDFA" if hr["direction"] == "SALES" else "FAF5FF"
+            vals = [hr["direction"], hr["hsn"], hr["desc"], hr["uqc"], hr["bills"], hr["qty"],
+                    hr["taxable"], round(hr["cgst"] + hr["sgst"], 2), hr["igst"], hr["gst"]]
+            for i, v in enumerate(vals, 1):
+                c = ws_sum.cell(row=cur_r, column=i, value=v)
+                c.fill = _fill(bg)
+                c.border = border_cell
+                c.font = _font(10, i in (1, 2), "065F46" if (i == 1 and v == "SALES") else ("5B21B6" if (i == 1 and v == "PURCHASE") else "0F172A"))
+                if i in (6, 7, 8, 9, 10):
+                    c.alignment = Alignment(horizontal="right", vertical="center")
+                    c.number_format = "#,##0" if (i == 6 and hr["uqc"] == "NOS") else "#,##0.00"
+                elif i in (1, 2, 4, 5):
+                    c.alignment = Alignment(horizontal="center", vertical="center")
+                else:
+                    c.alignment = Alignment(horizontal="left", vertical="center")
+            ws_sum.row_dimensions[cur_r].height = 21
+            cur_r += 1
+
+    # Section 3: Party-Wise Summary
+    cur_r += 1
+    ws_sum.merge_cells(f"A{cur_r}:J{cur_r}")
+    s3 = ws_sum[f"A{cur_r}"]
+    s3.value = "  3. PARTY-WISE / SUPPLIER-WISE SUMMARY"
+    s3.fill = _fill("4338CA")
+    s3.font = _font(11, True, "FFFFFF")
+    s3.alignment = Alignment(horizontal="left", vertical="center")
+    ws_sum.row_dimensions[cur_r].height = 24
+    cur_r += 1
+
+    pt_hdr = ["Direction", "Party / Supplier Name", "GSTIN", "State", "Bills", "Taxable (₹)", "Total GST (₹)", "Grand Total (₹)", "", ""]
+    ws_sum.merge_cells(f"H{cur_r}:J{cur_r}")
+    for i in range(1, 11):
+        c = ws_sum.cell(row=cur_r, column=i)
+        c.fill = _fill("3730A3")
+        c.font = _font(10, True, "FFFFFF")
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = border_hdr
+    for i, h in enumerate(pt_hdr[:8], 1):
+        ws_sum.cell(row=cur_r, column=i, value=h)
+    ws_sum.row_dimensions[cur_r].height = 24
+    cur_r += 1
+
+    for pr in data["party_rows"]:
+        ws_sum.merge_cells(f"H{cur_r}:J{cur_r}")
+        bg = "ECFDF5" if pr["direction"] == "SALES" else "F3E8FF"
+        vals = [pr["direction"], pr["party"], pr["gstin"], pr["state"], pr["bills"], pr["taxable"], pr["gst"], pr["grand"]]
+        for i in range(1, 11):
+            c = ws_sum.cell(row=cur_r, column=i)
+            c.fill = _fill(bg)
+            c.border = border_cell
+        for i, v in enumerate(vals, 1):
+            c = ws_sum.cell(row=cur_r, column=i, value=v)
+            c.font = _font(10, i in (1, 8), "065F46" if (i == 1 and v == "SALES") else ("5B21B6" if (i == 1 and v == "PURCHASE") else "0F172A"))
+            if i in (6, 7, 8):
+                c.alignment = Alignment(horizontal="right", vertical="center")
+                c.number_format = "#,##0.00"
+            elif i in (1, 3, 5):
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                c.alignment = Alignment(horizontal="left", vertical="center")
+        ws_sum.row_dimensions[cur_r].height = 21
+        cur_r += 1
+
+    # Section 4: Notes for CA
+    cur_r += 1
+    notes_list = [
+        f"• Separate Tabs Included: 'Summary' (Dashboard)  |  'Sales' ({st['sell_count']} outward bills)  |  'Purchase' ({st['purchase_count']} inward ITC bills)" + (f"  |  'Challan' ({st['challan_count']} non-tax docs)" if st['challan_count'] else ""),
+        "• Non-tax Challans / Proforma invoices are strictly excluded from all GST totals above.",
+        "• HSN 9988 (Diamond Job-Work) uses UQC = NOS (pieces); HSN 7102xxxx (Diamonds) uses UQC = CTS (carats).",
+        "• Prepared automatically by Krishnashray Jewels ERP (App 5 · GST & Export Module). All formulas are live.",
+    ]
+    for nl in notes_list:
+        ws_sum.merge_cells(f"A{cur_r}:J{cur_r}")
+        cn = ws_sum[f"A{cur_r}"]
+        cn.value = nl
+        cn.fill = _fill("F1F5F9")
+        cn.font = _font(9, False, "334155")
+        cn.alignment = Alignment(horizontal="left", vertical="center", indent=1)
+        ws_sum.row_dimensions[cur_r].height = 18
+        cur_r += 1
+
+    sum_widths = [18, 28, 20, 18, 12, 16, 16, 16, 18, 15]
+    for col_i, w in enumerate(sum_widths, 1):
+        ws_sum.column_dimensions[get_column_letter(col_i)].width = w
+    _setup_print(ws_sum)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    safe_m = (month or "all").strip().replace(" ", "_")
+    fname = f"Krishnashray_Jewels_CA_GST_{safe_m}.xlsx"
+    return buf.getvalue(), fname, st
+
+
+@router.get("/api/app5/ca_months")
+def get_app5_ca_months():
+    _app5_ensure_tables()
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT DISTINCT substr(invoice_date, 1, 7) AS m FROM app5_invoices WHERE invoice_date IS NOT NULL AND length(invoice_date) >= 7 ORDER BY m DESC")
+    db_months = [r[0] for r in cur.fetchall() if r[0]]
+    conn.close()
+    cur_m = datetime.now().strftime("%Y-%m")
+    seen = []
+    for m in [cur_m] + db_months:
+        if m and m not in seen:
+            seen.append(m)
+    seen.sort(reverse=True)
+    return {
+        "months": [{"value": m, "label": f"{_app5_month_label(m)} ({m})"} for m in seen],
+        "default": db_months[0] if db_months else cur_m,
+    }
+
+
+@router.get("/api/app5/ca_export_xlsx")
+def export_app5_ca_xlsx(month: Optional[str] = "all"):
+    import io
+    from fastapi.responses import StreamingResponse
+    xlsx_bytes, fname, _ = _build_app5_ca_xlsx_bytes(month)
+    return StreamingResponse(
+        io.BytesIO(xlsx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={fname}"}
+    )
 
 
 @router.get("/api/app5/ca_export_csv")
@@ -6314,67 +6941,265 @@ def export_app5_ca_csv(month: Optional[str] = "all"):
 @router.post("/api/app5/ca_sheet_export")
 def export_app5_ca_google_sheet(month: Optional[str] = "all"):
     import requests as _req
-    data_rows, stats = _build_app5_ca_rows(month)
+    data = _build_app5_ca_workbook_data(month)
+    st = data["stats"]
+    m_lbl = data["month_label"]
+    gen_on = datetime.now().strftime("%d-%b-%Y %I:%M %p")
     ck = (os.getenv("COMPOSIO_API_KEY") or "").strip()
-    m_lbl = "All Months" if (not month or month == "all") else month
-    sheet_title = f"Krishnashray_Jewels_CA_GST_{m_lbl}_{datetime.now().strftime('%d%b')}"
+    safe_m_title = m_lbl.replace(" ", "_")
+    sheet_title = f"Krishnashray_Jewels_CA_GST_{safe_m_title}_{datetime.now().strftime('%d%b')}"
+
+    def _build_sheet_values(recs, title_txt, sub_txt, party_hdr, empty_txt):
+        hdr = [
+            "Sr", "Type", "Invoice / Bill No", "Date", party_hdr,
+            "GSTIN", "PAN", "State", "HSN/SAC", "UQC",
+            "Qty / Carats", "Pcs", "Taxable Value (₹)", "CGST (₹)", "SGST (₹)",
+            "IGST (₹)", "Total GST (₹)", "Grand Total (₹)", "Notes / Lot"
+        ]
+        vals = [
+            [title_txt],
+            [sub_txt],
+            [""],
+            hdr,
+        ]
+        if not recs:
+            vals.append([empty_txt])
+            last_data_r = 5
+            tot_r = 6
+            vals.append(["TOTAL (0 Bills)", "", "", "", "", "", "", "", "", "", 0, 0, 0, 0, 0, 0, 0, 0, ""])
+        else:
+            for r in recs:
+                vals.append([
+                    r["sr"], r["doc_type"], f"'{r['invoice_no']}" if r["invoice_no"].isdigit() and r["invoice_no"].startswith("0") else r["invoice_no"],
+                    r["date"], r["party"], r["gstin"], r["pan"], r["state"], r["hsn"], r["uqc"],
+                    r["qty"], r["pcs"], r["taxable"], r["cgst"], r["sgst"], r["igst"], r["tot_gst"], r["grand"], r["notes"]
+                ])
+            last_data_r = 4 + len(recs)
+            tot_r = last_data_r + 1
+            vals.append([
+                f"TOTAL ({len(recs)} Bills)", "", "", "", "", "", "", "", "", "",
+                f"=SUM(K5:K{last_data_r})", f"=SUM(L5:L{last_data_r})",
+                f"=SUM(M5:M{last_data_r})", f"=SUM(N5:N{last_data_r})",
+                f"=SUM(O5:O{last_data_r})", f"=SUM(P5:P{last_data_r})",
+                f"=SUM(Q5:Q{last_data_r})", f"=SUM(R5:R{last_data_r})", ""
+            ])
+        return vals, last_data_r, tot_r
+
+    sales_vals, sales_last_r, sales_tot_r = _build_sheet_values(
+        data["sell_rows"],
+        f"OUTWARD SUPPLIES — SALES & JOB-WORK REGISTER (વેચાણ ખાતાવહી) — {m_lbl}",
+        f"KRISHNASHRAY JEWELS | GSTIN: 24AILPD6947Q1ZL | Period: {m_lbl} | Bills: {st['sell_count']} | Generated: {gen_on}",
+        "Buyer / Party Name",
+        f"No Sales / Job-Work bills recorded for {m_lbl}."
+    )
+    pur_vals, pur_last_r, pur_tot_r = _build_sheet_values(
+        data["pur_rows"],
+        f"INWARD SUPPLIES — PURCHASE / ITC REGISTER (ખરીદી ખાતાવહી) — {m_lbl}",
+        f"KRISHNASHRAY JEWELS | GSTIN: 24AILPD6947Q1ZL | Period: {m_lbl} | Bills: {st['purchase_count']} | Generated: {gen_on}",
+        "Supplier / Seller Name",
+        f"No Purchase bills recorded for {m_lbl}."
+    )
+    chal_vals, chal_last_r, chal_tot_r = _build_sheet_values(
+        data["chal_rows"],
+        f"NON-TAX CHALLAN / PROFORMA (EXCLUDED FROM GST TOTALS) — {m_lbl}",
+        f"KRISHNASHRAY JEWELS | GSTIN: 24AILPD6947Q1ZL | Period: {m_lbl} | Docs: {st['challan_count']}",
+        "Party / Consignee Name",
+        "No Challans recorded."
+    )
+
+    # Summary dashboard values with live formulas referencing 'Sales' & 'Purchase' tabs
+    net_lbl = "PAYABLE" if st["net_gst_payable"] >= 0 else "ITC CREDIT"
+    sum_vals = [
+        ["KRISHNASHRAY JEWELS — CA GST & TAX SUMMARY REPORT"],
+        [f"GSTIN: 24AILPD6947Q1ZL  |  State: Gujarat (Code 24)  |  Period: {m_lbl}  |  Generated: {gen_on}"],
+        [""],
+        ["1. MONTHLY OVERVIEW — SALES vs PURCHASE (LIVE LINKED TABS)"],
+        ["Particulars (વિગત)", "Tab Name", "Bills", "Taxable Value (₹)", "CGST (₹)", "SGST (₹)", "IGST (₹)", "Total GST (₹)", "Grand Total (₹)", "Type"],
+        ["Outward Supplies — SALES & Job-Work (વેચાણ)", "Sales", st["sell_count"],
+         f"='Sales'!M{sales_tot_r}", f"='Sales'!N{sales_tot_r}", f"='Sales'!O{sales_tot_r}",
+         f"='Sales'!P{sales_tot_r}", f"='Sales'!Q{sales_tot_r}", f"='Sales'!R{sales_tot_r}", "Output Tax"],
+        ["Inward Supplies — PURCHASE / ITC (ખરીદી)", "Purchase", st["purchase_count"],
+         f"='Purchase'!M{pur_tot_r}", f"='Purchase'!N{pur_tot_r}", f"='Purchase'!O{pur_tot_r}",
+         f"='Purchase'!P{pur_tot_r}", f"='Purchase'!Q{pur_tot_r}", f"='Purchase'!R{pur_tot_r}", "Input ITC"],
+        ["NET GST PAYABLE / (ITC CREDIT)", "-", st["total_bills"],
+         "=D6-D7", "=E6-E7", "=F6-F7", "=G6-G7", "=H6-H7", "=I6-I7", net_lbl],
+        [""],
+        ["2. HSN / SAC SUMMARY (GSTR-1 TABLE 12 READY)"],
+        ["Direction", "HSN / SAC", "Description", "UQC", "Bills", "Qty / Ct", "Taxable (₹)", "CGST + SGST (₹)", "IGST (₹)", "Total GST (₹)"],
+    ]
+    hsn_hdr_r = 11
+    for hr in data["hsn_rows"]:
+        sum_vals.append([
+            hr["direction"], hr["hsn"], hr["desc"], hr["uqc"], hr["bills"], hr["qty"],
+            hr["taxable"], round(hr["cgst"] + hr["sgst"], 2), hr["igst"], hr["gst"]
+        ])
+    if not data["hsn_rows"]:
+        sum_vals.append(["No HSN records for this period."])
+
+    sum_vals.append([""])
+    party_sec_r = len(sum_vals) + 1
+    sum_vals.append(["3. PARTY-WISE / SUPPLIER-WISE SUMMARY"])
+    party_hdr_r = len(sum_vals) + 1
+    sum_vals.append(["Direction", "Party / Supplier Name", "GSTIN", "State", "Bills", "Taxable (₹)", "Total GST (₹)", "Grand Total (₹)"])
+    for pr in data["party_rows"]:
+        sum_vals.append([pr["direction"], pr["party"], pr["gstin"], pr["state"], pr["bills"], pr["taxable"], pr["gst"], pr["grand"]])
+
+    sum_vals.append([""])
+    sum_vals.append([f"NOTES: Separate 'Sales' ({st['sell_count']} bills) & 'Purchase' ({st['purchase_count']} bills) tabs included. Challans/Proforma excluded from GST totals. HSN 9988 uses UQC=NOS, HSN 7102xxxx uses UQC=CTS."])
 
     sheet_url = None
     sheet_err = None
+    tabs_created = []
     if ck:
         headers = {"x-api-key": ck, "Content-Type": "application/json"}
         uid = "pg-test-ad2fd328-6a25-46b5-a7c9-198945321b4c"
         acc_id = "ca_6J6bZWdkV2KX"
-        try:
-            r1 = _req.post(
-                "https://backend.composio.dev/api/v3/tools/execute/GOOGLESHEETS_CREATE_GOOGLE_SHEET1",
-                headers=headers,
-                json={"connected_account_id": acc_id, "user_id": uid, "arguments": {"title": sheet_title}},
-                timeout=25
-            )
-            if r1.ok:
-                raw_d1 = r1.json().get("data") or {}
-                d1 = raw_d1.get("response_data") or raw_d1
-                sid = d1.get("spreadsheetId") or d1.get("spreadsheet_id")
-                s_name = ((d1.get("sheets") or [{}])[0].get("properties") or {}).get("title") or "Sheet1"
-                if sid:
-                    r2 = _req.post(
-                        "https://backend.composio.dev/api/v3/tools/execute/GOOGLESHEETS_BATCH_UPDATE",
-                        headers=headers,
-                        json={
-                            "connected_account_id": acc_id, "user_id": uid,
-                            "arguments": {
-                                "spreadsheet_id": sid,
-                                "sheet_name": s_name,
-                                "first_cell_location": "A1",
-                                "valueInputOption": "USER_ENTERED",
-                                "values": data_rows,
-                            }
-                        },
-                        timeout=25
-                    )
-                    if not r2.ok:
-                        sheet_err = f"batch_update {r2.status_code}: {r2.text[:200]}"
-                    sheet_url = d1.get("spreadsheetUrl") or f"https://docs.google.com/spreadsheets/d/{sid}/edit"
-            else:
-                sheet_err = f"Sheets API {r1.status_code}"
-        except Exception as ex:
-            sheet_err = str(ex)[:100]
 
+        def _gs_call(slug: str, args: dict, timeout: int = 20):
+            try:
+                rr = _req.post(
+                    f"https://backend.composio.dev/api/v3/tools/execute/{slug}",
+                    headers=headers,
+                    json={"connected_account_id": acc_id, "user_id": uid, "arguments": args},
+                    timeout=timeout,
+                )
+                if rr.ok:
+                    return True, rr.json()
+                return False, f"{slug} {rr.status_code}: {rr.text[:160]}"
+            except Exception as ex:
+                return False, f"{slug}: {str(ex)[:100]}"
+
+        def _fmt_range(sid: str, rng: str, r: float, g: float, b: float, bold: bool = True):
+            _gs_call("GOOGLESHEETS_FORMAT_CELL", {
+                "spreadsheet_id": sid,
+                "range": rng,
+                "bold": bold,
+                "red": round(r, 3),
+                "green": round(g, 3),
+                "blue": round(b, 3),
+            }, timeout=12)
+
+        ok1, d1_raw = _gs_call("GOOGLESHEETS_CREATE_GOOGLE_SHEET1", {"title": sheet_title}, timeout=25)
+        if ok1:
+            raw_d1 = (d1_raw or {}).get("data") or {}
+            d1 = raw_d1.get("response_data") or raw_d1
+            sid = d1.get("spreadsheetId") or d1.get("spreadsheet_id")
+            first_props = ((d1.get("sheets") or [{}])[0].get("properties") or {})
+            first_sheet_id = first_props.get("sheetId", 0)
+            summary_tab = first_props.get("title") or "Sheet1"
+
+            if sid:
+                # 1. Try renaming default Sheet1 -> Summary
+                ok_ren, _ = _gs_call("GOOGLESHEETS_UPDATE_SHEET_PROPERTIES", {
+                    "spreadsheetId": sid, "sheetId": first_sheet_id, "title": "Summary"
+                }, timeout=15)
+                if ok_ren:
+                    summary_tab = "Summary"
+                tabs_created.append(summary_tab)
+
+                # 2. Add separate Sales & Purchase tabs (plus Challan if any)
+                ok_s, _ = _gs_call("GOOGLESHEETS_ADD_SHEET", {"spreadsheetId": sid, "title": "Sales", "forceUnique": False}, timeout=15)
+                if ok_s:
+                    tabs_created.append("Sales")
+                ok_p, _ = _gs_call("GOOGLESHEETS_ADD_SHEET", {"spreadsheetId": sid, "title": "Purchase", "forceUnique": False}, timeout=15)
+                if ok_p:
+                    tabs_created.append("Purchase")
+                ok_c = False
+                if data["chal_rows"]:
+                    ok_c, _ = _gs_call("GOOGLESHEETS_ADD_SHEET", {"spreadsheetId": sid, "title": "Challan", "forceUnique": False}, timeout=15)
+                    if ok_c:
+                        tabs_created.append("Challan")
+
+                # 3. Populate each separate tab cleanly
+                if ok_s:
+                    ok_ws, err_ws = _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
+                        "spreadsheet_id": sid, "sheet_name": "Sales", "first_cell_location": "A1",
+                        "valueInputOption": "USER_ENTERED", "values": sales_vals,
+                    })
+                    if not ok_ws:
+                        sheet_err = err_ws
+                if ok_p:
+                    ok_wp, err_wp = _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
+                        "spreadsheet_id": sid, "sheet_name": "Purchase", "first_cell_location": "A1",
+                        "valueInputOption": "USER_ENTERED", "values": pur_vals,
+                    })
+                    if not ok_wp and not sheet_err:
+                        sheet_err = err_wp
+                if ok_c and data["chal_rows"]:
+                    _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
+                        "spreadsheet_id": sid, "sheet_name": "Challan", "first_cell_location": "A1",
+                        "valueInputOption": "USER_ENTERED", "values": chal_vals,
+                    })
+
+                if ok_s and ok_p:
+                    ok_sum, err_sum = _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
+                        "spreadsheet_id": sid, "sheet_name": summary_tab, "first_cell_location": "A1",
+                        "valueInputOption": "USER_ENTERED", "values": sum_vals,
+                    })
+                    if not ok_sum and not sheet_err:
+                        sheet_err = err_sum
+
+                    # 4. Apply crisp, colorful, high-contrast headings (dark readable text on vibrant jewel pastels!)
+                    # Summary Tab: Royal Blue Banner, Indigo Section, Mint Sales, Lavender Purchase, Gold Net GST, Teal HSN, Sky Party
+                    _fmt_range(sid, f"{summary_tab}!A1:J1", 0.78, 0.87, 0.99, True)
+                    _fmt_range(sid, f"{summary_tab}!A2:J2", 0.88, 0.94, 1.00, True)
+                    _fmt_range(sid, f"{summary_tab}!A4:J4", 0.83, 0.84, 0.99, True)
+                    _fmt_range(sid, f"{summary_tab}!A5:J5", 0.75, 0.82, 0.99, True)
+                    _fmt_range(sid, f"{summary_tab}!A6:J6", 0.82, 0.98, 0.90, False)
+                    _fmt_range(sid, f"{summary_tab}!A7:J7", 0.93, 0.91, 1.00, False)
+                    _fmt_range(sid, f"{summary_tab}!A8:J8", 1.00, 0.94, 0.54, True)
+                    _fmt_range(sid, f"{summary_tab}!A10:J10", 0.74, 0.93, 0.90, True)
+                    _fmt_range(sid, f"{summary_tab}!A{hsn_hdr_r}:J{hsn_hdr_r}", 0.80, 0.96, 0.94, True)
+                    _fmt_range(sid, f"{summary_tab}!A{party_sec_r}:H{party_sec_r}", 0.73, 0.90, 0.99, True)
+                    _fmt_range(sid, f"{summary_tab}!A{party_hdr_r}:H{party_hdr_r}", 0.88, 0.95, 1.00, True)
+
+                    # Sales Tab: Fresh Emerald theme
+                    _fmt_range(sid, "Sales!A1:S1", 0.65, 0.95, 0.82, True)
+                    _fmt_range(sid, "Sales!A2:S2", 0.82, 0.98, 0.90, True)
+                    _fmt_range(sid, "Sales!A4:S4", 0.43, 0.91, 0.72, True)
+                    _fmt_range(sid, f"Sales!A{sales_tot_r}:S{sales_tot_r}", 0.65, 0.95, 0.82, True)
+
+                    # Purchase Tab: Royal Purple / Lavender theme
+                    _fmt_range(sid, "Purchase!A1:S1", 0.87, 0.84, 1.00, True)
+                    _fmt_range(sid, "Purchase!A2:S2", 0.93, 0.91, 1.00, True)
+                    _fmt_range(sid, "Purchase!A4:S4", 0.77, 0.71, 0.99, True)
+                    _fmt_range(sid, f"Purchase!A{pur_tot_r}:S{pur_tot_r}", 0.87, 0.84, 1.00, True)
+
+                    if ok_c and data["chal_rows"]:
+                        _fmt_range(sid, "Challan!A1:S1", 0.99, 0.90, 0.54, True)
+                        _fmt_range(sid, "Challan!A4:S4", 0.99, 0.87, 0.35, True)
+                        _fmt_range(sid, f"Challan!A{chal_tot_r}:S{chal_tot_r}", 0.99, 0.90, 0.54, True)
+                else:
+                    # Fallback to single combined tab if ADD_SHEET was unavailable
+                    fb_rows, _ = _build_app5_ca_rows(month)
+                    _gs_call("GOOGLESHEETS_BATCH_UPDATE", {
+                        "spreadsheet_id": sid, "sheet_name": summary_tab, "first_cell_location": "A1",
+                        "valueInputOption": "USER_ENTERED", "values": fb_rows,
+                    })
+                    sheet_err = "Separate tabs fallback triggered"
+
+                sheet_url = d1.get("spreadsheetUrl") or f"https://docs.google.com/spreadsheets/d/{sid}/edit"
+        else:
+            sheet_err = d1_raw
+
+    net_txt = f"₹{abs(st['net_gst_payable']):,.2f} ({'Payable' if st['net_gst_payable'] >= 0 else 'ITC Credit'})"
     wa_msg = (
         f"જય શ્રી કૃષ્ણ CA સાહેબ 🙏\n"
-        f"*KRISHNASHRAY JEWELS — GST Report ({m_lbl})*\n\n"
-        f"📄 કુલ બિલ: {stats['total_bills']} (Sell: {stats['sell_count']} | Purchase: {stats['purchase_count']})\n"
-        f"💰 Sell Total: ₹{stats['sell_total']:,.2f}\n"
-        f"🛒 Purchase Total: ₹{stats['purchase_total']:,.2f}\n"
-        f"🧾 Total GST: ₹{stats['tot_gst']:,.2f}\n\n"
-        + (f"📊 *Google Sheet Link:*\n{sheet_url}" if sheet_url else "📎 CSV ફાઈલ સાથે મોકલું છું.")
+        f"*KRISHNASHRAY JEWELS — GST Report ({m_lbl})*\n"
+        f"GSTIN: 24AILPD6947Q1ZL\n\n"
+        f"📊 *Tabs:* Summary | Sales ({st['sell_count']}) | Purchase ({st['purchase_count']})\n"
+        f"🟢 *Sales (વેચાણ):* ₹{st['sell_total']:,.2f} (Output GST: ₹{st['sell_gst']:,.2f})\n"
+        f"🟣 *Purchase (ખરીદી):* ₹{st['pur_total']:,.2f} (Input ITC: ₹{st['pur_gst']:,.2f})\n"
+        f"🟡 *Net GST:* {net_txt}\n\n"
+        + (f"🔗 *Google Sheet Link (Colorful Multi-Sheet):*\n{sheet_url}" if sheet_url else "📎 Colorful Excel (.xlsx) ફાઈલ સાથે મોકલું છું.")
     )
     return {
         "status": "success",
         "sheet_url": sheet_url,
+        "xlsx_url": f"/api/app5/ca_export_xlsx?month={month or 'all'}",
         "csv_url": f"/api/app5/ca_export_csv?month={month or 'all'}",
-        "stats": stats,
+        "tabs_created": tabs_created or ["Summary", "Sales", "Purchase"],
+        "stats": st,
         "whatsapp_text": wa_msg,
         "sheet_note": sheet_err,
     }
