@@ -118,6 +118,9 @@
           <span>🔧 રિપેરિંગ (Kamlesh)</span>
           <span id="repOpenBadge2" class="hidden px-1.5 py-0.5 text-[9px] font-black rounded-full bg-orange-500 text-white">0</span>
         </button>
+        <button type="button" onclick="openKhatawahi2()" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow transition flex items-center gap-1.5 whitespace-nowrap">
+          <span>📒 ખાતાવહી</span>
+        </button>
       </div>
     </div>
 
@@ -2846,6 +2849,157 @@
       calcResultLive();
     }
     
+  </script>
+  <!-- 1-CLICK PARTY / SELLER KHATAWAHI MODAL (APP 2 - SHAILESH) -->
+  <div id="modalKhatawahi2" onclick="if(event.target===this) document.getElementById('modalKhatawahi2').classList.add('hidden')" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-900 border border-amber-500/50 rounded-2xl w-full max-w-6xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-950 border-b border-slate-800">
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-amber-300">📒 ૧-ક્લિક ખાતાવહી (Shailesh Factory & Seller Ledger)</h3>
+          <p class="text-[11px] text-slate-400">કમલેશભાઈ, રફ/ઘાટ સેલર, જોબ-વર્ક, કારીગર અથવા સ્ટાફનું નામ પસંદ કરો — તારીખવાર સંપૂર્ણ હિસાબ + ટોટલ</p>
+        </div>
+        <div class="flex items-center gap-1.5 pr-20 sm:pr-24">
+          <button type="button" onclick="printKhatawahi2()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">🖨 Print / PDF</button>
+          <button type="button" onclick="waKhatawahi2()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">📲 WhatsApp</button>
+          <button type="button" onclick="document.getElementById('modalKhatawahi2').classList.add('hidden')" class="px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold">✕ બંધ</button>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-900/90 border-b border-slate-800 space-y-2">
+        <div class="flex flex-wrap items-end gap-2">
+          <div class="flex-1 min-w-[220px]">
+            <label class="block text-[10px] font-bold text-slate-400 mb-1">નામ પસંદ કરો (1-Click Select Party / Seller)</label>
+            <select id="kw2Select" onchange="loadKhatawahiLedger2()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/40 text-white text-xs font-bold"></select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 mb-1">તારીખ થી</label>
+            <input type="date" id="kw2From" onchange="loadKhatawahiLedger2()" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 mb-1">તારીખ સુધી</label>
+            <input type="date" id="kw2To" onchange="loadKhatawahiLedger2()" class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs">
+          </div>
+          <button type="button" onclick="document.getElementById('kw2From').value='';document.getElementById('kw2To').value='';loadKhatawahiLedger2()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">↺ બધી તારીખ</button>
+        </div>
+        <div id="kw2QuickPills" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div id="kw2Kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-2 px-3 py-2.5 bg-slate-950/60 border-b border-slate-800 text-xs"></div>
+
+      <div class="overflow-x-auto overflow-y-auto flex-1">
+        <table class="w-full text-left text-xs min-w-[760px]">
+          <thead class="sticky top-0 z-10">
+            <tr class="text-slate-300 border-b border-slate-700 bg-slate-950">
+              <th class="px-3 py-2">તારીખ</th>
+              <th class="px-3 py-2">પ્રકાર</th>
+              <th class="px-3 py-2">લોટ / બિલ</th>
+              <th class="px-3 py-2">વિગત</th>
+              <th id="kw2DrHdr" class="px-3 py-2 text-right text-cyan-300">ઉધાર / બિલ</th>
+              <th id="kw2CrHdr" class="px-3 py-2 text-right text-emerald-300">જમા / ચૂકવ્યા</th>
+              <th class="px-3 py-2 text-right text-amber-300">ચાલુ બાકી</th>
+              <th class="px-3 py-2">નોંધ</th>
+            </tr>
+          </thead>
+          <tbody id="kw2Body"><tr><td colspan="8" class="text-center py-8 text-slate-500">નામ પસંદ કરો...</td></tr></tbody>
+          <tfoot id="kw2Foot" class="sticky bottom-0 bg-slate-950 border-t-2 border-amber-500/60 font-black"></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let _kwData2 = null;
+    async function openKhatawahi2(preKey) {
+      document.getElementById('modalKhatawahi2').classList.remove('hidden');
+      const sel = document.getElementById('kw2Select');
+      const pills = document.getElementById('kw2QuickPills');
+      sel.innerHTML = '<option>⏳ લોડ થઈ રહ્યું છે...</option>';
+      try {
+        const res = await fetch('/api/khatawahi/parties?scope=factory');
+        const d = await res.json();
+        const parties = d.parties || [];
+        const groups = {};
+        parties.forEach(p => { (groups[p.group_label] = groups[p.group_label] || []).push(p); });
+        sel.innerHTML = Object.keys(groups).map(gl =>
+          `<optgroup label="${gl}">` + groups[gl].map(p =>
+            `<option value="${p.key}">${p.name} — ₹${Math.round(Math.abs(p.balance||0)).toLocaleString('en-IN')} (${p.dir_label})</option>`
+          ).join('') + `</optgroup>`
+        ).join('');
+        const quick = parties.filter(p => p.group === 'kamlesh' || (p.group === 'supplier' && p.balance > 0)).slice(0, 7);
+        pills.innerHTML = quick.map(p =>
+          `<button type="button" onclick="document.getElementById('kw2Select').value=this.dataset.k;loadKhatawahiLedger2()" data-k="${p.key.replace(/"/g,'&quot;')}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-600/40 border border-slate-700 hover:border-amber-400 text-[11px] font-bold text-slate-200 transition">${p.name.split(' (')[0]} <span class="text-amber-300">₹${Math.round(Math.abs(p.balance||0)).toLocaleString('en-IN')}</span></button>`
+        ).join('');
+        if (preKey) sel.value = preKey;
+        await loadKhatawahiLedger2();
+      } catch (e) {
+        sel.innerHTML = `<option>Error: ${e.message}</option>`;
+      }
+    }
+    async function loadKhatawahiLedger2() {
+      const val = (document.getElementById('kw2Select').value || '');
+      if (!val.includes('::')) return;
+      const [group, ...rest] = val.split('::');
+      const party = rest.join('::');
+      const fDt = document.getElementById('kw2From').value || '';
+      const tDt = document.getElementById('kw2To').value || '';
+      const body = document.getElementById('kw2Body');
+      const foot = document.getElementById('kw2Foot');
+      body.innerHTML = '<tr><td colspan="8" class="text-center py-6 text-slate-400">⏳ ખાતાવહી લોડ થાય છે...</td></tr>';
+      try {
+        const u = `/api/khatawahi/ledger?scope=factory&group=${encodeURIComponent(group)}&party=${encodeURIComponent(party)}&from_date=${encodeURIComponent(fDt)}&to_date=${encodeURIComponent(tDt)}`;
+        const d = await (await fetch(u)).json();
+        _kwData2 = d;
+        const s = d.summary || {};
+        document.getElementById('kw2DrHdr').innerText = d.debit_label || 'ઉધાર';
+        document.getElementById('kw2CrHdr').innerText = d.credit_label || 'જમા';
+        const balCls = (s.closing_balance || 0) > 0.01 ? 'text-amber-300' : 'text-emerald-300';
+        document.getElementById('kw2Kpis').innerHTML = `
+          <div class="p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30"><span class="text-[10px] text-cyan-300 font-bold block">${d.debit_label}</span><span class="text-base font-black text-white">₹${Math.round(s.total_debit||0).toLocaleString('en-IN')}</span></div>
+          <div class="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30"><span class="text-[10px] text-emerald-300 font-bold block">${d.credit_label}</span><span class="text-base font-black text-emerald-300">₹${Math.round(s.total_credit||0).toLocaleString('en-IN')}</span></div>
+          <div class="p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/40"><span class="text-[10px] text-amber-300 font-bold block">${s.balance_label || 'બાકી'}</span><span class="text-base font-black ${balCls}">₹${Math.round(Math.abs(s.closing_balance||0)).toLocaleString('en-IN')}</span></div>
+          <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-700"><span class="text-[10px] text-slate-400 font-bold block">કુલ એન્ટ્રીઓ</span><span class="text-base font-black text-white">${s.tx_count || 0}</span></div>`;
+        const bColor = { cyan:'bg-cyan-500/20 text-cyan-300', purple:'bg-purple-500/20 text-purple-300', emerald:'bg-emerald-500/20 text-emerald-300', amber:'bg-amber-500/20 text-amber-300', blue:'bg-blue-500/20 text-blue-300', rose:'bg-rose-500/20 text-rose-300' };
+        if (!(d.entries || []).length) {
+          body.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-slate-500">આ સમયગાળામાં કોઈ એન્ટ્રી મળી નથી.</td></tr>';
+        } else {
+          body.innerHTML = d.entries.map(e => `
+            <tr class="border-b border-slate-800/60 hover:bg-slate-800/50">
+              <td class="px-3 py-2 whitespace-nowrap font-mono text-[11px]">${e.date_disp || e.date}</td>
+              <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${bColor[e.badge_color] || 'bg-slate-700 text-slate-200'}">${e.type_badge}</span></td>
+              <td class="px-3 py-2 whitespace-nowrap font-bold text-slate-200">${e.lot_no || '-'}</td>
+              <td class="px-3 py-2 text-slate-200">${e.description || ''}</td>
+              <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-cyan-200">${e.debit > 0 ? '₹' + Number(e.debit).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}) : '-'}</td>
+              <td class="px-3 py-2 text-right whitespace-nowrap font-bold text-emerald-300">${e.credit > 0 ? '₹' + Number(e.credit).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}) : '-'}</td>
+              <td class="px-3 py-2 text-right whitespace-nowrap font-black text-amber-300">₹${Number(e.running_balance||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+              <td class="px-3 py-2 text-[11px] text-slate-400 max-w-[220px] truncate" title="${(e.notes||'').replace(/"/g,'&quot;')}">${e.notes || ''}</td>
+            </tr>`).join('');
+        }
+        foot.innerHTML = `
+          <tr>
+            <td colspan="4" class="text-right text-amber-300 text-xs py-2.5 px-3">TOTAL (${s.tx_count||0} એન્ટ્રીઓ) • ${s.balance_label||''}</td>
+            <td class="text-right text-cyan-300 text-xs py-2.5 px-3 whitespace-nowrap">₹${Number(s.total_debit||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+            <td class="text-right text-emerald-300 text-xs py-2.5 px-3 whitespace-nowrap">₹${Number(s.total_credit||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+            <td class="text-right text-amber-300 text-sm py-2.5 px-3 whitespace-nowrap">₹${Number(s.closing_balance||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+            <td></td>
+          </tr>`;
+      } catch (e) {
+        body.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-rose-400">Error: ${e.message}</td></tr>`;
+      }
+    }
+    function printKhatawahi2() {
+      const d = _kwData2; if (!d) return;
+      const s = d.summary || {};
+      const w = window.open('', '_blank');
+      const rows = (d.entries || []).map(e => `<tr><td>${e.date_disp||e.date}</td><td>${e.type_badge}</td><td>${e.lot_no||'-'}</td><td>${e.description||''}</td><td style="text-align:right">${e.debit>0?'₹'+Number(e.debit).toLocaleString('en-IN',{minimumFractionDigits:2}):'-'}</td><td style="text-align:right">${e.credit>0?'₹'+Number(e.credit).toLocaleString('en-IN',{minimumFractionDigits:2}):'-'}</td><td style="text-align:right;font-weight:700">₹${Number(e.running_balance||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td><td>${e.notes||''}</td></tr>`).join('');
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Khatawahi - ${d.party_name}</title><style>body{font-family:Arial,sans-serif;padding:18px;color:#0f172a}h2{margin:0;color:#065f46}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px}th{background:#065f46;color:#fff}tfoot td{background:#fef3c7;font-weight:700;border-top:2px solid #0f172a}</style></head><body><button onclick="window.print()" style="float:right;padding:6px 12px;font-weight:700">🖨 Print / PDF</button><h2>KRISHNASHRAY JEWELS (Factory) — ખાતાવહી</h2><p><b>નામ:</b> ${d.party_name} | <b>એન્ટ્રી:</b> ${s.tx_count||0} | <b>બાકી:</b> ₹${Number(s.closing_balance||0).toLocaleString('en-IN',{minimumFractionDigits:2})} (${s.balance_label||''})</p><table><thead><tr><th>તારીખ</th><th>પ્રકાર</th><th>લોટ/બિલ</th><th>વિગત</th><th>${d.debit_label}</th><th>${d.credit_label}</th><th>ચાલુ બાકી</th><th>નોંધ</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="4" style="text-align:right">TOTAL</td><td style="text-align:right">₹${Number(s.total_debit||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td><td style="text-align:right">₹${Number(s.total_credit||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td><td style="text-align:right">₹${Number(s.closing_balance||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td><td>${s.balance_label||''}</td></tr></tfoot></table></body></html>`);
+      w.document.close();
+    }
+    function waKhatawahi2() {
+      const d = _kwData2; if (!d) return;
+      const s = d.summary || {};
+      const msg = `જય શ્રી કૃષ્ણ 🙏\n*KRISHNASHRAY JEWELS (Factory) — ખાતાવહી*\n\n👤 *નામ:* ${d.party_name}\n📄 *એન્ટ્રીઓ:* ${s.tx_count||0}\n🔹 *${d.debit_label}:* ₹${Math.round(s.total_debit||0).toLocaleString('en-IN')}\n🟢 *${d.credit_label}:* ₹${Math.round(s.total_credit||0).toLocaleString('en-IN')}\n🟡 *${s.balance_label}:* ₹${Math.round(Math.abs(s.closing_balance||0)).toLocaleString('en-IN')}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
   </script>
 <button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
 </body>

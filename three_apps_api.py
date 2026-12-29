@@ -8298,3 +8298,615 @@ def save_app1_assortment_default_rates(req: AssortmentDefaultRatesReq):
     log_audit(req.updated_by or "Kamlesh Dobariya", "UPDATE", "app1_assortment_rates", "1",
               f"Updated default assortment rate card ({len(cleaned)} marks)")
     return {"status": "success", "count": len(cleaned), "updated_at": now_s}
+
+
+# ==========================================
+# UNIFIED 1-CLICK KHATAWAHI (PARTY / SELLER LEDGER)
+# For Kamlesh (App 4) & Shailesh (App 2)
+# Zero double-counting, date-wise running balance + total
+# ==========================================
+
+def _kw_norm(s: Optional[str]) -> str:
+    return " ".join((s or "").strip().lower().split())
+
+
+def _kw_fmt_date(d: Optional[str]) -> str:
+    s = (d or "").strip()
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        return f"{s[8:10]}/{s[5:7]}/{s[0:4]}"
+    return s
+
+
+def _kw_is_shailesh_inv(party_name: Optional[str]) -> bool:
+    n = _kw_norm(party_name)
+    return n.startswith("factory (shailesh)") or n == "shailesh" or n == "shaileshbhai"
+
+
+@router.get("/api/khatawahi/parties")
+def get_khatawahi_parties(scope: str = "kamlesh"):
+    sc = (scope or "kamlesh").strip().lower()
+    conn = get_db()
+    cur = conn.cursor()
+    items = []
+
+    if sc == "kamlesh":
+        # 1. Shailesh / Factory unified (Rough + Ghat)
+        cur.execute("SELECT id, party_name, total_cost, COALESCE(paid_amount,0) AS paid_amount, COALESCE(balance_amount,0) AS balance_amount FROM kv_inventory")
+        invs = [dict(r) for r in cur.fetchall()]
+        sh_rows = [r for r in invs if _kw_is_shailesh_inv(r.get("party_name"))]
+        if sh_rows:
+            tot = round(sum(float(r.get("total_cost") or 0) for r in sh_rows), 2)
+            paid = round(sum(float(r.get("paid_amount") or 0) for r in sh_rows), 2)
+            bal = round(sum(float(r.get("balance_amount") or 0) for r in sh_rows), 2)
+            items.append({
+                "key": "shailesh::Shailesh / Factory",
+                "group": "shailesh",
+                "group_label": "🏭 ફેક્ટરી (શૈલેષભાઈ)",
+                "name": "Shailesh / Factory (Rough + Ghat)",
+                "count": len(sh_rows),
+                "total": tot, "paid": paid, "balance": bal,
+                "dir_label": "ચૂકવવાના" if bal > 0.01 else "ચૂકતે",
+            })
+
+        # 2. Outside Purchase Sellers (kv_inventory)
+        seller_map = {}
+        for r in invs:
+            if _kw_is_shailesh_inv(r.get("party_name")):
+                continue
+            raw_p = (r.get("party_name") or "Unknown Seller").strip()
+            nk = _kw_norm(raw_p)
+            if nk not in seller_map:
+                seller_map[nk] = {"name": raw_p, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0}
+            e = seller_map[nk]
+            e["count"] += 1
+            e["total"] = round(e["total"] + float(r.get("total_cost") or 0), 2)
+            e["paid"] = round(e["paid"] + float(r.get("paid_amount") or 0), 2)
+            e["balance"] = round(e["balance"] + float(r.get("balance_amount") or 0), 2)
+        for nk, e in sorted(seller_map.items(), key=lambda x: (-x[1]["balance"], -x[1]["total"])):
+            items.append({
+                "key": f"seller::{e['name']}",
+                "group": "seller",
+                "group_label": "🛒 બહારના સેલર (Purchase)",
+                "name": e["name"],
+                "count": e["count"],
+                "total": e["total"], "paid": e["paid"], "balance": e["balance"],
+                "dir_label": "ચૂકવવાના" if e["balance"] > 0.01 else "ચૂકતે",
+            })
+
+        # 3. Direct Rojmel Parties (non-purchase_payment, non-sale_receipt — e.g. Manishbhai, Upad, Angadia)
+        cur.execute("""
+            SELECT party_name, type, amount FROM rojmel
+            WHERE COALESCE(app_scope,'')='kamlesh'
+              AND COALESCE(ref_type,'') NOT IN ('purchase_payment', 'sale_receipt', 'sale_dalali_auto')
+              AND TRIM(COALESCE(party_name,'')) != ''
+        """)
+        rj_map = {}
+        for r in cur.fetchall():
+            raw_p = (r["party_name"] or "").strip()
+            nk = _kw_norm(raw_p)
+            if nk in seller_map or _kw_is_shailesh_inv(raw_p):
+                continue
+            if nk not in rj_map:
+                rj_map[nk] = {"name": raw_p, "count": 0, "in_amt": 0.0, "out_amt": 0.0}
+            e = rj_map[nk]
+            e["count"] += 1
+            amt = float(r["amount"] or 0)
+            if (r["type"] or "").lower() == "aavak":
+                e["in_amt"] = round(e["in_amt"] + amt, 2)
+            else:
+                e["out_amt"] = round(e["out_amt"] + amt, 2)
+        for nk, e in sorted(rj_map.items(), key=lambda x: -(x[1]["out_amt"] + x[1]["in_amt"])):
+            net = round(e["out_amt"] - e["in_amt"], 2)
+            items.append({
+                "key": f"rojmel::{e['name']}",
+                "group": "rojmel",
+                "group_label": "🤝 રોજમેળ / સીધા પેમેન્ટ",
+                "name": e["name"],
+                "count": e["count"],
+                "total": e["out_amt"], "paid": e["in_amt"], "balance": net,
+                "dir_label": "આપ્યા" if net >= 0 else "મળ્યા",
+            })
+
+        # 4. Sales Buyers (Receivables)
+        cur.execute("""
+            SELECT customer_party, COALESCE(net_in_hand_amount, grand_total, total_amount, 0) AS net_amt,
+                   COALESCE(paid_amount, 0) AS paid_amount, COALESCE(balance_amount, 0) AS balance_amount
+            FROM sales_records
+            WHERE COALESCE(lot_type,'own_rough') != 'job_work'
+              AND TRIM(COALESCE(customer_party,'')) != ''
+        """)
+        b_map = {}
+        for r in cur.fetchall():
+            raw_p = (r["customer_party"] or "").strip()
+            nk = _kw_norm(raw_p)
+            if nk not in b_map:
+                b_map[nk] = {"name": raw_p, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0}
+            e = b_map[nk]
+            e["count"] += 1
+            e["total"] = round(e["total"] + float(r["net_amt"] or 0), 2)
+            e["paid"] = round(e["paid"] + float(r["paid_amount"] or 0), 2)
+            e["balance"] = round(e["balance"] + float(r["balance_amount"] or 0), 2)
+        for nk, e in sorted(b_map.items(), key=lambda x: (-x[1]["balance"], -x[1]["total"])):
+            items.append({
+                "key": f"buyer::{e['name']}",
+                "group": "buyer",
+                "group_label": "💰 વેચાણ પાર્ટી (Buyers)",
+                "name": e["name"],
+                "count": e["count"],
+                "total": e["total"], "paid": e["paid"], "balance": e["balance"],
+                "dir_label": "લેવાના" if e["balance"] > 0.01 else "મળી ગયા",
+            })
+
+    else:
+        # APP 2 / SHAILESH (FACTORY) SCOPE
+        # 1. Kamleshbhai (Trading)
+        cur.execute("SELECT party_name, total_cost, COALESCE(paid_amount,0) AS paid_amount, COALESCE(balance_amount,0) AS balance_amount FROM kv_inventory")
+        km_rows = [dict(r) for r in cur.fetchall() if _kw_is_shailesh_inv(r["party_name"])]
+        if km_rows:
+            tot = round(sum(float(r["total_cost"] or 0) for r in km_rows), 2)
+            paid = round(sum(float(r["paid_amount"] or 0) for r in km_rows), 2)
+            bal = round(sum(float(r["balance_amount"] or 0) for r in km_rows), 2)
+            items.append({
+                "key": "kamlesh::Kamleshbhai (Trading)",
+                "group": "kamlesh",
+                "group_label": "💎 કમલેશભાઈ (Trading)",
+                "name": "Kamleshbhai (Trading)",
+                "count": len(km_rows),
+                "total": tot, "paid": paid, "balance": bal,
+                "dir_label": "લેવાના" if bal > 0.01 else "મળી ગયા",
+            })
+
+        # 2. Rough & Ghat Sellers (rough_lots)
+        cur.execute("SELECT lot_type, party_name, COALESCE(total_rough_amount,0) AS tot, COALESCE(paid_amount,0) AS paid, COALESCE(balance_amount,0) AS bal FROM rough_lots WHERE TRIM(COALESCE(party_name,'')) != ''")
+        sup_map, jw_map = {}, {}
+        for r in cur.fetchall():
+            raw_p = (r["party_name"] or "").strip()
+            nk = _kw_norm(raw_p)
+            lt = (r["lot_type"] or "own_rough").strip().lower()
+            target = jw_map if lt == "job_work" else sup_map
+            if nk not in target:
+                target[nk] = {"name": raw_p, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0}
+            e = target[nk]
+            e["count"] += 1
+            e["total"] = round(e["total"] + float(r["tot"] or 0), 2)
+            e["paid"] = round(e["paid"] + float(r["paid"] or 0), 2)
+            e["balance"] = round(e["balance"] + float(r["bal"] or 0), 2)
+        for nk, e in sorted(sup_map.items(), key=lambda x: (-x[1]["balance"], -x[1]["total"])):
+            items.append({
+                "key": f"supplier::{e['name']}",
+                "group": "supplier",
+                "group_label": "🪨 રફ / ઘાટ સેલર (Rough Sellers)",
+                "name": e["name"],
+                "count": e["count"],
+                "total": e["total"], "paid": e["paid"], "balance": e["balance"],
+                "dir_label": "ચૂકવવાના" if e["balance"] > 0.01 else "ચૂકતે",
+            })
+        for nk, e in sorted(jw_map.items(), key=lambda x: (-x[1]["total"])):
+            items.append({
+                "key": f"jobwork::{e['name']}",
+                "group": "jobwork",
+                "group_label": "💼 જોબ-વર્ક પાર્ટી (Job-Work)",
+                "name": e["name"],
+                "count": e["count"],
+                "total": e["total"], "paid": e["paid"], "balance": e["balance"],
+                "dir_label": "લેવાના" if e["balance"] > 0.01 else "ચૂકતે",
+            })
+
+        # 3. Karigars
+        cur.execute("SELECT karigar_name, COALESCE(amount,0) AS tot, COALESCE(paid_amount,0) AS paid, COALESCE(balance,0) AS bal FROM karigar_entries WHERE TRIM(COALESCE(karigar_name,'')) != ''")
+        k_map = {}
+        for r in cur.fetchall():
+            raw_p = (r["karigar_name"] or "").strip()
+            nk = _kw_norm(raw_p)
+            if nk not in k_map:
+                k_map[nk] = {"name": raw_p, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0}
+            e = k_map[nk]
+            e["count"] += 1
+            e["total"] = round(e["total"] + float(r["tot"] or 0), 2)
+            e["paid"] = round(e["paid"] + float(r["paid"] or 0), 2)
+            e["balance"] = round(e["balance"] + float(r["bal"] or 0), 2)
+        for nk, e in sorted(k_map.items(), key=lambda x: (-x[1]["balance"], -x[1]["total"])):
+            items.append({
+                "key": f"karigar::{e['name']}",
+                "group": "karigar",
+                "group_label": "👷 કારીગર (Karigars)",
+                "name": e["name"],
+                "count": e["count"],
+                "total": e["total"], "paid": e["paid"], "balance": e["balance"],
+                "dir_label": "ચૂકવવાના" if e["balance"] > 0.01 else "ચૂકતે",
+            })
+
+        # 4. Staff / Managers / Kharcho / Direct factory rojmel
+        cur.execute("""
+            SELECT party_name, type, amount FROM rojmel
+            WHERE COALESCE(app_scope,'')='factory'
+              AND COALESCE(ref_type,'') NOT IN ('rough_payment', 'purchase_payment', 'karigar_payment')
+              AND TRIM(COALESCE(party_name,'')) != ''
+        """)
+        fr_map = {}
+        for r in cur.fetchall():
+            raw_p = (r["party_name"] or "").strip()
+            nk = _kw_norm(raw_p)
+            if nk not in fr_map:
+                fr_map[nk] = {"name": raw_p, "count": 0, "in_amt": 0.0, "out_amt": 0.0}
+            e = fr_map[nk]
+            e["count"] += 1
+            amt = float(r["amount"] or 0)
+            if (r["type"] or "").lower() == "aavak":
+                e["in_amt"] = round(e["in_amt"] + amt, 2)
+            else:
+                e["out_amt"] = round(e["out_amt"] + amt, 2)
+        for nk, e in sorted(fr_map.items(), key=lambda x: -(x[1]["out_amt"] + x[1]["in_amt"])):
+            items.append({
+                "key": f"rojmel::{e['name']}",
+                "group": "rojmel",
+                "group_label": "🧾 સ્ટાફ / ખર્ચ / અન્ય",
+                "name": e["name"],
+                "count": e["count"],
+                "total": e["out_amt"], "paid": e["in_amt"], "balance": round(e["out_amt"] - e["in_amt"], 2),
+                "dir_label": "આપ્યા",
+            })
+
+    conn.close()
+    return {"scope": sc, "parties": items}
+
+
+@router.get("/api/khatawahi/ledger")
+def get_khatawahi_ledger(
+    scope: str = "kamlesh",
+    group: str = "shailesh",
+    party: str = "",
+    from_date: str = "",
+    to_date: str = "",
+):
+    sc = (scope or "kamlesh").strip().lower()
+    grp = (group or "").strip().lower()
+    p_raw = (party or "").strip()
+    p_norm = _kw_norm(p_raw)
+    f_dt = (from_date or "").strip()
+    t_dt = (to_date or "").strip()
+
+    conn = get_db()
+    cur = conn.cursor()
+    events = []  # (sort_date, sort_ord, sort_id, dict)
+    debit_label = "ઉધાર / બિલ (Bill ₹)"
+    credit_label = "જમા / ચૂકવ્યા (Paid ₹)"
+    bal_pos_label = "ચૂકવવાના બાકી"
+    bal_neg_label = "એડવાન્સ / જમા"
+    display_name = p_raw
+
+    if sc == "kamlesh" and grp in ("shailesh", "seller"):
+        cur.execute("SELECT * FROM kv_inventory ORDER BY inward_date ASC, id ASC")
+        all_invs = [dict(r) for r in cur.fetchall()]
+        if grp == "shailesh":
+            matched = [r for r in all_invs if _kw_is_shailesh_inv(r.get("party_name"))]
+            display_name = "Shailesh / Factory (Rough + Ghat)"
+        else:
+            matched = [r for r in all_invs if not _kw_is_shailesh_inv(r.get("party_name")) and _kw_norm(r.get("party_name")) == p_norm]
+        inv_ids = {r["id"] for r in matched}
+        inv_by_id = {r["id"]: r for r in matched}
+        for r in matched:
+            dt = r.get("inward_date") or ""
+            is_ghat = "ghat" in _kw_norm(r.get("party_name"))
+            lot = r.get("lot_no") or f"INV-{r['id']}"
+            ct = float(r.get("polish_carat") or 0)
+            pcs = int(r.get("total_pcs") or 0)
+            cost = round(float(r.get("total_cost") or 0), 2)
+            events.append((dt, 1, r["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "ઘાટ ખરીદી" if is_ghat else "માલ ખરીદી",
+                "badge_color": "purple" if is_ghat else "cyan",
+                "lot_no": lot,
+                "description": f"{lot} ({ct:.2f} ct / {pcs} pcs) — {r.get('party_name') or ''}",
+                "debit": cost, "credit": 0.0,
+                "notes": f"Status: {r.get('payment_status') or '-'} | Paid: ₹{float(r.get('paid_amount') or 0):,.0f}",
+            }))
+
+        cur.execute("""
+            SELECT * FROM rojmel
+            WHERE COALESCE(app_scope,'')='kamlesh' AND COALESCE(ref_type,'')='purchase_payment'
+            ORDER BY date ASC, id ASC
+        """)
+        rj_paid_by_inv = {}
+        for r in cur.fetchall():
+            rd = dict(r)
+            rid = rd.get("ref_id")
+            match_rj = (rid in inv_ids) or (grp == "shailesh" and _kw_is_shailesh_inv(rd.get("party_name"))) or (grp == "seller" and _kw_norm(rd.get("party_name")) == p_norm)
+            if not match_rj:
+                continue
+            dt = rd.get("date") or ""
+            amt = round(float(rd.get("amount") or 0), 2)
+            if rid:
+                rj_paid_by_inv[rid] = rj_paid_by_inv.get(rid, 0.0) + amt
+            inv_ref = inv_by_id.get(rid) or {}
+            events.append((dt, 2, rd["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "પેમેન્ટ આપ્યું",
+                "badge_color": "emerald",
+                "lot_no": inv_ref.get("lot_no") or "-",
+                "description": f"ચૂકવણી — {inv_ref.get('lot_no') or rd.get('party_name') or ''}",
+                "debit": 0.0, "credit": amt,
+                "notes": rd.get("notes") or "",
+            }))
+
+        # Reconcile any paid_amount on kv_inventory not captured in rojmel (zero silent mismatch!)
+        for r in matched:
+            diff = round(float(r.get("paid_amount") or 0) - rj_paid_by_inv.get(r["id"], 0.0), 2)
+            if abs(diff) > 1.0:
+                dt = r.get("inward_date") or ""
+                events.append((dt, 3, r["id"], {
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "type_badge": "ડાયરેક્ટ / એડજસ્ટ",
+                    "badge_color": "amber",
+                    "lot_no": r.get("lot_no") or "-",
+                    "description": f"રોજમેળ બહારનું ચૂકવેલ / ઓપનિંગ એડજસ્ટમેન્ટ ({r.get('lot_no') or ''})",
+                    "debit": 0.0 if diff > 0 else abs(diff),
+                    "credit": diff if diff > 0 else 0.0,
+                    "notes": "Auto-reconciled with lot paid_amount",
+                }))
+
+    elif sc == "kamlesh" and grp == "buyer":
+        debit_label = "વેચાણ બિલ (Sale ₹)"
+        credit_label = "મળેલા પૈસા (Received ₹)"
+        bal_pos_label = "લેવાના બાકી"
+        bal_neg_label = "વધારાના જમા"
+        cur.execute("SELECT * FROM sales_records WHERE COALESCE(lot_type,'own_rough') != 'job_work' ORDER BY date ASC, id ASC")
+        matched = [dict(r) for r in cur.fetchall() if _kw_norm(r["customer_party"]) == p_norm]
+        sale_ids = {r["id"] for r in matched}
+        sale_by_id = {r["id"]: r for r in matched}
+        for r in matched:
+            dt = r.get("date") or ""
+            net_v = round(float(r.get("net_in_hand_amount") or r.get("grand_total") or r.get("total_amount") or 0), 2)
+            lot = r.get("lot_no") or r.get("invoice_no") or f"S-{r['id']}"
+            events.append((dt, 1, r["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "વેચાણ બિલ",
+                "badge_color": "blue",
+                "lot_no": lot,
+                "description": f"{lot} ({float(r.get('carats') or 0):.2f} ct) • Broker: {r.get('broker_name') or 'Direct'}",
+                "debit": net_v, "credit": 0.0,
+                "notes": f"Due: {_kw_fmt_date(r.get('due_date'))} | {r.get('notes') or ''}".strip(" |"),
+            }))
+
+        cur.execute("""
+            SELECT * FROM rojmel
+            WHERE COALESCE(app_scope,'')='kamlesh' AND COALESCE(ref_type,'')='sale_receipt'
+            ORDER BY date ASC, id ASC
+        """)
+        rj_rcpt_by_sale = {}
+        for r in cur.fetchall():
+            rd = dict(r)
+            rid = rd.get("ref_id")
+            if rid not in sale_ids:
+                continue
+            dt = rd.get("date") or ""
+            amt = round(float(rd.get("amount") or 0), 2)
+            rj_rcpt_by_sale[rid] = rj_rcpt_by_sale.get(rid, 0.0) + amt
+            sr_ref = sale_by_id.get(rid) or {}
+            events.append((dt, 2, rd["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "જમા મળ્યા",
+                "badge_color": "emerald",
+                "lot_no": sr_ref.get("lot_no") or sr_ref.get("invoice_no") or "-",
+                "description": f"પેમેન્ટ મળ્યું — {sr_ref.get('lot_no') or ''}",
+                "debit": 0.0, "credit": amt,
+                "notes": rd.get("notes") or "",
+            }))
+
+        for r in matched:
+            diff = round(float(r.get("paid_amount") or 0) - rj_rcpt_by_sale.get(r["id"], 0.0), 2)
+            if abs(diff) > 1.0:
+                dt = r.get("date") or ""
+                events.append((dt, 3, r["id"], {
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "type_badge": "ઓપનિંગ / એડજસ્ટ",
+                    "badge_color": "amber",
+                    "lot_no": r.get("lot_no") or "-",
+                    "description": f"અગાઉના જમા / એડજસ્ટમેન્ટ (Sale #{r['id']})",
+                    "debit": 0.0 if diff > 0 else abs(diff),
+                    "credit": diff if diff > 0 else 0.0,
+                    "notes": "Auto-reconciled with sale paid_amount",
+                }))
+
+    elif sc == "factory" and grp == "kamlesh":
+        debit_label = "માલ મોકલ્યો (Sent ₹)"
+        credit_label = "કમલેશ પાસેથી મળ્યા (Received ₹)"
+        bal_pos_label = "કમલેશ પાસેથી લેવાના"
+        bal_neg_label = "વધારાના મળ્યા"
+        display_name = "Kamleshbhai (Trading)"
+        cur.execute("SELECT * FROM kv_inventory ORDER BY inward_date ASC, id ASC")
+        matched = [dict(r) for r in cur.fetchall() if _kw_is_shailesh_inv(r["party_name"])]
+        for r in matched:
+            dt = r.get("inward_date") or ""
+            is_ghat = "ghat" in _kw_norm(r.get("party_name"))
+            cost = round(float(r.get("total_cost") or 0), 2)
+            events.append((dt, 1, r["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "ઘાટ આપ્યો" if is_ghat else "માલ આપ્યો",
+                "badge_color": "purple" if is_ghat else "cyan",
+                "lot_no": r.get("lot_no") or "-",
+                "description": f"{r.get('lot_no') or ''} ({float(r.get('polish_carat') or 0):.2f} ct / {int(r.get('total_pcs') or 0)} pcs)",
+                "debit": cost, "credit": 0.0,
+                "notes": f"Status: {r.get('payment_status') or '-'}",
+            }))
+        cur.execute("""
+            SELECT * FROM rojmel
+            WHERE COALESCE(app_scope,'')='factory' AND COALESCE(ref_type,'')='purchase_payment'
+            ORDER BY date ASC, id ASC
+        """)
+        for r in cur.fetchall():
+            rd = dict(r)
+            dt = rd.get("date") or ""
+            events.append((dt, 2, rd["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "રકમ મળી",
+                "badge_color": "emerald",
+                "lot_no": "-",
+                "description": rd.get("notes") or "કમલેશભાઈ પાસેથી પેમેન્ટ મળ્યું",
+                "debit": 0.0, "credit": round(float(rd.get("amount") or 0), 2),
+                "notes": f"Ref #{rd.get('ref_id') or '-'}",
+            }))
+
+    elif sc == "factory" and grp in ("supplier", "jobwork"):
+        if grp == "jobwork":
+            debit_label = "મજૂરી બિલ (Job-Work ₹)"
+            credit_label = "મળેલ રકમ (Received ₹)"
+            bal_pos_label = "લેવાના બાકી"
+        cur.execute("SELECT * FROM rough_lots ORDER BY date ASC, id ASC")
+        matched = [
+            dict(r) for r in cur.fetchall()
+            if _kw_norm(r["party_name"]) == p_norm
+            and (((r["lot_type"] or "own_rough").lower() == "job_work") == (grp == "jobwork"))
+        ]
+        lot_ids = {r["id"] for r in matched}
+        lot_by_id = {r["id"]: r for r in matched}
+        for r in matched:
+            dt = r.get("date") or ""
+            tot = round(float(r.get("total_rough_amount") or 0), 2)
+            lt = (r.get("lot_type") or "own_rough").lower()
+            events.append((dt, 1, r["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "જોબ-વર્ક" if lt == "job_work" else ("ઘાટ લોટ" if lt == "ghat" else "રફ લોટ"),
+                "badge_color": "purple" if lt == "ghat" else ("blue" if lt == "job_work" else "cyan"),
+                "lot_no": r.get("lot_no") or "-",
+                "description": f"{r.get('lot_no') or ''} ({float(r.get('rough_carat') or 0):.2f} ct @ ₹{float(r.get('rate') or 0):,.0f})",
+                "debit": tot, "credit": 0.0,
+                "notes": r.get("notes") or "",
+            }))
+
+        cur.execute("""
+            SELECT * FROM rojmel
+            WHERE COALESCE(app_scope,'')='factory' AND COALESCE(ref_type,'')='rough_payment'
+            ORDER BY date ASC, id ASC
+        """)
+        rj_paid_by_lot = {}
+        for r in cur.fetchall():
+            rd = dict(r)
+            rid = rd.get("ref_id")
+            if (rid in lot_ids) or (_kw_norm(rd.get("party_name")) == p_norm and grp == "supplier"):
+                dt = rd.get("date") or ""
+                amt = round(float(rd.get("amount") or 0), 2)
+                if rid:
+                    rj_paid_by_lot[rid] = rj_paid_by_lot.get(rid, 0.0) + amt
+                lr = lot_by_id.get(rid) or {}
+                events.append((dt, 2, rd["id"], {
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "type_badge": "પેમેન્ટ આપ્યું",
+                    "badge_color": "emerald",
+                    "lot_no": lr.get("lot_no") or "-",
+                    "description": rd.get("notes") or f"ચૂકવણી — {lr.get('lot_no') or ''}",
+                    "debit": 0.0, "credit": amt,
+                    "notes": f"Ref #{rid or '-'}",
+                }))
+        for r in matched:
+            diff = round(float(r.get("paid_amount") or 0) - rj_paid_by_lot.get(r["id"], 0.0), 2)
+            if abs(diff) > 1.0:
+                dt = r.get("date") or ""
+                events.append((dt, 3, r["id"], {
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "type_badge": "ડાયરેક્ટ / એડજસ્ટ",
+                    "badge_color": "amber",
+                    "lot_no": r.get("lot_no") or "-",
+                    "description": f"રોજમેળ બહારનું ચૂકવેલ ({r.get('lot_no') or ''})",
+                    "debit": 0.0 if diff > 0 else abs(diff),
+                    "credit": diff if diff > 0 else 0.0,
+                    "notes": "Auto-reconciled with lot paid_amount",
+                }))
+
+    elif sc == "factory" and grp == "karigar":
+        cur.execute("SELECT * FROM karigar_entries ORDER BY date ASC, id ASC")
+        matched = [dict(r) for r in cur.fetchall() if _kw_norm(r["karigar_name"]) == p_norm]
+        for r in matched:
+            dt = r.get("date") or ""
+            amt = round(float(r.get("amount") or 0), 2)
+            paid = round(float(r.get("paid_amount") or 0), 2)
+            events.append((dt, 1, r["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": f"કામ ({r.get('process_type') or '-'})",
+                "badge_color": "cyan",
+                "lot_no": r.get("lot_no") or "-",
+                "description": f"{r.get('process_type') or ''} — {int(r.get('pcs') or 0)} pcs @ ₹{float(r.get('rate_per_pc') or 0):g}",
+                "debit": amt, "credit": 0.0,
+                "notes": r.get("notes") or "",
+            }))
+            if paid > 0:
+                events.append((dt, 2, r["id"], {
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "type_badge": "ચૂકવ્યા",
+                    "badge_color": "emerald",
+                    "lot_no": r.get("lot_no") or "-",
+                    "description": f"મજૂરી ચુકવણી ({r.get('payment_mode') or 'Cash'})",
+                    "debit": 0.0, "credit": paid,
+                    "notes": r.get("notes") or "",
+                }))
+    else:
+        # Direct Rojmel party (Kamlesh or Factory)
+        debit_label = "આપ્યા / જાવક (Paid Out ₹)"
+        credit_label = "મળ્યા / આવક (Received ₹)"
+        bal_pos_label = "ચોખ્ખા આપ્યા"
+        bal_neg_label = "ચોખ્ખા મળ્યા"
+        rj_scope = "kamlesh" if sc == "kamlesh" else "factory"
+        cur.execute("""
+            SELECT * FROM rojmel
+            WHERE COALESCE(app_scope,'')=?
+              AND COALESCE(ref_type,'') NOT IN ('purchase_payment', 'sale_receipt', 'rough_payment', 'karigar_payment', 'sale_dalali_auto')
+            ORDER BY date ASC, id ASC
+        """, (rj_scope,))
+        for r in cur.fetchall():
+            rd = dict(r)
+            if _kw_norm(rd.get("party_name")) != p_norm:
+                continue
+            dt = rd.get("date") or ""
+            tp = (rd.get("type") or "").lower()
+            amt = round(float(rd.get("amount") or 0), 2)
+            is_in = (tp == "aavak")
+            events.append((dt, 1, rd["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "આવક / મળ્યા" if is_in else (tp.upper() if tp else "જાવક"),
+                "badge_color": "emerald" if is_in else "rose",
+                "lot_no": rd.get("category") or "-",
+                "description": f"{rd.get('category') or ''} — {rd.get('party_name') or ''}".strip(" —"),
+                "debit": 0.0 if is_in else amt,
+                "credit": amt if is_in else 0.0,
+                "notes": rd.get("notes") or "",
+            }))
+
+    conn.close()
+
+    # Apply date filter & compute chronological running balance
+    events.sort(key=lambda x: (x[0] or "", x[1], x[2]))
+    entries = []
+    running = 0.0
+    tot_dr = 0.0
+    tot_cr = 0.0
+    for _, _, _, ev in events:
+        if f_dt and (ev["date"] or "") < f_dt:
+            continue
+        if t_dt and (ev["date"] or "") > t_dt:
+            continue
+        dr = round(float(ev["debit"] or 0), 2)
+        cr = round(float(ev["credit"] or 0), 2)
+        running = round(running + dr - cr, 2)
+        tot_dr = round(tot_dr + dr, 2)
+        tot_cr = round(tot_cr + cr, 2)
+        ev["running_balance"] = running
+        entries.append(ev)
+
+    bal_lbl = bal_pos_label if running > 0.01 else (bal_neg_label if running < -0.01 else "હિસાબ ચૂકતે (Settled)")
+    return {
+        "scope": sc,
+        "group": grp,
+        "party_name": display_name,
+        "debit_label": debit_label,
+        "credit_label": credit_label,
+        "entries": entries,
+        "summary": {
+            "total_debit": tot_dr,
+            "total_credit": tot_cr,
+            "closing_balance": running,
+            "balance_label": bal_lbl,
+            "tx_count": len(entries),
+            "from_date": f_dt,
+            "to_date": t_dt,
+        },
+    }
