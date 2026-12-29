@@ -1455,7 +1455,7 @@ def _run_once_move_rojmel_123_to_puna_12(conn):
 
 def _run_once_merge_duplicate_names_20261229(conn):
     """One-time safe merge of duplicate/typo party names + whitespace trim. Zero accounting totals altered."""
-    fix_key = "merge_duplicate_names_20261229_v1"
+    fix_key = "merge_duplicate_names_20261229_v2"
     cur = conn.cursor()
     cur.execute("CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)")
     if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
@@ -1489,7 +1489,12 @@ def _run_once_merge_duplicate_names_20261229(conn):
     # 4. City typo Kunagadh -> Junagadh
     c_city = cur.execute("UPDATE parties SET city = 'Junagadh' WHERE LOWER(TRIM(city)) = 'kunagadh'").rowcount
     if c_city: changes.append(f"parties.city: Junagadh->{c_city}")
-    # 5. Trim leading/trailing spaces across name columns
+    # 5. Merge identical parcel vendor spellings
+    c_ma = cur.execute(
+        "UPDATE rojmel SET party_name = 'Mahendra Arvind Angadia' WHERE LOWER(TRIM(party_name)) IN ('mahendra arvind (parcel vala)', 'mahendra arvind aangadiya')"
+    ).rowcount
+    if c_ma: changes.append(f"rojmel.MahendraArvind->{c_ma}")
+    # 6. Trim leading/trailing spaces across name columns
     for tbl, col in [
         ("rojmel", "party_name"), ("sales_records", "customer_party"), ("sales_records", "broker_name"),
         ("rough_lots", "party_name"), ("kv_inventory", "party_name"),
@@ -8444,7 +8449,27 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
                 "dir_label": "ચૂકવવાના" if e["balance"] > 0.01 else "ચૂકતે",
             })
 
-        # 3. Direct Rojmel Parties (non-purchase_payment, non-sale_receipt — e.g. Manishbhai, Upad, Angadia)
+        # 3. Build Buyers map FIRST so no party ever appears twice (e.g. Amitbhai Verma, R Pethani)
+        cur.execute("""
+            SELECT customer_party, COALESCE(net_in_hand_amount, grand_total, total_amount, 0) AS net_amt,
+                   COALESCE(paid_amount, 0) AS paid_amount, COALESCE(balance_amount, 0) AS balance_amount
+            FROM sales_records
+            WHERE COALESCE(lot_type,'own_rough') != 'job_work'
+              AND TRIM(COALESCE(customer_party,'')) != ''
+        """)
+        b_map = {}
+        for r in cur.fetchall():
+            raw_p = (r["customer_party"] or "").strip()
+            nk = _kw_norm(raw_p)
+            if nk not in b_map:
+                b_map[nk] = {"name": raw_p, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0}
+            e = b_map[nk]
+            e["count"] += 1
+            e["total"] = round(e["total"] + float(r["net_amt"] or 0), 2)
+            e["paid"] = round(e["paid"] + float(r["paid_amount"] or 0), 2)
+            e["balance"] = round(e["balance"] + float(r["balance_amount"] or 0), 2)
+
+        # 4. Direct Rojmel Parties (strictly excluding Shailesh, Sellers, AND Buyers so ZERO duplicates!)
         cur.execute("""
             SELECT party_name, type, category, amount, notes FROM rojmel
             WHERE COALESCE(app_scope,'')='kamlesh'
@@ -8455,7 +8480,7 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
         for r in cur.fetchall():
             raw_p = (r["party_name"] or "").strip()
             nk = _kw_norm(raw_p)
-            if nk in seller_map or _kw_is_shailesh_inv(raw_p):
+            if nk in seller_map or nk in b_map or _kw_is_shailesh_inv(raw_p):
                 continue
             # Exclude paper round-trip uchhina_aavak on Manishbhai so Khatawahi shows clean ₹26,84,800 paid!
             if nk == "manishbhai" and (r["category"] or "").lower() == "uchhina_aavak" and (r["type"] or "").lower() == "aavak":
@@ -8481,25 +8506,7 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
                 "dir_label": "આપ્યા" if net >= 0 else "મળ્યા",
             })
 
-        # 4. Sales Buyers (Receivables)
-        cur.execute("""
-            SELECT customer_party, COALESCE(net_in_hand_amount, grand_total, total_amount, 0) AS net_amt,
-                   COALESCE(paid_amount, 0) AS paid_amount, COALESCE(balance_amount, 0) AS balance_amount
-            FROM sales_records
-            WHERE COALESCE(lot_type,'own_rough') != 'job_work'
-              AND TRIM(COALESCE(customer_party,'')) != ''
-        """)
-        b_map = {}
-        for r in cur.fetchall():
-            raw_p = (r["customer_party"] or "").strip()
-            nk = _kw_norm(raw_p)
-            if nk not in b_map:
-                b_map[nk] = {"name": raw_p, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0}
-            e = b_map[nk]
-            e["count"] += 1
-            e["total"] = round(e["total"] + float(r["net_amt"] or 0), 2)
-            e["paid"] = round(e["paid"] + float(r["paid_amount"] or 0), 2)
-            e["balance"] = round(e["balance"] + float(r["balance_amount"] or 0), 2)
+        # Append Buyers group last (neat order: Shailesh -> Sellers -> Direct Rojmel -> Buyers)
         for nk, e in sorted(b_map.items(), key=lambda x: (-x[1]["balance"], -x[1]["total"])):
             items.append({
                 "key": f"buyer::{e['name']}",
@@ -8601,6 +8608,8 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
         for r in cur.fetchall():
             raw_p = (r["party_name"] or "").strip()
             nk = _kw_norm(raw_p)
+            if nk in sup_map or nk in jw_map or nk in k_map or nk in ("kamleshbhai (trading)", "kamlesh", "kamleshbhai"):
+                continue
             if nk not in fr_map:
                 fr_map[nk] = {"name": raw_p, "count": 0, "in_amt": 0.0, "out_amt": 0.0}
             e = fr_map[nk]
@@ -8781,6 +8790,33 @@ def get_khatawahi_ledger(
                     "credit": diff if diff > 0 else 0.0,
                     "notes": "Auto-reconciled with sale paid_amount",
                 }))
+
+        # Include any non-sale uchhina entries for the same buyer (e.g. R Pethani ₹75,000 lent & returned)
+        cur.execute("""
+            SELECT * FROM rojmel
+            WHERE COALESCE(app_scope,'')='kamlesh'
+              AND COALESCE(ref_type,'') NOT IN ('purchase_payment', 'sale_receipt', 'sale_dalali_auto')
+              AND (type IN ('uchhina_aapya', 'uchhina_lidha') OR LOWER(COALESCE(category,'')) LIKE '%uchhina%')
+            ORDER BY date ASC, id ASC
+        """)
+        for r in cur.fetchall():
+            rd = dict(r)
+            if _kw_norm(rd.get("party_name")) != p_norm:
+                continue
+            dt = rd.get("date") or ""
+            tp = (rd.get("type") or "").lower()
+            amt = round(float(rd.get("amount") or 0), 2)
+            is_in = (tp == "aavak")
+            events.append((dt, 4, rd["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "ઉછીના પરત" if is_in else "ઉછીના આપ્યા",
+                "badge_color": "emerald" if is_in else "purple",
+                "lot_no": "UCHHINA",
+                "description": rd.get("notes") or ("ઉછીના પરત મળ્યા" if is_in else "ઉછીના આપ્યા"),
+                "debit": 0.0 if is_in else amt,
+                "credit": amt if is_in else 0.0,
+                "notes": rd.get("category") or "",
+            }))
 
     elif sc == "factory" and grp == "kamlesh":
         debit_label = "માલ મોકલ્યો (Sent ₹)"
