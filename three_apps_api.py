@@ -8656,6 +8656,49 @@ def _kw_is_shailesh_inv(party_name: Optional[str]) -> bool:
     return n.startswith("factory (shailesh)") or n == "shailesh" or n == "shaileshbhai"
 
 
+def _kw_canon_broker(raw_name: Optional[str]):
+    """Normalize broker aliases/typos to a canonical (key, display_name) tuple."""
+    s = (raw_name or "").strip()
+    n = _kw_norm(s)
+    if not n or n in ("-", "direct", "none", "n/a", "na"):
+        return None, None
+    if "savj" in n or "savaj" in n or "kotad" in n:
+        return "savajibhai kotadiya", "Savajibhai Kotadiya"
+    if "lunghiya" in n or n in ("kishorbhai l", "k lunghiya", "k. lunghiya"):
+        return "k. lunghiya", "K. Lunghiya (Kishorbhai)"
+    if "manoj" in n and ("rawal" in n or "m rawal" in n):
+        return "manojbhai rawal", "Manojbhai Rawal"
+    if "rajani" in n:
+        return "rajanibhai", "Rajanibhai"
+    if "anil" in n and "nvs" in n:
+        return "anil nvs", "Anil NVS"
+    if "kalsari" in n:
+        return "s kalsari", "S Kalsari"
+    return n, s
+
+
+def _kw_rojmel_broker_key(party_name: Optional[str], notes: Optional[str]):
+    """Match non-sale/non-purchase rojmel rows (dalali, parcel/angadia kharch, broker cash) to canonical broker."""
+    bk, _ = _kw_canon_broker(party_name)
+    # Only accept strong matches from party_name or notes for known brokers (avoid false positives)
+    p = _kw_norm(party_name)
+    nt = _kw_norm(notes)
+    comb = p + " " + nt
+    if "savj" in comb or "savaj" in comb or "kotad" in comb:
+        return "savajibhai kotadiya"
+    if "lunghiya" in p or "kishorbhai l" in p:
+        return "k. lunghiya"
+    if "manoj" in p and "rawal" in p:
+        return "manojbhai rawal"
+    if "rajani" in p:
+        return "rajanibhai"
+    if "anil" in p and "nvs" in p:
+        return "anil nvs"
+    if "kalsari" in p:
+        return "s kalsari"
+    return bk
+
+
 @router.get("/api/khatawahi/parties")
 def get_khatawahi_parties(scope: str = "kamlesh"):
     sc = (scope or "kamlesh").strip().lower()
@@ -8709,37 +8752,63 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
                 "dir_label": "ચૂકવવાના" if e["balance"] > 0.01 else "ચૂકતે",
             })
 
-        # 3. Build Buyers map FIRST so no party ever appears twice (e.g. Amitbhai Verma, R Pethani)
+        # 3. Build Buyers map & Brokers map FIRST so no party/broker ever fragments or duplicates
         cur.execute("""
-            SELECT customer_party, COALESCE(net_in_hand_amount, grand_total, total_amount, 0) AS net_amt,
+            SELECT customer_party, broker_name,
+                   COALESCE(net_in_hand_amount, grand_total, total_amount, 0) AS net_amt,
+                   COALESCE(dalali_amount, 0) AS dal_amt,
                    COALESCE(paid_amount, 0) AS paid_amount, COALESCE(balance_amount, 0) AS balance_amount
             FROM sales_records
             WHERE COALESCE(lot_type,'own_rough') != 'job_work'
-              AND TRIM(COALESCE(customer_party,'')) != ''
         """)
         b_map = {}
+        br_map = {}
         for r in cur.fetchall():
             raw_p = (r["customer_party"] or "").strip()
-            nk = _kw_norm(raw_p)
-            if nk not in b_map:
-                b_map[nk] = {"name": raw_p, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0}
-            e = b_map[nk]
-            e["count"] += 1
-            e["total"] = round(e["total"] + float(r["net_amt"] or 0), 2)
-            e["paid"] = round(e["paid"] + float(r["paid_amount"] or 0), 2)
-            e["balance"] = round(e["balance"] + float(r["balance_amount"] or 0), 2)
+            if raw_p:
+                nk = _kw_norm(raw_p)
+                if nk not in b_map:
+                    b_map[nk] = {"name": raw_p, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0}
+                e = b_map[nk]
+                e["count"] += 1
+                e["total"] = round(e["total"] + float(r["net_amt"] or 0), 2)
+                e["paid"] = round(e["paid"] + float(r["paid_amount"] or 0), 2)
+                e["balance"] = round(e["balance"] + float(r["balance_amount"] or 0), 2)
+            bk, bdisp = _kw_canon_broker(r["broker_name"])
+            if bk:
+                if bk not in br_map:
+                    br_map[bk] = {"name": bdisp, "count": 0, "total": 0.0, "paid": 0.0, "balance": 0.0, "dalali": 0.0, "cash_kharch": 0.0}
+                be = br_map[bk]
+                be["count"] += 1
+                be["total"] = round(be["total"] + float(r["net_amt"] or 0), 2)
+                be["paid"] = round(be["paid"] + float(r["paid_amount"] or 0), 2)
+                be["balance"] = round(be["balance"] + float(r["balance_amount"] or 0), 2)
+                be["dalali"] = round(be["dalali"] + float(r["dal_amt"] or 0), 2)
 
-        # 4. Direct Rojmel Parties (strictly excluding Shailesh, Sellers, AND Buyers so ZERO duplicates!)
+        # 4. Direct Rojmel Parties (strictly excluding Shailesh, Sellers, Buyers, AND Broker-linked kharch/dalali)
         cur.execute("""
-            SELECT party_name, type, category, amount, notes FROM rojmel
+            SELECT party_name, type, category, ref_type, amount, notes FROM rojmel
             WHERE COALESCE(app_scope,'')='kamlesh'
-              AND COALESCE(ref_type,'') NOT IN ('purchase_payment', 'sale_receipt', 'sale_dalali_auto')
+              AND COALESCE(ref_type,'') NOT IN ('purchase_payment', 'sale_receipt')
               AND TRIM(COALESCE(party_name,'')) != ''
         """)
         rj_map = {}
         for r in cur.fetchall():
             raw_p = (r["party_name"] or "").strip()
             nk = _kw_norm(raw_p)
+            amt = float(r["amount"] or 0)
+            rt = (r["ref_type"] or "").lower()
+            # Route broker dalali & broker-linked parcel/angadia/cash rows into that broker's unified ledger
+            rbk = _kw_rojmel_broker_key(raw_p, r["notes"])
+            if rbk and rbk in br_map:
+                br_map[rbk]["count"] += 1
+                if (r["type"] or "").lower() == "aavak":
+                    br_map[rbk]["paid"] = round(br_map[rbk]["paid"] + amt, 2)
+                else:
+                    br_map[rbk]["cash_kharch"] = round(br_map[rbk]["cash_kharch"] + amt, 2)
+                continue
+            if rt == "sale_dalali_auto":
+                continue
             if nk in seller_map or nk in b_map or _kw_is_shailesh_inv(raw_p):
                 continue
             # Exclude paper round-trip uchhina_aavak on Manishbhai so Khatawahi shows clean ₹26,84,800 paid!
@@ -8749,7 +8818,6 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
                 rj_map[nk] = {"name": raw_p, "count": 0, "in_amt": 0.0, "out_amt": 0.0}
             e = rj_map[nk]
             e["count"] += 1
-            amt = float(r["amount"] or 0)
             if (r["type"] or "").lower() == "aavak":
                 e["in_amt"] = round(e["in_amt"] + amt, 2)
             else:
@@ -8766,7 +8834,21 @@ def get_khatawahi_parties(scope: str = "kamlesh"):
                 "dir_label": "આપ્યા" if net >= 0 else "મળ્યા",
             })
 
-        # Append Buyers group last (neat order: Shailesh -> Sellers -> Direct Rojmel -> Buyers)
+        # 5. Brokers group (unified Sales + Dalali + Parcel/Angadia Cash!)
+        for bk, be in sorted(br_map.items(), key=lambda x: (-x[1]["balance"], -x[1]["total"])):
+            items.append({
+                "key": f"broker::{be['name']}",
+                "group": "broker",
+                "group_label": "🧑‍💼 દલાલ (Brokers — વેચાણ + ખર્ચ/દલાલી)",
+                "name": be["name"],
+                "count": be["count"],
+                "total": round(be["total"] + be["cash_kharch"], 2),
+                "paid": be["paid"],
+                "balance": be["balance"],
+                "dir_label": "લેવાના" if be["balance"] > 0.01 else "ચૂકતે",
+            })
+
+        # Append Buyers group last (neat order: Shailesh -> Sellers -> Direct Rojmel -> Brokers -> Buyers)
         for nk, e in sorted(b_map.items(), key=lambda x: (-x[1]["balance"], -x[1]["total"])):
             items.append({
                 "key": f"buyer::{e['name']}",
@@ -9076,6 +9158,71 @@ def get_khatawahi_ledger(
                 "debit": 0.0 if is_in else amt,
                 "credit": amt if is_in else 0.0,
                 "notes": rd.get("category") or "",
+            }))
+
+    elif sc == "kamlesh" and grp == "broker":
+        bk, bdisp = _kw_canon_broker(p_raw)
+        if bk:
+            display_name = bdisp
+        debit_label = "વેચાણ / ખર્ચ / દલાલી (Bill/Out ₹)"
+        credit_label = "જમા / મળેલા પૈસા (Received ₹)"
+        bal_pos_label = "લેવાના બાકી"
+        bal_neg_label = "વધારાના જમા"
+        cur.execute("SELECT * FROM sales_records WHERE COALESCE(lot_type,'own_rough') != 'job_work' ORDER BY date ASC, id ASC")
+        matched = [dict(r) for r in cur.fetchall() if _kw_canon_broker(r["broker_name"])[0] == bk]
+        for r in matched:
+            dt = r.get("date") or ""
+            net_v = round(float(r.get("net_in_hand_amount") or r.get("grand_total") or r.get("total_amount") or 0), 2)
+            paid_v = round(float(r.get("paid_amount") or 0), 2)
+            bal_v = round(float(r.get("balance_amount") or 0), 2)
+            dal_v = round(float(r.get("dalali_amount") or 0), 2)
+            lot = r.get("lot_no") or r.get("invoice_no") or f"S-{r['id']}"
+            events.append((dt, 1, r["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": "વેચાણ (દલાલ)",
+                "badge_color": "blue",
+                "lot_no": lot,
+                "description": f"{lot} ({float(r.get('carats') or 0):.2f} ct) • પાર્ટી: {r.get('customer_party') or '-'} • દલાલી: ₹{dal_v:,.0f}",
+                "debit": net_v, "credit": 0.0,
+                "notes": f"Due: {_kw_fmt_date(r.get('due_date'))} | બાકી: ₹{bal_v:,.0f}",
+            }))
+            if paid_v > 0.01:
+                events.append((dt, 2, r["id"], {
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "type_badge": "જમા મળ્યા",
+                    "badge_color": "emerald",
+                    "lot_no": lot,
+                    "description": f"પાર્ટી પેમેન્ટ મળ્યું — {r.get('customer_party') or ''}",
+                    "debit": 0.0, "credit": paid_v,
+                    "notes": f"Sale #{r['id']} ({r.get('payment_status') or '-'})",
+                }))
+        # All non-sale/non-purchase rojmel rows linked to this broker (dalali, parcel/angadia kharch, cash)
+        cur.execute("""
+            SELECT * FROM rojmel
+            WHERE COALESCE(app_scope,'')='kamlesh'
+              AND COALESCE(ref_type,'') NOT IN ('purchase_payment', 'sale_receipt')
+            ORDER BY date ASC, id ASC
+        """)
+        for r in cur.fetchall():
+            rd = dict(r)
+            if _kw_rojmel_broker_key(rd.get("party_name"), rd.get("notes")) != bk:
+                continue
+            dt = rd.get("date") or ""
+            tp = (rd.get("type") or "").lower()
+            rt = (rd.get("ref_type") or "").lower()
+            amt = round(float(rd.get("amount") or 0), 2)
+            is_in = (tp == "aavak")
+            badge = "દલાલી આપ્યા" if rt == "sale_dalali_auto" else ("આવક" if is_in else "પાર્સલ/ખર્ચ")
+            bcol = "amber" if rt == "sale_dalali_auto" else ("emerald" if is_in else "rose")
+            events.append((dt, 3, rd["id"], {
+                "date": dt, "date_disp": _kw_fmt_date(dt),
+                "type_badge": badge,
+                "badge_color": bcol,
+                "lot_no": rd.get("category") or "CASH",
+                "description": f"{rd.get('party_name') or ''} — {rd.get('category') or ''}".strip(" —"),
+                "debit": 0.0 if is_in else amt,
+                "credit": amt if is_in else 0.0,
+                "notes": rd.get("notes") or "",
             }))
 
     elif sc == "factory" and grp == "kamlesh":
