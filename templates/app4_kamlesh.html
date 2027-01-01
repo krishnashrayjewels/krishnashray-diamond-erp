@@ -3598,6 +3598,24 @@
       renderUghraniPopup4();
     }
 
+    function _cleanUghBroker(b) {
+      const s = String(b || '').trim();
+      if (!s || s === '-' || /^direct$/i.test(s) || /^n\/?a$/i.test(s)) return '';
+      return s;
+    }
+
+    function _ughOpenPartyKw(name) {
+      const s = String(name || '').trim();
+      if (!s || s === 'ડાયરેક્ટ (દલાલ વગર)') return;
+      openKhatawahi4('buyer::' + s);
+    }
+
+    function _ughOpenBrokerKw(name) {
+      const s = _cleanUghBroker(name);
+      if (!s || s === 'ડાયરેક્ટ (દલાલ વગર)') return;
+      openKhatawahi4('broker::' + s);
+    }
+
     function _ughraniRowHtml(u, partyMap) {
       let badge = '';
       if (u.days_left < 0) {
@@ -3607,33 +3625,42 @@
       } else {
         badge = `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">🟢 ${u.days_left} દિવસ બાકી</span>`;
       }
-      const partyLower = (u.party || '').toLowerCase();
+      const partyName = (u.party || '').trim();
+      const brokerName = _cleanUghBroker(u.broker_name);
+      const partyLower = partyName.toLowerCase();
       const isAmit = partyLower.includes('amit') && (partyLower.includes('jain') || partyLower.includes('bhai') || partyLower.includes('kanpur'));
-      const uJson = JSON.stringify(u).replace(/'/g, "&apos;");
+      const uSafe = Object.assign({}, u, { broker_name: brokerName });
+      const uJson = JSON.stringify(uSafe).replace(/'/g, "&apos;");
       let whatsappBtn = '';
       if (isAmit) {
         whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/50 rounded text-[10px] font-bold whitespace-nowrap">💬 અમિતભાઈ (Hindi)</button>`;
-      } else if (u.broker_name) {
-        whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 rounded text-[10px] font-bold whitespace-nowrap">💬 દલાલ (${u.broker_name})</button>`;
+      } else if (brokerName) {
+        whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 rounded text-[10px] font-bold whitespace-nowrap">💬 દલાલ (${brokerName})</button>`;
       } else {
         whatsappBtn = `<button onclick='sendSmartReminder(${uJson})' class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded text-[10px] font-bold whitespace-nowrap">💬 WhatsApp</button>`;
       }
-      const pInfo = partyMap[(u.party || 'Unknown').trim()];
+      const pInfo = partyMap[partyName || 'Unknown'];
+      const pAttr = partyName.replace(/"/g, '&quot;');
+      const bAttr = brokerName.replace(/"/g, '&quot;');
       const multiTag = (pInfo && pInfo.count > 1 && app4UghraniMode === 'date')
         ? `<br><span class="text-[10px] text-amber-300/90 font-semibold">કુલ (${pInfo.count} બિલ): ₹${Math.round(pInfo.bal).toLocaleString('en-IN')}</span>`
         : '';
       return `
         <tr class="hover:bg-slate-800/40 transition">
-          <td class="font-bold text-white whitespace-nowrap">${u.party}${u.city ? ` <span class="text-[10px] text-slate-400 font-normal">(${u.city})</span>` : ''}${multiTag}</td>
-          <td class="font-black text-amber-400 text-sm whitespace-nowrap">₹${Number(u.balance || 0).toLocaleString('en-IN')}</td>
+          <td class="font-bold text-white whitespace-nowrap">
+            <button type="button" onclick="openPayHist4('app4_sale', ${u.id})" class="text-left hover:text-amber-300 hover:underline transition cursor-pointer" title="આ બિલની સંપૂર્ણ વિગત & પેમેન્ટ હિસ્ટ્રી જુઓ">${partyName}</button>
+            <button type="button" data-p="${pAttr}" onclick="_ughOpenPartyKw(this.dataset.p)" class="ml-1 px-1 py-0.5 rounded bg-slate-800 hover:bg-amber-600/40 text-amber-300 text-[9px] border border-slate-700" title="આ પાર્ટીની સંપૂર્ણ ખાતાવહી ખોલો">📒</button>${u.city ? ` <span class="text-[10px] text-slate-400 font-normal">(${u.city})</span>` : ''}${multiTag}
+          </td>
+          <td class="font-black text-amber-400 text-sm whitespace-nowrap"><button type="button" onclick="openPayHist4('app4_sale', ${u.id})" class="hover:underline cursor-pointer" title="બિલ & પેમેન્ટ હિસ્ટ્રી જુઓ">₹${Number(u.balance || 0).toLocaleString('en-IN')}</button></td>
           <td class="whitespace-nowrap">${badge}</td>
           <td class="font-mono font-bold text-white whitespace-nowrap">${fmtD(u.due_date) || '-'}</td>
-          <td class="whitespace-nowrap">${u.broker_name ? `<span class="font-semibold text-orange-300">${u.broker_name}</span>${u.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${u.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ (દલાલ વગર)</span>'}</td>
-          <td class="text-cyan-300 font-mono whitespace-nowrap">${u.lot_no} <span class="text-[10px] text-slate-400">(${u.carats || '-'}ct)</span></td>
+          <td class="whitespace-nowrap">${brokerName ? `<button type="button" data-b="${bAttr}" onclick="_ughOpenBrokerKw(this.dataset.b)" class="font-semibold text-orange-300 hover:text-amber-200 hover:underline cursor-pointer text-left" title="દલાલની સંપૂર્ણ ખાતાવહી ખોલો">${brokerName} 📒</button>${u.broker_mobile ? `<br><span class="text-[10px] text-slate-400 font-mono">${u.broker_mobile}</span>` : ''}` : '<span class="text-slate-500 text-[11px]">ડાયરેક્ટ (દલાલ વગર)</span>'}</td>
+          <td class="text-cyan-300 font-mono whitespace-nowrap"><button type="button" onclick="openPayHist4('app4_sale', ${u.id})" class="hover:text-cyan-200 hover:underline cursor-pointer" title="આ લોટ/બિલની વિગત જુઓ">${u.lot_no} <span class="text-[10px] text-slate-400">(${u.carats || '-'}ct)</span></button></td>
           <td class="text-slate-300 whitespace-nowrap">₹${Number(u.total || 0).toLocaleString('en-IN')}</td>
           <td class="text-emerald-400 whitespace-nowrap">₹${Number(u.paid || 0).toLocaleString('en-IN')}</td>
           <td class="text-right whitespace-nowrap">
             <div class="flex items-center justify-end gap-1">
+              <button onclick="openPayHist4('app4_sale', ${u.id})" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded text-[10px] font-bold" title="સંપૂર્ણ વિગત & PDF">📜</button>
               <button onclick="openReceiveSaleModal(${u.id})" class="px-2.5 py-1 bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 rounded text-[10px] font-bold">💰 જમા કરો</button>
               ${whatsappBtn}
             </div>
@@ -3663,7 +3690,7 @@
       let sumBill = 0, sumPaid = 0, sumBal = 0;
       list.forEach(u => {
         const pKey = (u.party || 'Unknown').trim();
-        const bKey = (u.broker_name || '').trim() || 'ડાયરેક્ટ (દલાલ વગર)';
+        const bKey = _cleanUghBroker(u.broker_name) || 'ડાયરેક્ટ (દલાલ વગર)';
         if (!partyMap[pKey]) partyMap[pKey] = { key: pKey, bal: 0, count: 0, rows: [] };
         partyMap[pKey].bal += Number(u.balance || 0); partyMap[pKey].count += 1; partyMap[pKey].rows.push(u);
         if (!brokerMap[bKey]) brokerMap[bKey] = { key: bKey, bal: 0, count: 0, rows: [] };
@@ -3678,7 +3705,10 @@
         const sorted = Object.values(chipMap).sort((a, b) => b.bal - a.bal);
         partyBox.classList.remove('hidden');
         partyBox.innerHTML = `<span class="text-amber-300 font-bold self-center mr-1">${chipLbl}</span>` +
-          sorted.map(p => `<span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 whitespace-nowrap">${p.key}${p.count > 1 ? ` <span class="text-slate-400">(${p.count})</span>` : ''}: <b class="text-amber-400">₹${Math.round(p.bal).toLocaleString('en-IN')}</b></span>`).join('');
+          sorted.map(p => {
+            const fnCall = (app4UghraniMode === 'broker') ? '_ughOpenBrokerKw(this.dataset.k)' : '_ughOpenPartyKw(this.dataset.k)';
+            return `<button type="button" data-k="${p.key.replace(/"/g,'&quot;')}" onclick="${fnCall}" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-600/35 border border-slate-700 hover:border-amber-400 text-slate-200 whitespace-nowrap cursor-pointer transition" title="ક્લિક કરો: સંપૂર્ણ ખાતાવહી જુઓ">${p.key}${p.count > 1 ? ` <span class="text-slate-400">(${p.count})</span>` : ''}: <b class="text-amber-400">₹${Math.round(p.bal).toLocaleString('en-IN')}</b></button>`;
+          }).join('');
       }
       if (app4UghraniMode === 'date') {
         const byDue = [...list].sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999));
@@ -3686,9 +3716,10 @@
       } else {
         const grpMap = (app4UghraniMode === 'broker') ? brokerMap : partyMap;
         const grpIcon = (app4UghraniMode === 'broker') ? '🤝' : '👤';
+        const fnCall = (app4UghraniMode === 'broker') ? '_ughOpenBrokerKw(this.dataset.k)' : '_ughOpenPartyKw(this.dataset.k)';
         const groups = Object.values(grpMap).sort((a, b) => b.bal - a.bal);
         tbody.innerHTML = groups.map(g => {
-          const hdr = `<tr class="bg-amber-950/35 border-t-2 border-amber-500/40"><td colspan="9" class="py-2 px-3 font-black text-amber-300 text-xs">${grpIcon} ${g.key} <span class="text-slate-400 font-normal">(${g.count} બિલ)</span> — કુલ લેવાના: <span class="text-white text-sm">₹${Math.round(g.bal).toLocaleString('en-IN')}</span></td></tr>`;
+          const hdr = `<tr class="bg-amber-950/35 border-t-2 border-amber-500/40"><td colspan="9" class="py-2 px-3 font-black text-amber-300 text-xs"><button type="button" data-k="${g.key.replace(/"/g,'&quot;')}" onclick="${fnCall}" class="hover:underline cursor-pointer" title="ખાતાવહી ખોલો">${grpIcon} ${g.key} 📒</button> <span class="text-slate-400 font-normal">(${g.count} બિલ)</span> — કુલ લેવાના: <span class="text-white text-sm">₹${Math.round(g.bal).toLocaleString('en-IN')}</span></td></tr>`;
           const inner = [...g.rows].sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999)).map(u => _ughraniRowHtml(u, partyMap)).join('');
           return hdr + inner;
         }).join('');
@@ -4472,7 +4503,17 @@
           ).join('') + '</optgroup>';
         }
         sel.innerHTML = html || '<option value="">કોઈ બાકી બિલ નથી ✅</option>';
-        if (preKey) sel.value = preKey;
+        if (preKey) {
+          sel.value = preKey;
+          if (sel.value !== preKey) {
+            const [pg, ...pr] = String(preKey).split('::');
+            const pLow = pr.join('::').toLowerCase().trim();
+            const opts = Array.from(sel.options);
+            const hit = opts.find(o => o.value.toLowerCase() === String(preKey).toLowerCase())
+              || opts.find(o => o.value.toLowerCase().startsWith(pg.toLowerCase() + '::') && (o.value.toLowerCase().includes(pLow) || pLow.includes(o.value.split('::')[1].toLowerCase().split(' ')[0])));
+            if (hit) sel.value = hit.value;
+          }
+        }
         sfTargetChanged();
       } catch (err) {
         sel.innerHTML = '<option value="">લોડ એરર</option>';
@@ -4964,7 +5005,17 @@
         pills.innerHTML = quick.map(p =>
           `<button type="button" onclick="selectKwKey('4', this.dataset.k)" data-k="${p.key.replace(/"/g,'&quot;')}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-600/40 border border-slate-700 hover:border-amber-400 text-[11px] font-bold text-slate-200 transition">${p.name.split(' (')[0]} <span class="text-amber-300">₹${Math.round(Math.abs(p.balance||0)).toLocaleString('en-IN')}</span></button>`
         ).join('');
-        if (preKey) sel.value = preKey;
+        if (preKey) {
+          sel.value = preKey;
+          if (sel.value !== preKey) {
+            const [pg, ...pr] = String(preKey).split('::');
+            const pLow = pr.join('::').toLowerCase().trim();
+            const opts = Array.from(sel.options);
+            const hit = opts.find(o => o.value.toLowerCase() === String(preKey).toLowerCase())
+              || opts.find(o => o.value.toLowerCase().startsWith(pg.toLowerCase() + '::') && (o.value.toLowerCase().includes(pLow) || pLow.includes(o.value.split('::')[1].toLowerCase().split(' ')[0])));
+            if (hit) sel.value = hit.value;
+          }
+        }
         await loadKhatawahiLedger('4');
       } catch (e) {
         sel.innerHTML = `<option>Error: ${e.message}</option>`;

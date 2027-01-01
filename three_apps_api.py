@@ -1617,14 +1617,15 @@ def _run_once_collapse_zero_dust_20270101(conn):
 
 def _run_once_fix_dk_hpht_28_dalali_0(conn):
     """One-time safe fix per Kamlesh (01 Jan 2027): D K Diamond HPHT #28 (5.30ct @ ₹6,821 = ₹36,151)
-    is Direct (no broker) — remove mistaken 1% dalali (₹362) so Net & Balance = ₹36,151."""
-    fix_key = "fix_dk_hpht_28_dalali_0_20270101"
+    is Direct (no broker) — remove mistaken 1% dalali (₹362) so Net & Balance = ₹36,151.
+    v2 key ensures live rows with broker_name='-' (not just '') are also fixed cleanly."""
+    fix_key = "fix_dk_hpht_28_dalali_0_v2_20270101"
     cur = conn.cursor()
     cur.execute("CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)")
     if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
         return
     row = cur.execute(
-        "SELECT id, grand_total, paid_amount, original_carats, billed_carats FROM sales_records WHERE id=28 AND lot_no='HPHT' AND LOWER(TRIM(customer_party))='d k diamond' AND COALESCE(TRIM(broker_name),'')='' AND ABS(grand_total - 36151.0) < 2.0 AND dalali_pct > 0"
+        "SELECT id, grand_total, paid_amount, original_carats, billed_carats FROM sales_records WHERE id=28 AND lot_no='HPHT' AND LOWER(TRIM(customer_party))='d k diamond' AND COALESCE(TRIM(broker_name),'') IN ('', '-') AND ABS(grand_total - 36151.0) < 2.0 AND dalali_pct > 0"
     ).fetchone()
     detail = "already 0%"
     if row:
@@ -1636,7 +1637,7 @@ def _run_once_fix_dk_hpht_28_dalali_0(conn):
         st = "paid" if new_bal <= 1.0 else ("partial" if paid > 0.01 else "unpaid")
         cur.execute("""
             UPDATE sales_records
-            SET dalali_pct=0.0, dalali_amount=0.0, net_in_hand_amount=?, actual_rate_per_carat=?, balance_amount=?, payment_status=?
+            SET broker_name='', dalali_pct=0.0, dalali_amount=0.0, net_in_hand_amount=?, actual_rate_per_carat=?, balance_amount=?, payment_status=?
             WHERE id=28
         """, (gt, act_rt, new_bal, st))
         detail = f"Sale #28 HPHT: dalali 1%->0%, net=₹{gt:.2f}, bal=₹{new_bal:.2f}"
