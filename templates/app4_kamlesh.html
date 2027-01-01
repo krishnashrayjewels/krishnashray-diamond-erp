@@ -3799,48 +3799,49 @@
       }
     }
 
+    function _gujCallName(name) {
+      const n = String(name || '').trim();
+      if (!n) return '';
+      if (/(જી|ji|સાહેબ|saheb)$/i.test(n)) return n;
+      return n + ' જી';
+    }
+
     function sendSmartReminder(u) {
-      const party = u.party || '';
+      const party = (u.party || '').trim();
       const partyLower = party.toLowerCase();
       const isAmitbhaiJain = partyLower.includes('amit') && (partyLower.includes('jain') || partyLower.includes('bhai') || partyLower.includes('kanpur'));
-      const balance = Number(u.balance || 0).toLocaleString('en-IN');
-      const total = Number(u.total || 0).toLocaleString('en-IN');
       const carats = u.carats || 0;
-      const rate = Number(u.rate_per_carat || 0).toLocaleString('en-IN');
-      const dueDate = fmtD(u.due_date || '');
-      const lot = u.lot_no || 'PARCEL';
+      const ctText = carats ? `${carats} ct` : 'હીરા';
       const daysLeft = u.days_left !== undefined ? u.days_left : 0;
-      
+      const broker = (u.broker_name || '').trim();
+
       let msg = '';
       let targetMobile = '';
 
       if (isAmitbhaiJain) {
-        // SPECIAL RULE: For AMITBHAI JAIN, direct message in English letters with Hindi wording (Hinglish)
+        // SPECIAL RULE: For AMITBHAI JAIN, Hinglish — soft, clean, carat + name only
         targetMobile = u.mobile || u.broker_mobile || '';
-        if (daysLeft < 0) {
-          msg = `Amitbhai, ye mal jo aapko becha he usaki ye vigat he: (Lot: ${lot}, ${carats} ct @ Rs.${rate} = Total: Rs.${total}). Aapka payment due ho chuka he (${Math.abs(daysLeft)} din pehle due date thi: ${dueDate}). Baki rakam Rs.${balance} he, kripya payment kara dijiye. - Kamlesh Dobariya, Krishnashray Jewels (Mo. 9712991507)`;
-        } else if (daysLeft <= 2) {
-          msg = `Amitbhai, ye mal jo aapko becha he usaki ye vigat he: (Lot: ${lot}, ${carats} ct @ Rs.${rate} = Total: Rs.${total}). Aapka payment ${daysLeft === 0 ? 'aaj' : '2 din me'} due ho raha he (${dueDate}). Kripya payment kara dijiye. - Kamlesh Dobariya, Krishnashray Jewels (Mo. 9712991507)`;
+        if (daysLeft <= 0) {
+          msg = `Jai Shree Krishna Amitbhai 🙏\n${ctText} wale parcel ke payment ka kya hua? Free hoke mujhe call kijiyega.\n- Kamlesh Dobariya (Mo. 9712991507)`;
         } else {
-          msg = `Amitbhai, ye mal jo aapko becha he usaki ye vigat he: (Lot: ${lot}, ${carats} ct @ Rs.${rate} = Total: Rs.${total}). Due Date: ${dueDate}. Kripya dhyan rakhiyega. - Kamlesh Dobariya, Krishnashray Jewels (Mo. 9712991507)`;
+          msg = `Jai Shree Krishna Amitbhai 🙏\n${ctText} wale parcel ke payment ka dhyan rakhiyega, free hoke ek bar call kijiyega.\n- Kamlesh Dobariya (Mo. 9712991507)`;
+        }
+      } else if (broker) {
+        // GENERAL RULE: Message goes to BROKER (દલાલ) — soft, ONLY carat + party/broker name
+        targetMobile = u.broker_mobile || u.mobile || '';
+        const pPart = party ? `${party} વાળા ${ctText}` : `${ctText} વાળા પાર્સલ`;
+        if (daysLeft <= 0) {
+          msg = `જય શ્રી કૃષ્ણ ${_gujCallName(broker)} 🙏\n${pPart} ના પેમેન્ટનું શું થયું? ફ્રી થઈને મને કોલ કરજો.\n- કમલેશ ડોબરિયા (Mo. 9712991507)`;
+        } else {
+          msg = `જય શ્રી કૃષ્ણ ${_gujCallName(broker)} 🙏\n${pPart} ના પેમેન્ટ બાબતે વાત કરવી હતી, ફ્રી થઈને મને કોલ કરજો.\n- કમલેશ ડોબરિયા (Mo. 9712991507)`;
         }
       } else {
-        // GENERAL RULE: NEVER message party directly! Message goes to BROKER (દલાલ)!
-        const broker = u.broker_name || 'દલાલ સાહેબ';
-        targetMobile = u.broker_mobile || u.mobile || '';
-
-        if (daysLeft === 2 || daysLeft === 1) {
-          // 2 Days Before Due Date
-          msg = `${broker}જી, આપણી ${party} ની આ વિગત (${carats} ct * Rs.${rate} = કુલ Rs.${total}) નું પેમેન્ટ ૨ દિવસમાં પાકે છે (${dueDate}) તો ઉઘરાણી કરી લેજો. - કમલેશ ડોબરિયા, કૃષ્ણાશ્રય જ્વેલ્સ (Mo. 9712991507)`;
-        } else if (daysLeft === 0) {
-          // Same Day (Due Date)
-          msg = `${broker}જી, આજે આપણી ${party} ની આ વિગત (${carats} ct * Rs.${rate} = બાકી Rs.${balance}) ની તારીખ પાકે છે (${dueDate}), તો આજે જ ઉઘરાણી કરી લેજો. - કમલેશ ડોબરિયા, કૃષ્ણાશ્રય જ્વેલ્સ (Mo. 9712991507)`;
-        } else if (daysLeft < 0) {
-          // Overdue
-          msg = `${broker}જી, ${party} નું Rs.${balance} નું પેમેન્ટ આવ્યું કે બાકી છે? ઉઘરાણી કરી તમે? ના કરી હોય તો જલ્દી ઉઘરાણી કરાવી આપો. (Lot: ${lot}, ${carats} ct, Due Date: ${dueDate}). - કમલેશ ડોબરિયા, કૃષ્ણાશ્રય જ્વેલ્સ (Mo. 9712991507)`;
+        // Direct party (no broker) — soft, ONLY carat + party name
+        targetMobile = u.mobile || '';
+        if (daysLeft <= 0) {
+          msg = `જય શ્રી કૃષ્ણ ${_gujCallName(party || 'સાહેબ')} 🙏\n${ctText} વાળા પાર્સલના પેમેન્ટનું શું થયું? ફ્રી થઈને મને કોલ કરજો.\n- કમલેશ ડોબરિયા (Mo. 9712991507)`;
         } else {
-          // Future due date
-          msg = `${broker}જી, આપણી ${party} ની આ વિગત (${carats} ct * Rs.${rate} = Rs.${total}) નું પેમેન્ટ ${dueDate} ના રોજ પાકે છે (${daysLeft} દિવસ બાકી છે). - કમલેશ ડોબરિયા, કૃષ્ણાશ્રય જ્વેલ્સ (Mo. 9712991507)`;
+          msg = `જય શ્રી કૃષ્ણ ${_gujCallName(party || 'સાહેબ')} 🙏\n${ctText} વાળા પાર્સલના પેમેન્ટ બાબતે વાત કરવી હતી, ફ્રી થઈને મને કોલ કરજો.\n- કમલેશ ડોબરિયા (Mo. 9712991507)`;
         }
       }
 
@@ -4178,16 +4179,16 @@
     }
 
     function sendMemoFollowup(m) {
-      const broker = m.broker_name || '';
-      const party = m.party_name || '';
+      const broker = (m.broker_name || '').trim();
+      const party = (m.party_name || '').trim();
       const targetPhone = m.broker_mobile || m.party_mobile || '';
-      const recipient = broker || party;
-      
-      // Kamlesh Dec 7: simple auto-text, no fancy wording
-      const val = '₹' + Number(m.total_val || 0).toLocaleString('en-IN');
-      const pcsPart = (m.pcs && m.pcs > 0) ? m.pcs + ' pcs, ' : '';
-      const msg = `Hello, ${recipient}\nAre pela mal jangad aapyo che (${fmtD(m.date)} na roj, ${m.memo_no}, ${pcsPart}${m.carats} ct, ${val}) enu shu thayu... kam nu na hoy to kyo mane...`;
-      
+      const recipient = broker || party || 'સાહેબ';
+      const ctText = m.carats ? `${m.carats} ct` : 'હીરા';
+      const parcelPart = (broker && party) ? `${party} વાળા ${ctText}` : `${ctText} વાળા`;
+
+      // Soft, short parcel inquiry — ONLY carat + dalal/party name (no rate/amount)
+      const msg = `જય શ્રી કૃષ્ણ ${_gujCallName(recipient)} 🙏\n${parcelPart} પાર્સલનું શું થયું? કામનું થયું તો છે ને? ફ્રી થઈને મને કોલ કરજો.\n- કમલેશ ડોબરિયા (Mo. 9712991507)`;
+
       let cleanPhone = (targetPhone || '').replace(/[^0-9]/g, '');
       if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
       const url = cleanPhone ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;

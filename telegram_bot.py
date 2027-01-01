@@ -723,7 +723,7 @@ def send_reminder_messages(message):
     conn = get_db()
     cursor = conn.cursor()
     today = datetime.now().strftime("%Y-%m-%d")
-    cursor.execute("SELECT invoice_no, customer_party, due_date, balance_amount, grand_total, total_amount FROM sales_records WHERE (balance_amount > 0.01 OR balance_amount IS NULL) AND due_date < ? ORDER BY due_date ASC", (today,))
+    cursor.execute("SELECT invoice_no, customer_party, broker_name, due_date, carats, billed_carats, balance_amount, grand_total, total_amount FROM sales_records WHERE (balance_amount > 0.01 OR balance_amount IS NULL) AND due_date < ? ORDER BY due_date ASC", (today,))
     rows = cursor.fetchall()
     conn.close()
     
@@ -731,40 +731,37 @@ def send_reminder_messages(message):
         bot.reply_to(message, "✅ No overdue payments right now! All accounts are up to date.")
         return
         
-    intro = "📲 *WHATSAPP PAYMENT REMINDERS (Tap text to copy & send):*\n_Polite & dignified (No unsolicited bank/tax details)_\n"
+    intro = "📲 *WHATSAPP PAYMENT REMINDERS (Tap text to copy & send):*\n_Soft & clean (Only carat + broker/party name)_\n"
     bot.reply_to(message, intro, parse_mode="Markdown")
     
     for r in rows:
-        bal = r["balance_amount"] if r["balance_amount"] is not None else (r["grand_total"] or r["total_amount"])
-        days = (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(r["due_date"], "%Y-%m-%d")).days
-        party = r["customer_party"]
+        party = (r["customer_party"] or "").strip()
         party_lower = party.lower()
         is_amit = "amit" in party_lower and ("jain" in party_lower or "bhai" in party_lower or "kanpur" in party_lower)
-        broker = r["broker_name"] or ""
-        lot = r.get("packet_marking") or r.get("lot_no") or "PARCEL"
-        cts = r.get("billed_carats") or r.get("carats") or 0.0
-        rate = r.get("rate_per_carat") or 0.0
+        broker = (r["broker_name"] or "").strip()
+        cts = r["billed_carats"] or r["carats"] or 0.0
+        ct_text = f"{cts} ct" if cts else "હીરા"
 
         if is_amit:
             clean_msg = (
-                f"Amitbhai, ye mal jo aapko becha he usaki ye vigat he: "
-                f"(Lot: {lot}, {cts} ct @ Rs.{rate:,.0f} = Total: Rs.{bal:,.0f}). "
-                f"Aapka payment due ho chuka he ({days} din pehle due date thi: {r['due_date']}). "
-                f"Baki rakam Rs.{bal:,.0f} he, kripya payment kara dijiye. - Kamlesh Dobariya, Krishnashray Jewels (Mo. 9712991507)"
+                f"Jai Shree Krishna Amitbhai 🙏\n"
+                f"{ct_text} wale parcel ke payment ka kya hua? Free hoke mujhe call kijiyega.\n"
+                f"- Kamlesh Dobariya (Mo. 9712991507)"
             )
             target = f"અમિતભાઈ જૈન (Direct)"
         elif broker:
+            p_part = f"{party} વાળા {ct_text}" if party else f"{ct_text} વાળા પાર્સલ"
             clean_msg = (
-                f"{broker}જી, {party} નું Rs.{bal:,.0f} નું પેમેન્ટ આવ્યું કે બાકી છે? ઉઘરાણી કરી તમે? "
-                f"ના કરી હોય તો જલ્દી ઉઘરાણી કરાવી આપો. (Lot: {lot}, {cts} ct, Due Date: {r['due_date']}). "
-                f"- કમલેશ ડોબરિયા, કૃષ્ણાશ્રય જ્વેલ્સ (Mo. 9712991507)"
+                f"જય શ્રી કૃષ્ણ {broker} જી 🙏\n"
+                f"{p_part} ના પેમેન્ટનું શું થયું? ફ્રી થઈને મને કોલ કરજો.\n"
+                f"- કમલેશ ડોબરિયા (Mo. 9712991507)"
             )
             target = f"દલાલ: {broker} (પાર્ટી: {party})"
         else:
             clean_msg = (
-                f"જય શ્રી કૃષ્ણ {party} જી 🙏 કૃષ્ણઆશ્રય જ્વેલ્સમાંથી કમલેશભાઈ ડોબરિયા (Mo. 9712991507). "
-                f"આપના હીરાના બિલની બાકી રકમ ₹{bal:,.0f} ની મુદત ({r['due_date']}) થઈ ગઈ છે. "
-                f"કૃપા કરીને રકમ જમા કરવા વિનંતી. આભાર."
+                f"જય શ્રી કૃષ્ણ {party} જી 🙏\n"
+                f"{ct_text} વાળા પાર્સલના પેમેન્ટનું શું થયું? ફ્રી થઈને મને કોલ કરજો.\n"
+                f"- કમલેશ ડોબરિયા (Mo. 9712991507)"
             )
             target = party
         
