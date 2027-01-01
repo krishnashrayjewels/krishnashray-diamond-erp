@@ -3464,15 +3464,20 @@
       }
     }
 
+    let _aavakSaving = false;
     async function submitAavak(e) {
       e.preventDefault();
+      if (_aavakSaving) return;
+      _aavakSaving = true;
+      const btn = e.target && e.target.querySelector ? e.target.querySelector('button[type="submit"]') : null;
+      if (btn) btn.disabled = true;
       const payload = {
         date: document.getElementById('aavakDate').value,
-        party_name: document.getElementById('aavakParty').value,
+        party_name: (document.getElementById('aavakParty').value || '').trim(),
         location: document.getElementById('aavakLocation').value,
         category: document.getElementById('aavakCategory').value,
         amount: parseFloat(document.getElementById('aavakAmount').value) || 0,
-        notes: document.getElementById('aavakNotes').value,
+        notes: (document.getElementById('aavakNotes').value || '').trim(),
         user_name: 'Kamlesh Dobariya'
       };
 
@@ -3482,15 +3487,27 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
+        let d = {};
+        try { d = await res.json(); } catch (_) {}
         if (res.ok) {
           closeModal('modalAavak');
-          loadApp4Data();
-          alert('આવક સફળતાપૂર્વક જમા થઈ ગઈ!');
+          await loadApp4Data();
+          const allocs = d.allocations || [];
+          if (allocs.length) {
+            const lines = allocs.map(a => `• ${a.slice_label}: ${a.lot_no} (${a.party}) → ₹${Math.round(a.paid).toLocaleString('en-IN')} (${a.new_balance <= 1 ? 'પૂર્ણ ચૂકતે' : 'બાકી ₹' + Math.round(a.new_balance).toLocaleString('en-IN')})`).join('\n');
+            alert(`✅ ₹${Math.round(payload.amount).toLocaleString('en-IN')} આવક જમા થઈ અને વેચાણમાં ઓટો લિંક થઈ ગઈ!\n\n${lines}`);
+          } else {
+            alert('✅ આવક સફળતાપૂર્વક જમા થઈ ગઈ!');
+          }
         } else {
-          alert('આવક સેવ કરવામાં ભૂલ આવી.');
+          alert('⚠️ ' + (d.detail || 'આવક સેવ કરવામાં ભૂલ આવી.'));
         }
       } catch (err) {
+        alert('⚠️ નેટવર્ક એરર: ' + err.message);
         console.error(err);
+      } finally {
+        _aavakSaving = false;
+        if (btn) btn.disabled = false;
       }
     }
 

@@ -1677,6 +1677,52 @@ def _run_once_fix_mahesh_27_dalali_0(conn):
     conn.commit()
 
 
+def _run_once_link_dk_36151_aavak_to_sale_28(conn):
+    """One-time safe repair per Kamlesh (02 Jan 2027): link unlinked 'D K DIAMOND' ₹36,151 Aavak
+    (saved on 01/01/2027 before case-insensitive Aavak matching) to Sale #28 (HPHT, D K Diamond).
+    ZERO duplicate entries, Cash/Bank balance 100% unchanged."""
+    fix_key = "link_dk_36151_aavak_sale_28_20270102"
+    cur = conn.cursor()
+    cur.execute("CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)")
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    # Ensure Sale #28 dalali v2 runs first so balance is 36151
+    _run_once_fix_dk_hpht_28_dalali_0(conn)
+    s28 = cur.execute(
+        "SELECT id, grand_total, net_in_hand_amount, paid_amount, balance_amount, customer_party FROM sales_records WHERE id=28 AND lot_no='HPHT'"
+    ).fetchone()
+    rj = cur.execute("""
+        SELECT id, date, party_name, amount, notes FROM rojmel
+        WHERE COALESCE(app_scope,'kamlesh')='kamlesh'
+          AND type='aavak'
+          AND COALESCE(ref_type,'')=''
+          AND ABS(amount - 36151.0) < 2.0
+          AND LOWER(TRIM(party_name)) LIKE '%d k diamond%'
+        ORDER BY id DESC LIMIT 1
+    """).fetchone()
+    detail = "no unlinked row found"
+    if s28 and rj and float(s28["paid_amount"] or 0.0) < 1.0:
+        canon_party = (s28["customer_party"] or "D K Diamond").strip()
+        amt = round(float(rj["amount"] or 36151.0), 2)
+        target_net = round(float(s28["net_in_hand_amount"] or s28["grand_total"] or 36151.0), 2)
+        new_paid = round(float(s28["paid_amount"] or 0.0) + amt, 2)
+        new_bal = round(max(0.0, target_net - new_paid), 2)
+        new_st = "paid" if new_bal <= 1.0 else "partial"
+        new_note = f"વેચાણ પેમેન્ટ જમા: HPHT (Cash) [Auto-linked {rj['party_name']} → {canon_party} #28]"
+        cur.execute(
+            "UPDATE rojmel SET party_name=?, ref_type='sale_receipt', ref_id=28, category='party_payment', notes=? WHERE id=?",
+            (canon_party, new_note, rj["id"])
+        )
+        cur.execute(
+            "UPDATE sales_records SET paid_amount=?, balance_amount=?, payment_status=? WHERE id=28",
+            (new_paid, new_bal, new_st)
+        )
+        detail = f"Linked rojmel #{rj['id']} (₹{amt:.0f} '{rj['party_name']}') -> Sale #28 ({canon_party}), new_bal=₹{new_bal:.0f}"
+    cur.execute("INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+                (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), detail))
+    conn.commit()
+
+
 @router.get("/api/app4/summary")
 def get_app4_summary():
     conn = get_db()
@@ -1686,6 +1732,7 @@ def get_app4_summary():
     _run_once_collapse_zero_dust_20270101(conn)
     _run_once_fix_dk_hpht_28_dalali_0(conn)
     _run_once_fix_mahesh_27_dalali_0(conn)
+    _run_once_link_dk_36151_aavak_to_sale_28(conn)
     cursor = conn.cursor()
     
     # 1. Purchases & Stock (EXCLUDES Vepari Job-Work — separate from own trading!)
@@ -2021,6 +2068,7 @@ def get_app4_sales(include_job_work: int = 0):
     conn = get_db()
     _run_once_fix_dk_hpht_28_dalali_0(conn)
     _run_once_fix_mahesh_27_dalali_0(conn)
+    _run_once_link_dk_36151_aavak_to_sale_28(conn)
     cursor = conn.cursor()
     if include_job_work:
         cursor.execute("SELECT * FROM sales_records ORDER BY id DESC")
@@ -2192,6 +2240,7 @@ def create_app4_sale(req: App4SaleCreate):
 @router.get("/api/app4/aavak")
 def get_app4_aavak():
     conn = get_db()
+    _run_once_link_dk_36151_aavak_to_sale_28(conn)
     cursor = conn.cursor()
     cursor.execute("""
         SELECT * FROM rojmel
@@ -2235,43 +2284,112 @@ def get_app4_aavak():
 @router.post("/api/app4/aavak")
 def create_app4_aavak(req: App4AavakCreate):
     conn = get_db()
+    _run_once_fix_dk_hpht_28_dalali_0(conn)
+    _run_once_fix_mahesh_27_dalali_0(conn)
     cursor = conn.cursor()
     month_year = req.date[:7]
     cat_code = "uchhina_aavak" if "uchhina" in req.category.lower() else ("investment" if "invest" in req.category.lower() else "party_payment")
     loc = _resolve_location(req.location, "", req.notes)
-    
-    # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
+    raw_party = (req.party_name or "").strip()
+    p_norm = _kw_norm(raw_party)
+
+    # Case-insensitive & space-insensitive duplicate guard
     reject_duplicate_save(cursor, "rojmel", {
-        "date": req.date, "type": "aavak", "party_name": req.party_name,
+        "date": req.date, "type": "aavak", "party_name": raw_party,
         "category": cat_code, "amount": req.amount,
     }, what="આવક")
+
+    allocations = []
+    if cat_code == "party_payment" and p_norm:
+        cursor.execute("""
+            SELECT * FROM sales_records
+            WHERE COALESCE(lot_type,'own_rough') != 'job_work'
+              AND COALESCE(sale_type,'') != 'job_work_bill'
+            ORDER BY COALESCE(date,'') ASC, id ASC
+        """)
+        all_sales = [dict(r) for r in cursor.fetchall()]
+        # 1) Match by buyer name (case-insensitive & space-normalized!)
+        pool = [r for r in all_sales if _kw_norm(r.get("customer_party")) == p_norm and _sale_row_baki(r) > 1.0]
+        matched_mode = "party"
+        # 2) Fallback: match by broker name (e.g. 'savjibhai' / 'SAVAJIBHAI KOTADIYA')
+        if not pool:
+            bk, bdisp = _kw_canon_broker(raw_party)
+            if bk:
+                pool = [r for r in all_sales if _kw_canon_broker(r.get("broker_name"))[0] == bk and _sale_row_baki(r) > 1.0]
+                if pool:
+                    matched_mode = "broker"
+
+        # Pre-plan FIFO slices (skip sub-rupee dust <= ₹1.00)
+        rem_pay = round(float(req.amount or 0.0), 2)
+        slices = []
+        for s in pool:
+            if rem_pay < 1.0:
+                break
+            bal = _sale_row_baki(s)
+            if bal <= 1.0:
+                continue
+            settle = round(min(rem_pay, bal), 2)
+            if settle < 1.0:
+                continue
+            slices.append((s, bal, settle))
+            rem_pay = round(rem_pay - settle, 2)
+
+        if slices:
+            amt_int = int(round(float(req.amount or 0.0)))
+            n_slices = len(slices)
+            first_aid = None
+            for si, (s, old_bal, settle) in enumerate(slices, 1):
+                new_paid = round(float(s.get("paid_amount") or 0.0) + settle, 2)
+                new_bal = round(max(0.0, old_bal - settle), 2)
+                new_st = "paid" if new_bal <= 1.0 else "partial"
+                cursor.execute(
+                    "UPDATE sales_records SET balance_amount = ?, paid_amount = ?, payment_status = ? WHERE id = ?",
+                    (new_bal, new_paid, new_st, s["id"])
+                )
+                canon_party = (s.get("customer_party") or raw_party).strip()
+                lot_no = s.get("lot_no") or s.get("invoice_no") or f"S-{s['id']}"
+                part_tag = f"₹{amt_int:,} ના પેમેન્ટમાંથી Part {si}/{n_slices} — " if n_slices > 1 else ""
+                br_tag = f", દલાલ: {raw_party}" if matched_mode == "broker" else ""
+                extra = f" - {req.notes.strip()}" if (req.notes or "").strip() else ""
+                note_txt = f"વેચાણ પેમેન્ટ જમા: {part_tag}Lot {lot_no} ({canon_party}{br_tag}){extra}"
+                cursor.execute("""
+                    INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+                    VALUES (?, ?, 'aavak', ?, 'party_payment', ?, ?, ?, 'kamlesh', 'sale_receipt', ?, ?)
+                """, (req.date, month_year, canon_party, settle, loc, note_txt, s["id"], req.user_name))
+                if first_aid is None:
+                    first_aid = cursor.lastrowid
+                allocations.append({
+                    "sale_id": s["id"], "lot_no": lot_no, "party": canon_party,
+                    "paid": settle, "new_balance": new_bal, "status": new_st,
+                    "slice_label": f"Part {si}/{n_slices}" if n_slices > 1 else "Full",
+                })
+            # If user paid slightly more than all open bills, keep remainder as unlinked Aavak so Cash/Bank stays exact
+            if rem_pay >= 1.0:
+                cursor.execute("""
+                    INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
+                    VALUES (?, ?, 'aavak', ?, ?, ?, ?, ?, 'kamlesh', ?)
+                """, (req.date, month_year, raw_party, cat_code, rem_pay, loc, f"વધારાની રકમ (ઓટો એડવાન્સ): {req.notes or ''}".strip(), req.user_name))
+            aid = first_aid
+            conn.commit()
+            conn.close()
+            log_audit(req.user_name, "CREATE", "app4_aavak", str(aid),
+                      f"App 4 Aavak (Auto-Linked {matched_mode}): ₹{req.amount} from {raw_party} -> " +
+                      "; ".join(f"{a['slice_label']} {a['lot_no']} ({a['party']}) ₹{a['paid']:,.0f}" for a in allocations))
+            return {"status": "success", "aavak_id": aid, "allocations": allocations, "matched_mode": matched_mode}
+
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, created_by)
         VALUES (?, ?, 'aavak', ?, ?, ?, ?, ?, 'kamlesh', ?)
-    """, (req.date, month_year, req.party_name, cat_code, req.amount, loc, req.notes or f"Aavak: {req.category}", req.user_name))
+    """, (req.date, month_year, raw_party, cat_code, req.amount, loc, req.notes or f"Aavak: {req.category}", req.user_name))
     aid = cursor.lastrowid
-    
-    if cat_code == "party_payment":
-        cursor.execute("SELECT id, balance_amount, paid_amount FROM sales_records WHERE customer_party = ? AND balance_amount > 0 ORDER BY id ASC", (req.party_name,))
-        rem_pay = req.amount
-        for s in cursor.fetchall():
-            if rem_pay <= 0:
-                break
-            bal = s["balance_amount"]
-            settle = min(rem_pay, bal)
-            new_bal = bal - settle
-            new_paid = s["paid_amount"] + settle
-            new_st = "paid" if new_bal <= 0.01 else "partial"
-            cursor.execute("UPDATE sales_records SET balance_amount = ?, paid_amount = ?, payment_status = ? WHERE id = ?", (new_bal, new_paid, new_st, s["id"]))
-            rem_pay -= settle
-            
+
     conn.commit()
     conn.close()
-    
+
     log_audit(req.user_name, "CREATE", "app4_aavak", str(aid),
-              f"App 4 Aavak: ₹{req.amount} from {req.party_name} ({req.category})")
-              
-    return {"status": "success", "aavak_id": aid}
+              f"App 4 Aavak: ₹{req.amount} from {raw_party} ({req.category})")
+
+    return {"status": "success", "aavak_id": aid, "allocations": []}
 
 @router.get("/api/app4/javak")
 def get_app4_javak():
