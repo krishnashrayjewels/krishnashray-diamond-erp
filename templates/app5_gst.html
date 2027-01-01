@@ -65,10 +65,24 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
       <label class="small">કંપની સ્ટેમ્પ / સિક્કો (Optional): <input type="file" id="stampUploadInput" accept="image/*" onchange="handleSigUpload(event, 'stamp')" style="margin-top:2px;font-size:11px;padding:4px"></label>
     </div>
   </div>
-  <div class="row" style="margin-top:10px">
+  <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
     <button onclick="saveCompany()">Save Company Details &amp; Signature</button>
+    <a href="/api/app5/kyc/pdf" target="_blank" style="background:#0f766e;color:#fff;padding:9px 14px;border-radius:8px;font-weight:700;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:5px">🪪 Company KYC (PDF)</a>
+    <button type="button" onclick="shareCompanyKycWa()" style="background:#16a34a;color:#fff">📲 KYC WhatsApp Share</button>
     <span id="companyMsg" class="msg"></span>
   </div>
+</div>
+
+<div class="card" id="gstStockCard" style="border-color:#0ea5e9">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+    <div>
+      <h2 style="margin:0;color:#38bdf8">📊 GST ડાયમંડ સ્ટોક બેલેન્સ (Purchase vs Sell — Job Work સિવાય)</h2>
+      <p style="font-size:11.5px;color:#94a3b8;margin:3px 0 0">GST વેચાણ કરતાં પહેલાં જોઈ લો કે GST વાળો માલ ખરીદીમાં પૂરતો છે કે નહીં!</p>
+    </div>
+    <button type="button" class="ghost" onclick="loadGstStockPos()">🔄 Refresh</button>
+  </div>
+  <div id="gstStockGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px;font-size:12px"></div>
+  <div id="gstStockAlertMain" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:8px;font-size:12.5px;font-weight:700;line-height:1.5"></div>
 </div>
 
 <div class="card">
@@ -101,7 +115,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
       </select>
     </div>
     <div class="f"><label>Bill Category (વેચાણ / ખરીદી)</label>
-      <select id="billDirection"><option value="sell">💰 Sell Bill (વેચાણ બિલ)</option><option value="purchase">🛒 Purchase / External Bill (ખરીદી બિલ ઉમેરો)</option></select>
+      <select id="billDirection" onchange="recalc()"><option value="sell">💰 Sell Bill (વેચાણ બિલ)</option><option value="purchase">🛒 Purchase / External Bill (ખરીદી બિલ ઉમેરો)</option></select>
     </div>
     <div class="f"><label>Invoice No. (auto number, edit kar sakte ho)</label><input id="invoiceNo"></div>
     <div class="f"><label>Date</label><input id="invoiceDate" type="date"></div>
@@ -175,6 +189,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     <button class="ghost" onclick="previewInvoice()">Preview (save nahi hoga)</button>
     <span id="invMsg" class="msg"></span>
   </div>
+  <div id="gstFormStockWarn" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(190,18,60,0.22);border:1px solid #f43f5e;color:#fecdd3;font-size:12.5px;font-weight:700;line-height:1.5"></div>
 </div>
 
 <div class="card">
@@ -484,6 +499,71 @@ function recalc(){
   F("tTaxable").innerText=taxable.toFixed(2);F("tCgst").innerText=cg.toFixed(2);
   F("tSgst").innerText=sg.toFixed(2);F("tIgst").innerText=ig.toFixed(2);
   F("tGrand").innerText=(taxable+cg+sg+ig).toFixed(2);
+  updateGstFormAlert(taxable);
+}
+
+let _gstStockPos = null;
+async function loadGstStockPos(){
+  try{
+    const r = await fetch("/api/app5/gst_stock_position");
+    const d = await r.json();
+    _gstStockPos = d;
+    const g = F("gstStockGrid");
+    const neg = (d.balance_ct || 0) < -0.005;
+    if(g){
+      g.innerHTML =
+        `<div style="background:#0b1220;border:1px solid #0e7490;border-radius:8px;padding:8px 10px"><div style="color:#67e8f9;font-size:10.5px;font-weight:700">🛒 GST ખરીદી (Purchase)</div><div style="font-size:16px;font-weight:900;color:#fff">${Number(d.purchase_ct||0).toFixed(2)} ct</div><div style="font-size:11px;color:#94a3b8">₹${Math.round(d.purchase_value||0).toLocaleString('en-IN')} (${(d.purchase_rows||[]).length} બિલ)</div></div>` +
+        `<div style="background:#0b1220;border:1px solid #7c3aed;border-radius:8px;padding:8px 10px"><div style="color:#c4b5fd;font-size:10.5px;font-weight:700">💰 GST વેચાણ (Sales)</div><div style="font-size:16px;font-weight:900;color:#fff">${Number(d.sale_ct||0).toFixed(2)} ct</div><div style="font-size:11px;color:#94a3b8">₹${Math.round(d.sale_value||0).toLocaleString('en-IN')} (${(d.sale_rows||[]).length} બિલ)</div></div>` +
+        `<div style="background:${neg?'rgba(159,18,57,0.35)':'rgba(6,78,59,0.35)'};border:1px solid ${neg?'#f43f5e':'#10b981'};border-radius:8px;padding:8px 10px"><div style="color:${neg?'#fda4af':'#6ee7b7'};font-size:10.5px;font-weight:700">${neg?'⚠️ GST સ્ટોક ખૂટે છે':'✅ બાકી GST સ્ટોક'}</div><div style="font-size:16px;font-weight:900;color:#fff">${Number(d.balance_ct||0).toFixed(2)} ct</div><div style="font-size:11px;color:${neg?'#fecdd3':'#a7f3d0'}">₹${Math.round(d.balance_value||0).toLocaleString('en-IN')}</div></div>`;
+    }
+    const al = F("gstStockAlertMain");
+    if(al){
+      if(neg){
+        const needCt = Math.abs(d.balance_ct || 0).toFixed(2);
+        const needRs = Math.round(Math.abs(d.balance_value || 0)).toLocaleString('en-IN');
+        al.classList.remove("hidden");
+        al.style.background = "rgba(190,18,60,0.22)";
+        al.style.border = "1px solid #f43f5e";
+        al.style.color = "#fecdd3";
+        al.innerHTML = `⚠️ દોસ્ત અલર્ટ! અત્યારે GST વાળો માલ ખરીદી કરતાં <b>${needCt} ct (₹${needRs}) ઓછો</b> છે! નવું GST વેચાણ કરતાં પહેલાં ઓછામાં ઓછા <b>${needCt} ct (~₹${needRs})</b> નો GST Purchase બિલ ઉમેરવો જરૂરી છે.`;
+      } else {
+        al.classList.add("hidden");
+      }
+    }
+    updateGstFormAlert(parseFloat((F("tTaxable")||{}).innerText)||0);
+  }catch(e){}
+}
+function updateGstFormAlert(curTaxable){
+  const box = F("gstFormStockWarn");
+  if(!box || !_gstStockPos) return;
+  const dir = (F("billDirection") ? F("billDirection").value : "sell");
+  if((DOC !== "gst" && DOC !== "export") || dir === "purchase"){
+    box.classList.add("hidden");
+    return;
+  }
+  let curCt = 0;
+  document.querySelectorAll("#itemsBody tr").forEach(tr => {
+    const hsn = (tr.querySelector(".i-hsn")?.value || "").replace(/\s+/g,"");
+    const per = (tr.querySelector(".i-per")?.value || "").trim().toUpperCase();
+    if(hsn.startsWith("9988") || per === "NOS") return;
+    curCt += parseFloat(tr.querySelector(".i-car")?.value || tr.querySelector(".i-qty")?.value || 0) || 0;
+  });
+  if(curCt <= 0){ box.classList.add("hidden"); return; }
+  const afterCt = Number(_gstStockPos.balance_ct || 0) - curCt;
+  if(afterCt < -0.005){
+    const needCt = Math.abs(afterCt).toFixed(2);
+    const estRate = _gstStockPos.avg_purchase_rate || (curTaxable > 0 && curCt > 0 ? Math.round(curTaxable / curCt) : 0);
+    const needRs = Math.round(Math.abs(afterCt) * estRate).toLocaleString('en-IN');
+    box.classList.remove("hidden");
+    box.innerHTML = `⚠️ <b>GST સ્ટોક અલર્ટ:</b> આ <b>${curCt.toFixed(2)} ct</b> GST વેચાણ બિલ પછી તમારો GST સ્ટોક <b>${afterCt.toFixed(2)} ct</b> (માઈનસ) થઈ જશે! ઓછામાં ઓછી <b>${needCt} ct${estRate ? ` (~₹${needRs})` : ''}</b> ની <b>GST ખરીદી (Purchase Bill)</b> લેવી પડશે.`;
+  } else {
+    box.classList.add("hidden");
+  }
+}
+function shareCompanyKycWa(){
+  const url = window.location.origin + "/api/app5/kyc/pdf";
+  const msg = "*KRISHNASHRAY JEWELS — COMPANY KYC*\nProprietor: KAMLESH VALLABHBHAI DOBARIYA\nGSTIN: 24AILPD6947Q1ZL\nPAN: AILPD6947Q\nIEC: 5212015359\nUdyam/MSME: UDYAM-GJ-16-0036111\nBank: Bank of Baroda (Jalalpore, Navsari)\nA/c No: 07850200000363 | IFSC: BARB0JALALP\nMob: +91 9712991507 | Email: krishnashrayjewels@gmail.com\n\n📄 Official KYC PDF:\n" + url;
+  window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
 }
 
 async function previewInvoice(){
@@ -627,6 +707,7 @@ async function submitChallanReturn(){
 
 async function loadSaved(){
   const r = await fetch("/api/app5/invoices"); const d = await r.json(); SAVED = d.invoices||[];
+  loadGstStockPos();
   const sorted = [...SAVED].sort((a, b) => {
     const aPur = String(a.bill_direction||"sell").toLowerCase() === "purchase";
     const bPur = String(b.bill_direction||"sell").toLowerCase() === "purchase";
@@ -985,7 +1066,7 @@ async function uploadExternalBills(){
   loadSaved();
   prefillInvoiceNo();
 }
-loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); prefillInvoiceNo(); loadApp5Directory(); });
+loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); loadGstStockPos(); prefillInvoiceNo(); loadApp5Directory(); });
 </script>
 <datalist id="app5BuyerDatalist"></datalist>
 <button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>

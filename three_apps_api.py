@@ -1645,6 +1645,37 @@ def _run_once_fix_dk_hpht_28_dalali_0(conn):
     conn.commit()
 
 
+def _run_once_fix_mahesh_27_dalali_0(conn):
+    """One-time safe fix per Kamlesh (01 Jan 2027): Maheshbhai Haliyad #27 (TTLB- RANGE, 1.66ct @ ₹11,000 = ₹18,260)
+    is Direct (no broker) — remove mistaken 1% dalali (₹183) so Net & Balance = ₹18,260.
+    Prafulbhai Junagadh #29 & Maheshbhai #3 are already 0% direct."""
+    fix_key = "fix_mahesh_27_dalali_0_20270101"
+    cur = conn.cursor()
+    cur.execute("CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)")
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    row = cur.execute(
+        "SELECT id, grand_total, paid_amount, original_carats, billed_carats FROM sales_records WHERE id=27 AND LOWER(TRIM(customer_party))='maheshbhai haliyad' AND COALESCE(TRIM(broker_name),'')='' AND ABS(grand_total - 18260.0) < 2.0 AND dalali_pct > 0"
+    ).fetchone()
+    detail = "already 0%"
+    if row:
+        gt = round(float(row["grand_total"] or 18260.0), 2)
+        paid = round(float(row["paid_amount"] or 0.0), 2)
+        ct = float(row["original_carats"] or row["billed_carats"] or 1.66)
+        new_bal = round(max(0.0, gt - paid), 2)
+        act_rt = round(gt / ct) if ct > 0 else 0
+        st = "paid" if new_bal <= 1.0 else ("partial" if paid > 0.01 else "unpaid")
+        cur.execute("""
+            UPDATE sales_records
+            SET dalali_pct=0.0, dalali_amount=0.0, net_in_hand_amount=?, actual_rate_per_carat=?, balance_amount=?, payment_status=?
+            WHERE id=27
+        """, (gt, act_rt, new_bal, st))
+        detail = f"Sale #27 Maheshbhai Haliyad: dalali 1%->0%, net=₹{gt:.2f}, bal=₹{new_bal:.2f}"
+    cur.execute("INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+                (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), detail))
+    conn.commit()
+
+
 @router.get("/api/app4/summary")
 def get_app4_summary():
     conn = get_db()
@@ -1653,6 +1684,7 @@ def get_app4_summary():
     _run_once_merge_duplicate_names_20261229(conn)
     _run_once_collapse_zero_dust_20270101(conn)
     _run_once_fix_dk_hpht_28_dalali_0(conn)
+    _run_once_fix_mahesh_27_dalali_0(conn)
     cursor = conn.cursor()
     
     # 1. Purchases & Stock (EXCLUDES Vepari Job-Work — separate from own trading!)
@@ -1987,6 +2019,7 @@ def create_app4_purchase(req: App4PurchaseCreate):
 def get_app4_sales(include_job_work: int = 0):
     conn = get_db()
     _run_once_fix_dk_hpht_28_dalali_0(conn)
+    _run_once_fix_mahesh_27_dalali_0(conn)
     cursor = conn.cursor()
     if include_job_work:
         cursor.execute("SELECT * FROM sales_records ORDER BY id DESC")
@@ -9197,6 +9230,7 @@ def get_khatawahi_ledger(
     conn = get_db()
     cur = conn.cursor()
     events = []  # (sort_date, sort_ord, sort_id, dict)
+    pending_items = []  # Exact unpaid bills/lots for clickable KPI drilldown
     debit_label = "ઉધાર / બિલ (Bill ₹)"
     credit_label = "જમા / ચૂકવ્યા (Paid ₹)"
     bal_pos_label = "ચૂકવવાના બાકી"
@@ -9229,6 +9263,16 @@ def get_khatawahi_ledger(
                 "debit": cost, "credit": 0.0,
                 "notes": f"Status: {r.get('payment_status') or '-'} | Paid: ₹{float(r.get('paid_amount') or 0):,.0f}",
             }))
+            bal_inv = round(max(0.0, float(r.get("balance_amount") if r.get("balance_amount") is not None else (cost - float(r.get("paid_amount") or 0)))), 2)
+            if bal_inv > 1.0:
+                pending_items.append({
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "lot_no": lot, "party": r.get("party_name") or "",
+                    "carats": round(ct, 2), "total": cost,
+                    "paid": round(float(r.get("paid_amount") or 0), 2),
+                    "balance": bal_inv, "due_disp": "-",
+                    "notes": "ઘાટ ખરીદી" if is_ghat else "રફ ખરીદી",
+                })
 
         cur.execute("""
             SELECT * FROM rojmel
@@ -9295,6 +9339,16 @@ def get_khatawahi_ledger(
                 "debit": net_v, "credit": 0.0,
                 "notes": f"Due: {_kw_fmt_date(r.get('due_date'))} | {r.get('notes') or ''}".strip(" |"),
             }))
+            bal_b = round(max(0.0, float(r.get("balance_amount") if r.get("balance_amount") is not None else (net_v - float(r.get("paid_amount") or 0)))), 2)
+            if bal_b > 1.0:
+                pending_items.append({
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "lot_no": lot, "party": r.get("customer_party") or "",
+                    "carats": round(float(r.get("carats") or 0), 2), "total": net_v,
+                    "paid": round(float(r.get("paid_amount") or 0), 2),
+                    "balance": bal_b, "due_disp": _kw_fmt_date(r.get("due_date")),
+                    "notes": f"Broker: {r.get('broker_name') or 'Direct'}",
+                })
 
         cur.execute("""
             SELECT * FROM rojmel
@@ -9389,6 +9443,15 @@ def get_khatawahi_ledger(
                 "debit": net_v, "credit": 0.0,
                 "notes": f"Due: {_kw_fmt_date(r.get('due_date'))} | બાકી: ₹{bal_v:,.0f}",
             }))
+            if bal_v > 1.0:
+                pending_items.append({
+                    "date": dt, "date_disp": _kw_fmt_date(dt),
+                    "lot_no": lot, "party": r.get("customer_party") or "-",
+                    "carats": round(float(r.get("carats") or 0), 2), "total": net_v,
+                    "paid": paid_v, "balance": bal_v,
+                    "due_disp": _kw_fmt_date(r.get("due_date")),
+                    "notes": f"દલાલી: ₹{dal_v:,.0f} • Sale #{r['id']}",
+                })
             if paid_v > 0.01:
                 events.append((dt, 2, r["id"], {
                     "date": dt, "date_disp": _kw_fmt_date(dt),
@@ -9623,15 +9686,251 @@ def get_khatawahi_ledger(
         "debit_label": debit_label,
         "credit_label": credit_label,
         "entries": entries,
+        "pending_items": pending_items,
         "summary": {
             "total_debit": tot_dr,
             "total_credit": tot_cr,
             "closing_balance": running,
             "balance_label": bal_lbl,
             "tx_count": len(entries),
+            "pending_total": round(sum(x["balance"] for x in pending_items), 2),
+            "pending_count": len(pending_items),
             "from_date": f_dt,
             "to_date": t_dt,
         },
+    }
+
+
+# ==========================================
+# APP 5: COMPANY KYC PDF + LIVE GST DIAMOND STOCK POSITION
+# ==========================================
+APP5_KYC_VERIFIED = {
+    "trade_name": "KRISHNASHRAY JEWELS",
+    "legal_name": "KAMLESH VALLABHBHAI DOBARIYA",
+    "constitution": "Proprietorship",
+    "gstin": "24AILPD6947Q1ZL",
+    "gst_type": "Regular (Issued 11/12/2019, Liability w.e.f. 01/12/2019)",
+    "gst_office": "Ghatak 72 (Navsari), Gujarat",
+    "pan": "AILPD6947Q",
+    "iec": "5212015359",
+    "iec_meta": "DGFT Surat • Issued 28/01/2013",
+    "udyam": "UDYAM-GJ-16-0036111",
+    "udyam_meta": "Micro — Manufacturing (NIC 32111) • Reg 04/06/2025",
+    "address": "FIRST FLOOR, OFFICE NO 8, KOHINOOR DIAMOND CENTER APT, LIMDACHOK, JALALPORE, NAVSARI, GUJARAT - 396445",
+    "phone": "+91 9712991507",
+    "email": "krishnashrayjewels@gmail.com",
+    "bank_name": "BANK OF BARODA",
+    "account_no": "07850200000363",
+    "ifsc": "BARB0JALALP",
+    "branch": "Jalalpore, Navsari, Gujarat",
+    "account_type": "Current Account",
+}
+
+
+@router.get("/api/app5/kyc/pdf")
+def get_app5_kyc_pdf():
+    """Printable / PDF Company KYC Sheet with verified docs (f:\\Documents) + stored Stamp & Blue Signature."""
+    co = _app5_company_row()
+    k = dict(APP5_KYC_VERIFIED)
+    # Use live edited values if user updated App 5 company settings
+    for src_k, dst_k in [
+        ("company_name", "trade_name"), ("address", "address"), ("gstin", "gstin"),
+        ("pan", "pan"), ("email", "email"), ("bank_name", "bank_name"),
+        ("account_no", "account_no"), ("ifsc", "ifsc"), ("branch", "branch"),
+    ]:
+        if (co.get(src_k) or "").strip():
+            k[dst_k] = co[src_k].strip()
+    if (co.get("phone") or "").strip():
+        k["phone"] = co["phone"].strip()
+    if (co.get("iec") or "").strip():
+        k["iec"] = co["iec"].strip()
+
+    sig_src = (co.get("signature_data") or "").strip() or "/static/signature_krishnashray.png"
+    stamp_src = (co.get("stamp_data") or "").strip() or "/static/stamp_krishnashray.png"
+    today_s = datetime.now().strftime("%d/%m/%Y")
+    wa_txt = (
+        f"*KRISHNASHRAY JEWELS — COMPANY KYC*\n"
+        f"Proprietor: {k['legal_name']}\n"
+        f"GSTIN: {k['gstin']}\n"
+        f"PAN: {k['pan']}\n"
+        f"IEC: {k['iec']}\n"
+        f"Udyam/MSME: {k['udyam']}\n"
+        f"Bank: {k['bank_name']} ({k['branch']})\n"
+        f"A/c No: {k['account_no']} | IFSC: {k['ifsc']}\n"
+        f"Mob: {k['phone']} | Email: {k['email']}\n"
+        f"Address: {k['address']}"
+    )
+    wa_enc = wa_txt.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n")
+    html = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KYC - {k['trade_name']}</title>
+<style>
+  @page {{ size: A4; margin: 12mm; }}
+  body {{ font-family: 'Segoe UI', Arial, sans-serif; background:#e2e8f0; margin:0; padding:18px; color:#0f172a; }}
+  .toolbar {{ max-width:780px; margin:0 auto 12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }}
+  .toolbar button {{ padding:8px 14px; border:0; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px; }}
+  .doc {{ max-width:780px; margin:0 auto; background:#fff; border:2px solid #0f2942; border-radius:8px; overflow:hidden; box-shadow:0 8px 30px rgba(0,0,0,.15); }}
+  .hdr {{ background:linear-gradient(135deg,#0f2942,#1e40af); color:#fff; padding:22px 26px; display:flex; justify-content:space-between; align-items:center; }}
+  .hdr h1 {{ margin:0; font-size:24px; letter-spacing:1px; }}
+  .hdr p {{ margin:4px 0 0; font-size:12px; color:#dbeafe; }}
+  .tag {{ background:#fbbf24; color:#0f172a; font-weight:900; font-size:11px; padding:6px 12px; border-radius:6px; letter-spacing:.5px; }}
+  .sec {{ padding:14px 26px 4px; }}
+  .sec h2 {{ margin:0 0 8px; font-size:13px; color:#1e3a8a; border-bottom:2px solid #cbd5e1; padding-bottom:4px; text-transform:uppercase; letter-spacing:.6px; }}
+  table {{ width:100%; border-collapse:collapse; font-size:13px; }}
+  td {{ padding:7px 10px; border:1px solid #cbd5e1; vertical-align:top; }}
+  td.lbl {{ width:34%; background:#f1f5f9; font-weight:700; color:#1e293b; }}
+  td.val {{ font-weight:600; color:#0f172a; }}
+  .mono {{ font-family: 'Courier New', monospace; font-size:13.5px; letter-spacing:.5px; }}
+  .sigwrap {{ padding:16px 26px 22px; display:flex; justify-content:space-between; align-items:flex-end; margin-top:6px; }}
+  .note {{ font-size:11px; color:#475569; max-width:420px; line-height:1.5; }}
+  .sigbox {{ text-align:center; width:240px; }}
+  .sigart {{ position:relative; height:92px; display:flex; align-items:center; justify-content:center; }}
+  .sigart img.stamp {{ max-height:84px; max-width:210px; object-fit:contain; }}
+  .sigart img.sign {{ position:absolute; max-height:46px; max-width:130px; left:50%; top:46%; transform:translate(-50%,-50%); object-fit:contain; }}
+  .sigfor {{ font-weight:900; font-size:12px; color:#0f2942; border-top:1px solid #94a3b8; padding-top:4px; margin-top:2px; }}
+  .ftr {{ background:#f8fafc; border-top:1px solid #cbd5e1; padding:8px 26px; font-size:10.5px; color:#64748b; display:flex; justify-content:space-between; }}
+  @media print {{ body {{ background:#fff; padding:0; }} .toolbar {{ display:none !important; }} .doc {{ box-shadow:none; border-radius:0; }} }}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+function dlPdf(){{
+  var el = document.querySelector('.doc');
+  html2pdf().set({{margin:[6,6,6,6], filename:'KRISHNASHRAY_JEWELS_KYC.pdf', image:{{type:'jpeg',quality:0.98}}, html2canvas:{{scale:2,useCORS:true}}, jsPDF:{{unit:'mm',format:'a4',orientation:'portrait'}}}}).from(el).save();
+}}
+function shareWa(){{
+  var txt = '{wa_enc}\\n\\n📄 KYC PDF Link:\\n' + window.location.href;
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}}
+</script></head>
+<body>
+<div class="toolbar">
+  <button onclick="window.print()" style="background:#1e3a8a;color:#fff">🖨 Print</button>
+  <button onclick="dlPdf()" style="background:#0f766e;color:#fff">⬇ Download PDF</button>
+  <button onclick="shareWa()" style="background:#16a34a;color:#fff">📲 WhatsApp Share</button>
+</div>
+<div class="doc">
+  <div class="hdr">
+    <div>
+      <h1>💎 {k['trade_name']}</h1>
+      <p>Natural &amp; Lab-Grown Polished Diamonds • Navsari, Gujarat (INDIA)</p>
+    </div>
+    <div class="tag">COMPANY KYC SHEET</div>
+  </div>
+  <div class="sec">
+    <h2>1. Business &amp; Statutory Details</h2>
+    <table>
+      <tr><td class="lbl">Trade / Firm Name</td><td class="val">{k['trade_name']}</td></tr>
+      <tr><td class="lbl">Legal Name / Proprietor</td><td class="val">{k['legal_name']} ({k['constitution']})</td></tr>
+      <tr><td class="lbl">GSTIN / UIN</td><td class="val mono">{k['gstin']}<br><span style="font-size:11px;font-weight:500;color:#475569">{k['gst_type']} • {k['gst_office']}</span></td></tr>
+      <tr><td class="lbl">PAN Number</td><td class="val mono">{k['pan']}</td></tr>
+      <tr><td class="lbl">IEC Code (Import-Export)</td><td class="val mono">{k['iec']} <span style="font-size:11px;font-weight:500;color:#475569">({k['iec_meta']})</span></td></tr>
+      <tr><td class="lbl">Udyam / MSME Registration</td><td class="val mono">{k['udyam']}<br><span style="font-size:11px;font-weight:500;color:#475569">{k['udyam_meta']}</span></td></tr>
+    </table>
+  </div>
+  <div class="sec">
+    <h2>2. Registered Office &amp; Contact</h2>
+    <table>
+      <tr><td class="lbl">Principal Place of Business</td><td class="val">{k['address']}</td></tr>
+      <tr><td class="lbl">Mobile / WhatsApp</td><td class="val mono">{k['phone']}</td></tr>
+      <tr><td class="lbl">Email Address</td><td class="val">{k['email']}</td></tr>
+    </table>
+  </div>
+  <div class="sec">
+    <h2>3. Bank Account Details (NEFT / RTGS / IMPS)</h2>
+    <table>
+      <tr><td class="lbl">Account Holder Name</td><td class="val">{k['trade_name']}</td></tr>
+      <tr><td class="lbl">Bank Name</td><td class="val">{k['bank_name']} ({k['account_type']})</td></tr>
+      <tr><td class="lbl">Account Number</td><td class="val mono" style="font-size:15px;color:#1e3a8a">{k['account_no']}</td></tr>
+      <tr><td class="lbl">IFSC Code</td><td class="val mono" style="font-size:15px;color:#1e3a8a">{k['ifsc']}</td></tr>
+      <tr><td class="lbl">Branch</td><td class="val">{k['branch']}</td></tr>
+    </table>
+  </div>
+  <div class="sigwrap">
+    <div class="note">
+      <b>Declaration:</b> We hereby certify that all statutory, tax, and banking particulars furnished above are true, valid, and verified as of <b>{today_s}</b>.
+    </div>
+    <div class="sigbox">
+      <div class="sigart">
+        <img class="stamp" src="{stamp_src}" alt="Company Stamp">
+        <img class="sign" src="{sig_src}" alt="Authorised Signatory">
+      </div>
+      <div class="sigfor">For, {k['trade_name']}</div>
+      <div style="font-size:11px;color:#475569">Proprietor / Authorised Signatory</div>
+    </div>
+  </div>
+  <div class="ftr">
+    <span>Subject to Navsari (Gujarat) Jurisdiction</span>
+    <span>Generated: {today_s} • {k['trade_name']}</span>
+  </div>
+</div>
+</body></html>"""
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(html)
+
+
+@router.get("/api/app5/gst_stock_position")
+def get_app5_gst_stock_position():
+    """Live GST Diamond Stock Balance (Purchase vs Sell).
+    Strictly excludes Job-Work bills (HSN 9988 / per=NOS) & non-tax docs (challan/proforma/packing)."""
+    import re as _re_gst
+    conn = get_db()
+    cur = conn.cursor()
+    _app5_ensure_tables()
+    cur.execute("SELECT id, invoice_type, bill_direction, invoice_no, invoice_date, buyer_name, items_json, totals_json FROM app5_invoices ORDER BY invoice_date ASC, id ASC")
+    pur_ct = pur_val = sell_ct = sell_val = 0.0
+    pur_rows, sell_rows = [], []
+    for r in cur.fetchall():
+        itp = (r["invoice_type"] or "").strip().lower()
+        if itp not in ("gst", "export"):
+            continue
+        direction = (r["bill_direction"] or "sell").strip().lower()
+        try:
+            items = json.loads(r["items_json"] or "[]")
+        except Exception:
+            items = []
+        try:
+            totals = json.loads(r["totals_json"] or "{}")
+        except Exception:
+            totals = {}
+        inv_ct = 0.0
+        is_diamond_inv = False
+        for it in items:
+            hsn = _re_gst.sub(r"\s+", "", str(it.get("hsn") or ""))
+            per = str(it.get("per") or "").strip().upper()
+            if hsn.startswith("9988") or per == "NOS":
+                continue
+            ct = float(it.get("carats") or it.get("qty") or 0.0)
+            if ct > 0:
+                is_diamond_inv = True
+                inv_ct += ct
+        if not is_diamond_inv:
+            continue
+        taxable = float(totals.get("taxable") or 0.0)
+        entry = {
+            "id": r["id"], "invoice_no": r["invoice_no"], "date": r["invoice_date"],
+            "party": r["buyer_name"], "carats": round(inv_ct, 2), "taxable": round(taxable, 2),
+        }
+        if direction == "purchase":
+            pur_ct += inv_ct
+            pur_val += taxable
+            pur_rows.append(entry)
+        else:
+            sell_ct += inv_ct
+            sell_val += taxable
+            sell_rows.append(entry)
+    conn.close()
+    bal_ct = round(pur_ct - sell_ct, 2)
+    bal_val = round(pur_val - sell_val, 2)
+    avg_pur_rate = round(pur_val / pur_ct) if pur_ct > 0 else 0
+    return {
+        "purchase_ct": round(pur_ct, 2),
+        "purchase_value": round(pur_val, 2),
+        "sale_ct": round(sell_ct, 2),
+        "sale_value": round(sell_val, 2),
+        "balance_ct": bal_ct,
+        "balance_value": bal_val,
+        "avg_purchase_rate": avg_pur_rate,
+        "purchase_rows": pur_rows,
+        "sale_rows": sell_rows,
     }
 
 
