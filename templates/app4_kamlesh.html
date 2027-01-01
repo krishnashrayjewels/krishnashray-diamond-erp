@@ -3034,12 +3034,12 @@
       tbody.innerHTML = items.map(s => {
         const origCt = parseFloat(s.original_carats || s.carats) || 0;
         const billedCt = parseFloat(s.billed_carats || s.carats) || 0;
-        const tipCt = parseFloat(s.tip_kapat_carats) || (origCt > billedCt ? Math.round((origCt - billedCt)*100)/100 : 0.02);
+        const tipCt = (s.tip_kapat_carats !== undefined && s.tip_kapat_carats !== null && s.tip_kapat_carats !== '' && !isNaN(parseFloat(s.tip_kapat_carats))) ? parseFloat(s.tip_kapat_carats) : (origCt > billedCt ? Math.round((origCt - billedCt)*100)/100 : 0);
         const ratePerCt = Math.round(parseFloat(s.rate_per_carat || s.price) || 0);
         const pcs = parseInt(s.pcs) || 0;
         const rawGross = Math.round(parseFloat(s.total || (billedCt * ratePerCt)) || 0);
         const dalali = Math.round(parseFloat(s.dalali_amount) || 0);
-        const dalaliPct = parseFloat(s.dalali_pct) || 1.0;
+        const dalaliPct = (s.dalali_pct !== undefined && s.dalali_pct !== null && s.dalali_pct !== '' && !isNaN(parseFloat(s.dalali_pct))) ? parseFloat(s.dalali_pct) : 0;
         const lessPct = parseFloat(s.less_pct) || 0;
         const lessAmt = Math.round(parseFloat(s.less_amount) || (rawGross * lessPct / 100));
         const grandAmt = Math.round(parseFloat(s.grand_total !== undefined && s.grand_total !== null ? s.grand_total : (rawGross - lessAmt)) || 0);
@@ -4297,7 +4297,7 @@
         billed_carats: billedCarats,
         broker_name: document.getElementById('editSaleBroker').value.trim(),
         broker_mobile: document.getElementById('editSaleBrokerMobile').value.trim(),
-        dalali_pct: parseFloat(document.getElementById('editSaleDalaliPct').value) || 1.0,
+        dalali_pct: (() => { const v = parseFloat(document.getElementById('editSaleDalaliPct').value); return isNaN(v) ? 0 : v; })(),
         less_pct: parseFloat(document.getElementById('editSaleLessPct').value) || 0,
         notes: document.getElementById('editSaleNotes').value.trim(),
         edited_by: document.getElementById('editSaleBy').value,
