@@ -4,7 +4,7 @@ import shutil
 import sqlite3
 from datetime import datetime, timedelta
 from typing import Optional, List
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Request
 from fastapi.responses import FileResponse
 import pandas as pd
 from pydantic import BaseModel
@@ -6155,11 +6155,21 @@ def _app5_invoice_get(inv_id):
 
 @router.get("/api/app5/company")
 def get_app5_company():
-    return _app5_company_row()
+    row = dict(_app5_company_row())
+    # Security: NEVER expose raw signature/stamp images on open App 5 page — only inside 7777 Vault & server-side PDFs!
+    row["has_signature"] = bool((row.get("signature_data") or "").strip())
+    row["has_stamp"] = bool((row.get("stamp_data") or "").strip())
+    row["signature_data"] = ""
+    row["stamp_data"] = ""
+    return row
 
 
 @router.post("/api/app5/company")
-def update_app5_company(req: App5CompanyUpdate):
+def update_app5_company(req: App5CompanyUpdate, request: Request):
+    # Updating signature/stamp requires unlocked 7777 Vault cookie!
+    if (req.signature_data is not None and req.signature_data.strip()) or (req.stamp_data is not None and req.stamp_data.strip()):
+        if not _kyc_verify_token(request.cookies.get(_KYC_VAULT_COOKIE, "")):
+            raise HTTPException(status_code=401, detail="સાઇન/સ્ટેમ્પ બદલવા પહેલા Private Vault (7777) અનલોક કરો!")
     _app5_ensure_tables()
     _app5_company_row()
     conn = get_db()
@@ -6168,6 +6178,8 @@ def update_app5_company(req: App5CompanyUpdate):
     for f in req.__fields__:
         v = getattr(req, f)
         if v is not None:
+            if f in ("signature_data", "stamp_data") and not str(v).strip():
+                continue
             sets.append(f + "=?")
             vals.append(v)
     if sets:
@@ -10409,9 +10421,6 @@ def _kyc_get_manifest() -> list:
     return items
 
 
-from fastapi import Request
-
-
 @router.get("/api/app5/vault/status")
 def app5_vault_status(request: Request):
     ok = _kyc_verify_token(request.cookies.get(_KYC_VAULT_COOKIE, ""))
@@ -10489,3 +10498,39 @@ def app5_vault_get_doc(doc_id: str, request: Request, dl: int = 0):
             "Content-Disposition": f'{disp_type}; filename="{fname}"',
         },
     )
+
+
+@router.get("/api/app5/vault/sig_stamp")
+def app5_vault_sig_stamp(request: Request):
+    """Returns Stamp + Blue Signature HTML preview ONLY when 7777 Vault cookie is valid."""
+    if not _kyc_verify_token(request.cookies.get(_KYC_VAULT_COOKIE, "")):
+        raise HTTPException(status_code=401, detail="Vault locked: પાસવર્ડ નાખો")
+    co = _app5_company_row()
+    return {"html": _app5_sig_html(co)}
+
+
+@router.post("/api/app5/vault/sig_stamp")
+async def app5_vault_update_sig_stamp(request: Request):
+    """Updates stored Signature or Stamp securely inside the 7777 Vault."""
+    if not _kyc_verify_token(request.cookies.get(_KYC_VAULT_COOKIE, "")):
+        raise HTTPException(status_code=401, detail="Vault locked: પાસવર્ડ નાખો")
+    body = await request.json()
+    sig = (body.get("signature_data") or "").strip()
+    stamp = (body.get("stamp_data") or "").strip()
+    if not sig and not stamp:
+        raise HTTPException(status_code=400, detail="કોઈ ફોટો મળ્યો નથી")
+    _app5_ensure_tables()
+    _app5_company_row()
+    conn = get_db()
+    cur = conn.cursor()
+    if sig:
+        cur.execute("UPDATE app5_company SET signature_data=?, updated_at=? WHERE id=(SELECT MIN(id) FROM app5_company)",
+                    (sig, datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+    if stamp:
+        cur.execute("UPDATE app5_company SET stamp_data=?, updated_at=? WHERE id=(SELECT MIN(id) FROM app5_company)",
+                    (stamp, datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+    conn.commit()
+    conn.close()
+    log_audit("Kamlesh Dobariya", "VAULT_UPDATE_SIG", "app5_kyc_vault", "sig_stamp",
+              f"Updated {'signature' if sig else ''}{' + ' if (sig and stamp) else ''}{'stamp' if stamp else ''} inside 7777 Vault")
+    return {"ok": True, "html": _app5_sig_html(_app5_company_row())}

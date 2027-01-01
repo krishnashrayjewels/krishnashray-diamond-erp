@@ -53,18 +53,15 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 <div class="card">
   <h2>Company Details &amp; Stored Signature (બધા બિલ અને મેમો પર આપોઆપ છપાશે)</h2>
   <div class="grid" id="companyGrid"></div>
-  <div style="margin-top:10px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:10px;display:flex;flex-wrap:wrap;gap:14px;align-items:center">
-    <div>
-      <div class="small" style="margin-bottom:4px;color:#fbbf24;font-weight:700">✍️ સેવ કરેલી ડિજિટલ સાઇન (Authorised Signatory)</div>
-      <div style="background:#fff;padding:6px 12px;border-radius:6px;display:inline-flex;align-items:center;gap:8px;min-height:66px;min-width:190px;justify-content:center;position:relative">
-        <img id="stampPreviewImg" src="/static/stamp_krishnashray.png" alt="Stamp" style="max-height:64px;max-width:185px;object-fit:contain;display:block">
-        <img id="sigPreviewImg" src="/static/signature_krishnashray.png" alt="Signature" style="max-height:42px;max-width:120px;object-fit:contain;position:absolute;left:50%;top:46%;transform:translate(-50%,-50%)">
+  <div style="margin-top:10px;padding:10px 12px;background:#0b1220;border:1px solid #d97706;border-radius:10px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:22px">🔒</span>
+      <div>
+        <div style="font-size:12.5px;color:#fbbf24;font-weight:800">સેવ કરેલી ડિજિટલ સાઇન &amp; કંપની સ્ટેમ્પ Private Vault માં સુરક્ષિત છે!</div>
+        <div class="small" style="color:#94a3b8">ઓપન પેજ પર કોઈને નહીં દેખાય • બધા બિલ અને મેમો પર આપોઆપ છપાશે • જોવા/બદલવા Vault (પાસવર્ડ) ખોલો</div>
       </div>
     </div>
-    <div style="flex:1;min-width:210px;display:flex;flex-direction:column;gap:6px">
-      <label class="small">સાઇન બદલવી હોય તો નવો ફોટો અપલોડ કરો (PNG/JPG): <input type="file" id="sigUploadInput" accept="image/*" onchange="handleSigUpload(event, 'sig')" style="margin-top:2px;font-size:11px;padding:4px"></label>
-      <label class="small">કંપની સ્ટેમ્પ / સિક્કો (Optional): <input type="file" id="stampUploadInput" accept="image/*" onchange="handleSigUpload(event, 'stamp')" style="margin-top:2px;font-size:11px;padding:4px"></label>
-    </div>
+    <button type="button" onclick="openKycVaultModal()" style="background:#b45309;color:#fff;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid #fbbf24;cursor:pointer">🔐 સાઇન &amp; સ્ટેમ્પ જુઓ</button>
   </div>
   <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
     <button onclick="saveCompany()">Save Company Details &amp; Signature</button>
@@ -296,17 +293,22 @@ function handleSigUpload(ev, kind){
   const f = ev.target.files && ev.target.files[0];
   if(!f) return;
   const rd = new FileReader();
-  rd.onload = () => {
+  rd.onload = async () => {
     const uri = String(rd.result || "");
-    if(kind === "sig"){
-      PENDING_SIG = uri;
-      F("sigPreviewImg").src = uri;
-    } else {
-      PENDING_STAMP = uri;
-      F("stampPreviewImg").src = uri;
-      F("stampPreviewImg").style.display = "inline-block";
-    }
-    F("companyMsg").innerHTML = "<span class='ok'>ફોટો તૈયાર છે — Save Company Details & Signature દબાવો!</span>";
+    const payload = kind === "sig" ? { signature_data: uri } : { stamp_data: uri };
+    const msgEl = document.getElementById("vaultSigMsg");
+    if(msgEl) msgEl.innerText = "⏳ અપડેટ થાય છે...";
+    try{
+      const r = await fetch("/api/app5/vault/sig_stamp", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json();
+      if(!r.ok){ if(msgEl) msgEl.innerText = "❌ " + (d.detail || "Fail"); return; }
+      const box = document.getElementById("vaultSigPreviewBox");
+      if(box && d.html) box.innerHTML = d.html;
+      if(msgEl) msgEl.innerHTML = "<span style='color:#34d399'>✅ સુરક્ષિત રીતે સેવ થઈ ગયું!</span>";
+    }catch(e){ if(msgEl) msgEl.innerText = "❌ " + e.message; }
   };
   rd.readAsDataURL(f);
 }
@@ -319,17 +321,6 @@ async function loadCompany(){
     h += '<div class="f"><label>'+f.replace(/_/g," ")+'</label><input id="co_'+f+'" value="'+(COMPANY[f]||"")+'"></div>';
   });
   F("companyGrid").innerHTML = h;
-  if(COMPANY.signature_data){
-    F("sigPreviewImg").src = COMPANY.signature_data;
-  } else {
-    F("sigPreviewImg").src = "/static/signature_krishnashray.png";
-  }
-  if(COMPANY.stamp_data){
-    F("stampPreviewImg").src = COMPANY.stamp_data;
-  } else {
-    F("stampPreviewImg").src = "/static/stamp_krishnashray.png";
-  }
-  F("stampPreviewImg").style.display = "block";
 }
 
 async function saveCompany(){
@@ -1097,6 +1088,17 @@ loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(
     </div>
 
     <div id="vaultDocsScreen" style="display:none;padding:14px 16px;overflow-y:auto;flex:1">
+      <div style="margin-bottom:14px;padding:12px;background:#020617;border:1.5px solid #d97706;border-radius:12px;display:flex;flex-wrap:wrap;gap:14px;align-items:center">
+        <div>
+          <div style="font-size:11.5px;color:#fbbf24;font-weight:800;margin-bottom:5px">✍️ સેવ કરેલી ડિજિટલ સાઇન &amp; કંપની સ્ટેમ્પ (ફક્ત તમને જ દેખાય!)</div>
+          <div id="vaultSigPreviewBox" style="background:#fff;padding:6px 14px;border-radius:8px;min-width:210px;min-height:82px;display:flex;align-items:center;justify-content:center">⏳</div>
+        </div>
+        <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#cbd5e1">
+          <label>સાઇન બદલવી હોય તો નવો ફોટો અપલોડ કરો: <input type="file" accept="image/*" onchange="handleSigUpload(event, 'sig')" style="margin-top:2px;font-size:11px;padding:4px;width:100%"></label>
+          <label>કંપની સ્ટેમ્પ / સિક્કો બદલો: <input type="file" accept="image/*" onchange="handleSigUpload(event, 'stamp')" style="margin-top:2px;font-size:11px;padding:4px;width:100%"></label>
+          <div id="vaultSigMsg" style="font-size:11.5px;min-height:14px"></div>
+        </div>
+      </div>
       <div id="vaultDocsBody" style="display:flex;flex-direction:column;gap:14px"></div>
     </div>
   </div>
@@ -1169,6 +1171,12 @@ async function showVaultDocs(){
   document.getElementById('vaultLockScreen').style.display = 'none';
   document.getElementById('vaultDocsScreen').style.display = 'block';
   document.getElementById('btnVaultLock').style.display = 'inline-block';
+  const sigBox = document.getElementById('vaultSigPreviewBox');
+  if(sigBox){
+    fetch('/api/app5/vault/sig_stamp').then(r => r.ok ? r.json() : null).then(sd => {
+      if(sd && sd.html) sigBox.innerHTML = sd.html;
+    }).catch(()=>{});
+  }
   const body = document.getElementById('vaultDocsBody');
   body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px">⏳ Private Vault માંથી ડોક્યુમેન્ટ્સ લોડ થાય છે...</div>';
   const r = await fetch('/api/app5/vault/docs');
