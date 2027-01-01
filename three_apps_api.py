@@ -10323,3 +10323,169 @@ def get_payment_history_pdf(kind: str, record_id: int):
     <script>function dlPdf(){{try{{html2pdf().set({{margin:[6,8,6,8],filename:'{_html.escape(doc_title)}.pdf',image:{{type:'jpeg',quality:0.98}},html2canvas:{{scale:2,useCORS:true}},jsPDF:{{unit:'mm',format:'a4',orientation:'portrait'}}}}).from(document.querySelector('.doc')).save();}}catch(e){{window.print();}}}}</script>
     </body></html>"""
     return HTMLResponse(html_out)
+
+
+# ==========================================
+# APP 5: PASSWORD-PROTECTED PRIVATE DOCUMENT VAULT
+# Zero sensitive docs in public code repo — ALL files stored in PRIVATE `krishnashray-erp-vault`!
+# ==========================================
+_KYC_VAULT_COOKIE = "kyc_vault_tok"
+_KYC_VAULT_TTL_SEC = 15 * 60
+_KYC_VAULT_FAILS = {}  # ip -> [count, lock_until_ts]
+_KYC_VAULT_CACHE = {"manifest": None, "manifest_ts": 0.0, "files": {}}
+_KYC_DEFAULT_PIN_HASH = "d3caa43bd0ec8e91ab2221219ebdfc587f8eb4526fb9f1997af535a517fa036c"
+
+
+def _kyc_pin_hash(pin: str) -> str:
+    import hashlib as _hl
+    return _hl.sha256(("krishnashray-kyc-vault-v1::" + str(pin or "")).encode("utf-8")).hexdigest()
+
+
+def _kyc_expected_pin_hash() -> str:
+    env_pin = (os.environ.get("KYC_VAULT_PIN") or "").strip()
+    if env_pin:
+        return _kyc_pin_hash(env_pin)
+    return _KYC_DEFAULT_PIN_HASH
+
+
+def _kyc_cookie_secret() -> bytes:
+    import hashlib as _hl
+    seed = (os.environ.get("ERP_VAULT_TOKEN") or "") + "::" + _kyc_expected_pin_hash() + "::kyc-sess-v1"
+    return _hl.sha256(seed.encode("utf-8")).digest()
+
+
+def _kyc_make_token() -> str:
+    import hmac as _hm, hashlib as _hl, time as _tm
+    exp = int(_tm.time()) + _KYC_VAULT_TTL_SEC
+    sig = _hm.new(_kyc_cookie_secret(), str(exp).encode("ascii"), _hl.sha256).hexdigest()[:32]
+    return f"{exp}.{sig}"
+
+
+def _kyc_verify_token(tok: str) -> bool:
+    import hmac as _hm, hashlib as _hl, time as _tm
+    if not tok or "." not in tok:
+        return False
+    try:
+        exp_s, sig = tok.split(".", 1)
+        exp = int(exp_s)
+        if exp < int(_tm.time()):
+            return False
+        want = _hm.new(_kyc_cookie_secret(), exp_s.encode("ascii"), _hl.sha256).hexdigest()[:32]
+        return _hm.compare_digest(sig, want)
+    except Exception:
+        return False
+
+
+def _kyc_fetch_vault_bytes(remote_path: str) -> bytes:
+    import base64 as _b64, requests as _req, cloud_vault as _cv
+    tok, repo = _cv._get_vault_cfg()
+    if not tok:
+        raise HTTPException(status_code=503, detail="Private Vault token સર્વર પર સેટ નથી.")
+    hdr = {"Authorization": f"token {tok}", "Accept": "application/vnd.github+json"}
+    url = f"https://api.github.com/repos/{repo}/contents/{remote_path}"
+    r = _req.get(url, headers=hdr, timeout=25)
+    if r.status_code != 200:
+        raise HTTPException(status_code=404, detail=f"ડોક્યુમેન્ટ Vault માં મળ્યું નથી ({r.status_code})")
+    data = r.json()
+    if data.get("content") and data.get("encoding") == "base64":
+        return _b64.b64decode(data["content"])
+    dl_url = data.get("download_url")
+    if dl_url:
+        rd = _req.get(dl_url, headers={"Authorization": f"token {tok}"}, timeout=30)
+        if rd.ok:
+            return rd.content
+    raise HTTPException(status_code=502, detail="Vault માંથી ફાઈલ ડાઉનલોડ કરવામાં ભૂલ આવી.")
+
+
+def _kyc_get_manifest() -> list:
+    import time as _tm
+    now = _tm.time()
+    if _KYC_VAULT_CACHE["manifest"] is not None and (now - _KYC_VAULT_CACHE["manifest_ts"]) < 60:
+        return _KYC_VAULT_CACHE["manifest"]
+    raw = _kyc_fetch_vault_bytes("kyc_docs/manifest.json")
+    items = json.loads(raw.decode("utf-8"))
+    _KYC_VAULT_CACHE["manifest"] = items
+    _KYC_VAULT_CACHE["manifest_ts"] = now
+    return items
+
+
+from fastapi import Request
+
+
+@router.get("/api/app5/vault/status")
+def app5_vault_status(request: Request):
+    ok = _kyc_verify_token(request.cookies.get(_KYC_VAULT_COOKIE, ""))
+    return {"unlocked": ok}
+
+
+@router.post("/api/app5/vault/unlock")
+async def app5_vault_unlock(request: Request):
+    import hmac as _hm, time as _tm
+    from fastapi.responses import JSONResponse
+    ip = (request.client.host if request.client else "unknown") or "unknown"
+    now = _tm.time()
+    st = _KYC_VAULT_FAILS.get(ip, [0, 0.0])
+    if st[1] > now:
+        wait_s = int(st[1] - now)
+        return JSONResponse({"ok": False, "detail": f"વધારે વખત ખોટો પાસવર્ડ! {wait_s} સેકન્ડ પછી ફરી પ્રયત્ન કરો."}, status_code=429)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    pin = str(body.get("pin") or "").strip()
+    if not _hm.compare_digest(_kyc_pin_hash(pin), _kyc_expected_pin_hash()):
+        cnt = st[0] + 1
+        lock_until = now + 300.0 if cnt >= 5 else 0.0
+        _KYC_VAULT_FAILS[ip] = [0 if cnt >= 5 else cnt, lock_until]
+        log_audit("Unknown", "VAULT_FAIL", "app5_kyc_vault", ip, f"Wrong Vault PIN attempt ({cnt}/5)")
+        return JSONResponse({"ok": False, "detail": "ખોટો પાસવર્ડ! ફરી પ્રયત્ન કરો."}, status_code=401)
+    _KYC_VAULT_FAILS.pop(ip, None)
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(
+        _KYC_VAULT_COOKIE, _kyc_make_token(),
+        max_age=_KYC_VAULT_TTL_SEC, httponly=True, samesite="lax", path="/"
+    )
+    log_audit("Kamlesh Dobariya", "VAULT_UNLOCK", "app5_kyc_vault", ip, "Private KYC Document Vault unlocked")
+    return resp
+
+
+@router.post("/api/app5/vault/lock")
+def app5_vault_lock():
+    from fastapi.responses import JSONResponse
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(_KYC_VAULT_COOKIE, path="/")
+    return resp
+
+
+@router.get("/api/app5/vault/docs")
+def app5_vault_list_docs(request: Request):
+    if not _kyc_verify_token(request.cookies.get(_KYC_VAULT_COOKIE, "")):
+        raise HTTPException(status_code=401, detail="Vault locked: પાસવર્ડ નાખો")
+    return {"docs": _kyc_get_manifest()}
+
+
+@router.get("/api/app5/vault/docs/{doc_id}")
+def app5_vault_get_doc(doc_id: str, request: Request, dl: int = 0):
+    from fastapi.responses import Response
+    if not _kyc_verify_token(request.cookies.get(_KYC_VAULT_COOKIE, "")):
+        raise HTTPException(status_code=401, detail="Vault locked: પાસવર્ડ નાખો")
+    manifest = _kyc_get_manifest()
+    meta = next((d for d in manifest if d.get("id") == doc_id), None)
+    if not meta:
+        raise HTTPException(status_code=404, detail="ડોક્યુમેન્ટ મળ્યું નથી")
+    cached = _KYC_VAULT_CACHE["files"].get(doc_id)
+    if cached is not None:
+        raw = cached
+    else:
+        raw = _kyc_fetch_vault_bytes(meta["remote_path"])
+        _KYC_VAULT_CACHE["files"][doc_id] = raw
+    disp_type = "attachment" if dl else "inline"
+    fname = meta.get("filename") or f"{doc_id}{meta.get('ext','')}"
+    return Response(
+        content=raw,
+        media_type=meta.get("mime") or "application/octet-stream",
+        headers={
+            "Cache-Control": "no-store, private",
+            "Content-Disposition": f'{disp_type}; filename="{fname}"',
+        },
+    )

@@ -47,6 +47,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
   <a href="/portfolio">← Portfolio</a>
   <h1>App 5 · GST & Export Documents</h1>
   <span class="badge">Rule 55 Delivery Challan / Jangad Memo · GST Tax Invoice · Export (LUT) · Signature · WhatsApp</span>
+  <button type="button" onclick="openKycVaultModal()" style="margin-left:auto;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;padding:8px 14px;border-radius:10px;font-weight:800;font-size:12.5px;border:1px solid #fbbf24;cursor:pointer;box-shadow:0 4px 12px rgba(217,119,6,.35)">🔐 મારા Documents (Lock)</button>
 </div>
 
 <div class="card">
@@ -1069,6 +1070,188 @@ async function uploadExternalBills(){
 loadCompany().then(()=>{ setDoc("gst"); addItem(); addItem(); addItem(); recalc(); loadSaved(); loadGstStockPos(); prefillInvoiceNo(); loadApp5Directory(); });
 </script>
 <datalist id="app5BuyerDatalist"></datalist>
+
+<!-- PASSWORD-PROTECTED PRIVATE DOCUMENT VAULT MODAL -->
+<div id="modalKycVault" onclick="if(event.target===this) closeKycVaultModal()" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.92);z-index:100002;align-items:center;justify-content:center;padding:12px">
+  <div style="background:#0f172a;border:1.5px solid #f59e0b;border-radius:16px;width:100%;max-width:860px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:#020617;border-bottom:1px solid #334155;flex-wrap:wrap">
+      <div>
+        <b style="color:#fbbf24;font-size:15px">🔐 મારા Original Documents (Private Vault)</b>
+        <div style="font-size:11px;color:#94a3b8">ફક્ત તમારા પાસવર્ડથી ખૂલશે • 1-Click View / Download / WhatsApp Send</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button type="button" id="btnVaultLock" onclick="lockKycVault()" style="display:none;background:#b91c1c;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;border:0;cursor:pointer">🔒 લોક કરો</button>
+        <button type="button" onclick="closeKycVaultModal()" style="background:#334155;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;border:0;cursor:pointer">✕ બંધ</button>
+      </div>
+    </div>
+
+    <div id="vaultLockScreen" style="padding:36px 20px;text-align:center">
+      <div style="font-size:44px;margin-bottom:8px">🔒</div>
+      <div style="font-size:17px;font-weight:800;color:#fff;margin-bottom:4px">Document Locker બંધ છે</div>
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:16px">તમારા અસલી ડોક્યુમેન્ટ્સ (PAN, Aadhaar, GST, IEC, Cheque, Udyam) જોવા પાસવર્ડ નાખો</div>
+      <form onsubmit="unlockKycVault(event)" style="display:inline-flex;flex-direction:column;gap:10px;width:240px;max-width:100%">
+        <input id="vaultPinInput" type="password" inputmode="numeric" maxlength="10" placeholder="••••" autocomplete="off" style="text-align:center;font-size:24px;letter-spacing:8px;padding:10px;border-radius:10px;background:#020617;border:1.5px solid #f59e0b;color:#fff">
+        <button type="submit" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:14px;padding:10px;border-radius:10px;border:0;cursor:pointer">🔓 ખોલો (Unlock)</button>
+        <div id="vaultErrMsg" style="font-size:12px;color:#fda4af;min-height:16px"></div>
+      </form>
+    </div>
+
+    <div id="vaultDocsScreen" style="display:none;padding:14px 16px;overflow-y:auto;flex:1">
+      <div id="vaultDocsBody" style="display:flex;flex-direction:column;gap:14px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SINGLE DOCUMENT PREVIEW MODAL -->
+<div id="modalVaultPreview" onclick="if(event.target===this) closeVaultPreview()" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.95);z-index:100003;flex-direction:column;padding:12px">
+  <div style="display:flex;align-items:center;justify-content:space-between;background:#0f172a;border:1px solid #334155;border-radius:10px 10px 0 0;padding:10px 14px;gap:8px;flex-wrap:wrap">
+    <b id="vpTitle" style="color:#fbbf24;font-size:14px">Document</b>
+    <div style="display:flex;gap:8px">
+      <a id="vpDlBtn" href="#" download style="background:#0ea5e9;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">⬇ ડાઉનલોડ</a>
+      <button type="button" id="vpWaBtn" style="background:#16a34a;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;border:0;cursor:pointer">📲 WhatsApp</button>
+      <button type="button" onclick="closeVaultPreview()" style="background:#ef4444;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;border:0;cursor:pointer">✕ બંધ</button>
+    </div>
+  </div>
+  <div id="vpBody" style="flex:1;background:#1e293b;border:1px solid #334155;border-top:0;border-radius:0 0 10px 10px;display:flex;align-items:center;justify-content:center;overflow:auto;padding:8px"></div>
+</div>
+
+<script>
+let _vaultDocs = [];
+async function openKycVaultModal(){
+  const m = document.getElementById('modalKycVault');
+  m.style.display = 'flex';
+  document.getElementById('vaultErrMsg').innerText = '';
+  try{
+    const r = await fetch('/api/app5/vault/status');
+    const d = await r.json();
+    if(d.unlocked){ await showVaultDocs(); }
+    else { showVaultLocked(); }
+  }catch(e){ showVaultLocked(); }
+}
+function closeKycVaultModal(){
+  document.getElementById('modalKycVault').style.display = 'none';
+}
+function showVaultLocked(){
+  document.getElementById('vaultLockScreen').style.display = 'block';
+  document.getElementById('vaultDocsScreen').style.display = 'none';
+  document.getElementById('btnVaultLock').style.display = 'none';
+  const inp = document.getElementById('vaultPinInput');
+  inp.value = '';
+  setTimeout(() => inp.focus(), 60);
+}
+async function unlockKycVault(ev){
+  ev.preventDefault();
+  const pin = document.getElementById('vaultPinInput').value.trim();
+  const err = document.getElementById('vaultErrMsg');
+  err.innerText = '⏳ ચેક થાય છે...';
+  try{
+    const r = await fetch('/api/app5/vault/unlock', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({pin})
+    });
+    const d = await r.json();
+    if(!r.ok || !d.ok){
+      err.innerText = d.detail || 'ખોટો પાસવર્ડ!';
+      document.getElementById('vaultPinInput').select();
+      return;
+    }
+    err.innerText = '';
+    await showVaultDocs();
+  }catch(e){ err.innerText = 'Error: ' + e.message; }
+}
+async function lockKycVault(){
+  await fetch('/api/app5/vault/lock', {method:'POST'});
+  _vaultDocs = [];
+  document.getElementById('vaultDocsBody').innerHTML = '';
+  showVaultLocked();
+}
+async function showVaultDocs(){
+  document.getElementById('vaultLockScreen').style.display = 'none';
+  document.getElementById('vaultDocsScreen').style.display = 'block';
+  document.getElementById('btnVaultLock').style.display = 'inline-block';
+  const body = document.getElementById('vaultDocsBody');
+  body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px">⏳ Private Vault માંથી ડોક્યુમેન્ટ્સ લોડ થાય છે...</div>';
+  const r = await fetch('/api/app5/vault/docs');
+  if(r.status === 401){ showVaultLocked(); return; }
+  const d = await r.json();
+  _vaultDocs = d.docs || [];
+  if(!_vaultDocs.length){
+    body.innerHTML = '<div style="text-align:center;color:#fda4af;padding:24px">કોઈ ડોક્યુમેન્ટ મળ્યું નથી.</div>';
+    return;
+  }
+  const byCat = {};
+  _vaultDocs.forEach(doc => { (byCat[doc.category || 'Documents'] = byCat[doc.category || 'Documents'] || []).push(doc); });
+  body.innerHTML = Object.keys(byCat).map(cat =>
+    `<div>
+      <div style="font-size:12px;font-weight:800;color:#38bdf8;margin-bottom:6px;border-bottom:1px solid #334155;padding-bottom:3px">${cat} (${byCat[cat].length})</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px">` +
+      byCat[cat].map(doc => {
+        const icon = doc.ext === '.pdf' ? '📄' : '🖼️';
+        return `<div style="background:#020617;border:1px solid #334155;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:8px;align-items:flex-start">
+            <span style="font-size:22px">${icon}</span>
+            <div style="min-width:0">
+              <div style="font-size:12.5px;font-weight:700;color:#fff;line-height:1.3">${doc.title}</div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:2px">${doc.ext.toUpperCase().replace('.','')} • ${doc.size_kb} KB</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" onclick="previewVaultDoc('${doc.id}')" style="flex:1;background:#1e3a8a;color:#fff;padding:6px 8px;border-radius:7px;font-size:11.5px;font-weight:700;border:0;cursor:pointer">👁️ જુઓ</button>
+            <a href="/api/app5/vault/docs/${doc.id}?dl=1" style="flex:1;text-align:center;background:#0ea5e9;color:#fff;padding:6px 8px;border-radius:7px;font-size:11.5px;font-weight:700;text-decoration:none">⬇ ડાઉનલોડ</a>
+            <button type="button" onclick="shareVaultDocWa('${doc.id}')" style="flex:1;background:#16a34a;color:#fff;padding:6px 8px;border-radius:7px;font-size:11.5px;font-weight:700;border:0;cursor:pointer">📲 WhatsApp</button>
+          </div>
+        </div>`;
+      }).join('') + `</div></div>`
+  ).join('');
+}
+function previewVaultDoc(id){
+  const doc = _vaultDocs.find(x => x.id === id);
+  if(!doc) return;
+  const url = '/api/app5/vault/docs/' + encodeURIComponent(id);
+  document.getElementById('vpTitle').innerText = doc.title;
+  document.getElementById('vpDlBtn').href = url + '?dl=1';
+  document.getElementById('vpWaBtn').onclick = () => shareVaultDocWa(id);
+  const body = document.getElementById('vpBody');
+  if(doc.ext === '.pdf'){
+    body.innerHTML = `<iframe src="${url}" style="width:100%;height:100%;border:0;background:#fff;border-radius:6px"></iframe>`;
+  } else {
+    body.innerHTML = `<img src="${url}" alt="${doc.title}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;background:#fff">`;
+  }
+  document.getElementById('modalVaultPreview').style.display = 'flex';
+}
+function closeVaultPreview(){
+  document.getElementById('modalVaultPreview').style.display = 'none';
+  document.getElementById('vpBody').innerHTML = '';
+}
+async function shareVaultDocWa(id){
+  const doc = _vaultDocs.find(x => x.id === id);
+  if(!doc) return;
+  const url = '/api/app5/vault/docs/' + encodeURIComponent(id);
+  try{
+    const res = await fetch(url);
+    if(res.status === 401){ showVaultLocked(); return; }
+    const blob = await res.blob();
+    const file = new File([blob], doc.filename || (doc.id + doc.ext), { type: doc.mime || blob.type });
+    if(navigator.canShare && navigator.canShare({ files: [file] })){
+      await navigator.share({
+        title: doc.title,
+        text: `KRISHNASHRAY JEWELS — ${doc.title}`,
+        files: [file]
+      });
+      return;
+    }
+    // Desktop fallback: download the exact single file + open WhatsApp Web ready to attach
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = doc.filename || (doc.id + doc.ext);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    window.open('https://wa.me/?text=' + encodeURIComponent(`KRISHNASHRAY JEWELS — ${doc.title}`), '_blank');
+  }catch(e){
+    if(e.name !== 'AbortError') alert('Share error: ' + e.message);
+  }
+}
+</script>
 <button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
 </body>
 </html>
