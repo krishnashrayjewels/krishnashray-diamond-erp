@@ -418,6 +418,9 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <select onchange="setApp4MonthFromAny(this.value)" class="app4-month-sync bg-slate-950 border border-amber-500/50 text-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" title="મહિનો પસંદ કરો"></select>
+          <button type="button" onclick="openSaleFifoModal()" class="px-3.5 py-1.5 bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow whitespace-nowrap" title="કોઈપણ પાર્ટી કે દલાલની રકમ નાખો — જૂના બિલ મુજબ ઓટો Part 1/2/3 નોંધ સાથે જમા થશે">
+            <span>💸 પાર્ટી/દલાલ જમા (Auto)</span>
+          </button>
           <button onclick="openSellModal()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
             <span>+ માલ વેચાણ કરો (Sell Parcel)</span>
@@ -585,6 +588,7 @@
             <p class="text-[11px] text-slate-400 mt-0.5">ઓવરડ્યુ અને નજીકના બિલો — અહીંથી સીધા પૈસા જમા કરો અથવા WhatsApp મોકલો</p>
           </div>
           <div class="flex items-center gap-2">
+            <button type="button" onclick="openSaleFifoModal()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white text-xs font-bold shadow whitespace-nowrap">💸 પાર્ટી/દલાલ જમા (Auto)</button>
             <div class="px-3 py-1.5 rounded-xl bg-amber-950/60 border border-amber-500/50 text-xs font-bold text-amber-300">
               કુલ બાકી: <span id="ughraniPanelTotal" class="font-black text-white">₹0</span>
             </div>
@@ -1637,6 +1641,69 @@
       <div class="border-t border-slate-800 pt-2">
         <p class="text-[10px] text-slate-400 font-bold mb-1">📜 પાછલા પેમેન્ટ (Nondh Detail)</p>
         <div id="shPayHistory" class="text-[10px] font-mono text-slate-300 space-y-0.5 max-h-32 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 7B: PARTY / BROKER AUTO-FIFO RECEIVE -->
+  <!-- ========================================== -->
+  <div id="modalSaleFifo" onclick="if(event.target===this) closeModal('modalSaleFifo')" class="fixed inset-0 z-[55] bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3 overflow-y-auto">
+    <div class="glass-card bg-slate-900 border border-cyan-500/50 w-full max-w-lg rounded-2xl p-5 space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div>
+          <h3 class="font-bold text-white text-sm">💸 પાર્ટી / દલાલ જમા (Auto-FIFO)</h3>
+          <p class="text-[10px] text-cyan-300">રકમ નાખો — જૂની તારીખના બિલ મુજબ ઓટો Part 1/2/3 નોંધ & હિસ્ટ્રી સાથે જમા થશે</p>
+        </div>
+        <button type="button" onclick="closeModal('modalSaleFifo')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1 font-bold">દલાલ અથવા પાર્ટી પસંદ કરો</label>
+          <select id="sfTargetSelect" onchange="sfTargetChanged()" class="w-full bg-slate-950 border border-cyan-500/50 rounded-lg p-2.5 text-amber-300 font-bold"></select>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between font-mono text-xs">
+          <span class="text-slate-400">કુલ લેવાના બાકી:</span>
+          <span id="sfTotalBaki" class="text-amber-400 font-black">₹0</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-400 mb-1">તારીખ</label>
+            <input type="date" id="sfDate" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">માધ્યમ</label>
+            <select id="sfMode" onchange="autoSyncBankDropdown(this.value, 'sfLocation')" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+              <option value="Cash">Cash (રોકડ)</option>
+              <option value="Angadiya">Angadiya</option>
+              <option value="Bank">Bank / RTGS</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-emerald-400 mb-1 font-bold">આવેલ રકમ (₹)</label>
+            <input type="number" step="1" id="sfAmount" oninput="sfUpdatePreview()" placeholder="દા.ત. 25000" class="w-full bg-slate-950 border border-emerald-600/60 rounded-lg p-2 text-emerald-300 font-bold text-sm">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">રોકડ / બેંક ખાતું</label>
+            <select id="sfLocation" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-cyan-300 font-bold">
+              <option value="cash_haath" selected>💵 રોકડ હાથ પર</option>
+              <option value="bob_bank">🏦 BoB Bank (Current)</option>
+              <option value="private_bank">👤 પ્રાઇવેટ બેંક</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">નોંધ (Optional)</label>
+          <input type="text" id="sfNotes" placeholder="દા.ત. આંગડિયાથી / રોકડ આવ્યા" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+        </div>
+        <div id="sfPreview" class="text-[11px] font-mono text-slate-300 bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 space-y-0.5 max-h-40 overflow-y-auto"></div>
+        <button type="button" onclick="submitSaleFifo()" class="w-full py-2.5 bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 rounded-xl text-white font-bold text-xs shadow">✅ જમા કરો (Auto-Allocate Date Wise)</button>
+        <div class="border-t border-slate-800 pt-2">
+          <p class="text-[10px] text-slate-400 font-bold mb-1">📜 છેલ્લી જમા એન્ટ્રીઓ (History)</p>
+          <div id="sfRecentHistory" class="text-[10px] font-mono text-slate-300 space-y-0.5 max-h-28 overflow-y-auto"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -4376,6 +4443,117 @@
     }
 
     let shOpenRows = [];
+    let _sfData = { brokers: [], parties: [], recent_receipts: [] };
+    function _sfFindTarget(key) {
+      return [...(_sfData.brokers || []), ...(_sfData.parties || [])].find(t => t.key === key) || null;
+    }
+    async function openSaleFifoModal(preKey) {
+      const sel = document.getElementById('sfTargetSelect');
+      const modal = document.getElementById('modalSaleFifo');
+      modal.classList.remove('hidden');
+      sel.innerHTML = '<option>⏳ લોડ થઈ રહ્યું છે...</option>';
+      document.getElementById('sfDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('sfAmount').value = '';
+      document.getElementById('sfNotes').value = '';
+      document.getElementById('sfMode').value = 'Cash';
+      document.getElementById('sfLocation').value = 'cash_haath';
+      try {
+        const res = await fetch('/api/app4/sales_fifo_targets');
+        _sfData = await res.json();
+        let html = '';
+        if ((_sfData.brokers || []).length) {
+          html += '<optgroup label="🧑‍💼 દલાલ (Brokers)">' + _sfData.brokers.map(b =>
+            `<option value="${b.key.replace(/"/g,'&quot;')}">${b.name} — ₹${Math.round(b.total_baki).toLocaleString('en-IN')} (${b.open_rows.length} બિલ)</option>`
+          ).join('') + '</optgroup>';
+        }
+        if ((_sfData.parties || []).length) {
+          html += '<optgroup label="💰 વેચાણ પાર્ટી (Buyers)">' + _sfData.parties.map(p =>
+            `<option value="${p.key.replace(/"/g,'&quot;')}">${p.name} — ₹${Math.round(p.total_baki).toLocaleString('en-IN')} (${p.open_rows.length} બિલ)</option>`
+          ).join('') + '</optgroup>';
+        }
+        sel.innerHTML = html || '<option value="">કોઈ બાકી બિલ નથી ✅</option>';
+        if (preKey) sel.value = preKey;
+        sfTargetChanged();
+      } catch (err) {
+        sel.innerHTML = '<option value="">લોડ એરર</option>';
+        alert('લોડ એરર: ' + err.message);
+      }
+    }
+    function sfTargetChanged() {
+      const t = _sfFindTarget(document.getElementById('sfTargetSelect').value);
+      document.getElementById('sfTotalBaki').textContent = t ? ('₹' + Math.round(t.total_baki).toLocaleString('en-IN')) : '₹0';
+      sfUpdatePreview();
+      const hEl = document.getElementById('sfRecentHistory');
+      if (!t) { hEl.innerHTML = ''; return; }
+      const saleIds = new Set((t.open_rows || []).map(r => r.id));
+      const nmLow = (t.name || '').toLowerCase();
+      const recs = (_sfData.recent_receipts || []).filter(rc => saleIds.has(rc.ref_id) || (rc.party_name || '').toLowerCase().includes(nmLow.split(' ')[0]) || (rc.notes || '').toLowerCase().includes(nmLow.split(' ')[0])).slice(0, 8);
+      hEl.innerHTML = recs.length ? recs.map(rc =>
+        `<div>• ${fmtD(rc.date)} — <b class="text-emerald-300">₹${Math.round(rc.amount||0).toLocaleString('en-IN')}</b> (${rc.party_name||''}) ${escHtml(rc.notes||'')}</div>`
+      ).join('') : '<div class="text-slate-500">હજુ કોઈ તાજેતરની જમા એન્ટ્રી નથી.</div>';
+    }
+    function sfUpdatePreview() {
+      const pEl = document.getElementById('sfPreview');
+      const t = _sfFindTarget(document.getElementById('sfTargetSelect').value);
+      if (!t) { pEl.innerHTML = '<div class="text-slate-500">દલાલ કે પાર્ટી પસંદ કરો.</div>'; return; }
+      const rows = t.open_rows || [];
+      let rem = Math.round(Number(document.getElementById('sfAmount').value || 0));
+      if (rem <= 0) {
+        pEl.innerHTML = `<div class="text-slate-400 font-bold mb-1">બાકી બિલ (જૂની તારીખ પહેલા):</div>` + rows.map(r =>
+          `<div>• ${fmtD(r.date)} | <b class="text-cyan-300">${r.lot_no}</b> (${r.customer_party}) — બાકી <b class="text-amber-300">₹${Math.round(r.balance_amount).toLocaleString('en-IN')}</b></div>`
+        ).join('');
+        return;
+      }
+      if (rem > t.total_baki + 1) {
+        pEl.innerHTML = `<div class="text-rose-400 font-bold">⚠️ રકમ ₹${rem.toLocaleString('en-IN')} કુલ બાકી ₹${Math.round(t.total_baki).toLocaleString('en-IN')} કરતાં વધારે છે!</div>`;
+        return;
+      }
+      const slices = [];
+      for (const r of rows) {
+        if (rem < 1) break;
+        if (r.balance_amount <= 1) continue;
+        const pay = Math.min(r.balance_amount, rem);
+        if (pay < 1) continue;
+        slices.push({ r, pay, left: Math.max(0, r.balance_amount - pay) });
+        rem -= pay;
+      }
+      const n = slices.length;
+      pEl.innerHTML = `<div class="text-emerald-400 font-bold mb-1">✅ ઓટો-વહેંચણી પ્રિવ્યૂ (${n} બિલ):</div>` + slices.map((s, idx) => {
+        const pTag = n > 1 ? `Part ${idx+1}/${n}: ` : '';
+        const stTxt = s.left <= 1 ? '<span class="text-emerald-400">પૂર્ણ ચૂકતે</span>' : `બાકી ₹${Math.round(s.left).toLocaleString('en-IN')}`;
+        return `<div>• ${pTag}${fmtD(s.r.date)} | <b class="text-cyan-300">${s.r.lot_no}</b> (${s.r.customer_party}) → <b class="text-emerald-300">₹${Math.round(s.pay).toLocaleString('en-IN')}</b> (${stTxt})</div>`;
+      }).join('');
+    }
+    async function submitSaleFifo() {
+      const t = _sfFindTarget(document.getElementById('sfTargetSelect').value);
+      if (!t) return alert('પહેલા દલાલ અથવા પાર્ટી પસંદ કરો');
+      const amt = Number(document.getElementById('sfAmount').value || 0);
+      if (amt < 1) return alert('રકમ નાખો (> ₹0)');
+      if (amt > t.total_baki + 1) return alert(`રકમ કુલ બાકી ₹${Math.round(t.total_baki).toLocaleString('en-IN')} કરતાં વધારે છે!`);
+      const payload = {
+        target_type: t.kind,
+        target_name: t.name,
+        amount: amt,
+        date: document.getElementById('sfDate').value,
+        payment_mode: document.getElementById('sfMode').value,
+        location: document.getElementById('sfLocation').value,
+        notes: document.getElementById('sfNotes').value,
+        user_name: 'Kamlesh Dobariya',
+      };
+      try {
+        const res = await fetch('/api/app4/sales_fifo_receive', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) return alert('એરર: ' + (d.detail || JSON.stringify(d)));
+        closeModal('modalSaleFifo');
+        const lines = (d.allocations || []).map(a => `${a.slice_label}: ${a.lot_no} (${a.party}) → ₹${Math.round(a.paid_this_slice).toLocaleString('en-IN')}`).join('\n');
+        alert(`✅ ₹${Math.round(d.total_received).toLocaleString('en-IN')} (${d.target_name}) ઓટો જમા થઈ ગઈ!\n\n${lines}\n\nહવે બાકી: ₹${Math.round(d.total_baki_after).toLocaleString('en-IN')}`);
+        await loadApp4Data();
+        if (!document.getElementById('modalUghraniPopup4').classList.contains('hidden')) await loadUghraniDue();
+      } catch (err) { alert('એરર: ' + err.message); }
+    }
+
     async function openShaileshPayModal() {
       try {
         const res = await fetch('/api/app4/shailesh_payment_summary');

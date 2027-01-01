@@ -3752,6 +3752,209 @@ def create_app4_shailesh_payment(req: ShaileshPaymentReq):
     return {"status": "success", "total_paid": total_pay, "total_baki_before": total_baki,
             "total_baki_after": round(total_baki - total_pay, 2), "allocations": allocations}
 
+
+# ==========================================
+# APP 4: PARTY / BROKER AUTO-FIFO SALE RECEIPT (same Nondh style as Shailesh Auto-FIFO!)
+# ==========================================
+class SalesFifoReceiveReq(BaseModel):
+    target_type: str  # "broker" or "party"
+    target_name: str
+    amount: float
+    date: str
+    payment_mode: Optional[str] = "Cash"
+    location: Optional[str] = "cash_haath"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Kamlesh Dobariya"
+
+
+def _sale_row_baki(r: dict) -> float:
+    bal_raw = r.get("balance_amount")
+    if bal_raw is not None:
+        return round(max(0.0, float(bal_raw or 0.0)), 2)
+    net = float(r.get("net_in_hand_amount") or r.get("grand_total") or r.get("total_amount") or 0.0)
+    paid = float(r.get("paid_amount") or 0.0)
+    return round(max(0.0, net - paid), 2)
+
+
+@router.get("/api/app4/sales_fifo_targets")
+def get_app4_sales_fifo_targets():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT * FROM sales_records
+        WHERE COALESCE(lot_type,'own_rough') != 'job_work'
+          AND COALESCE(sale_type,'') != 'job_work_bill'
+        ORDER BY COALESCE(date,'') ASC, id ASC
+    """)
+    brokers, parties = {}, {}
+    for row in cur.fetchall():
+        d = dict(row)
+        bal = _sale_row_baki(d)
+        if bal <= 1.0:
+            continue
+        item = {
+            "id": d["id"],
+            "date": d.get("date") or "",
+            "lot_no": d.get("lot_no") or d.get("invoice_no") or f"S-{d['id']}",
+            "customer_party": (d.get("customer_party") or "").strip(),
+            "broker_name": (d.get("broker_name") or "").strip(),
+            "carats": float(d.get("carats") or d.get("billed_carats") or 0.0),
+            "net_amount": round(float(d.get("net_in_hand_amount") or d.get("grand_total") or 0.0), 2),
+            "paid_amount": round(float(d.get("paid_amount") or 0.0), 2),
+            "balance_amount": bal,
+        }
+        p_raw = item["customer_party"]
+        if p_raw:
+            pk = _kw_norm(p_raw)
+            if pk not in parties:
+                parties[pk] = {"key": f"party::{p_raw}", "kind": "party", "name": p_raw, "total_baki": 0.0, "open_rows": []}
+            parties[pk]["total_baki"] = round(parties[pk]["total_baki"] + bal, 2)
+            parties[pk]["open_rows"].append(item)
+        bk, bdisp = _kw_canon_broker(item["broker_name"])
+        if bk:
+            if bk not in brokers:
+                brokers[bk] = {"key": f"broker::{bdisp}", "kind": "broker", "name": bdisp, "total_baki": 0.0, "open_rows": []}
+            brokers[bk]["total_baki"] = round(brokers[bk]["total_baki"] + bal, 2)
+            brokers[bk]["open_rows"].append(item)
+
+    # Recent sale receipts so popup shows latest history too
+    cur.execute("""
+        SELECT id, date, party_name, amount, location, notes, ref_id
+        FROM rojmel
+        WHERE COALESCE(app_scope,'')='kamlesh' AND COALESCE(ref_type,'')='sale_receipt'
+        ORDER BY id DESC LIMIT 40
+    """)
+    recents = [dict(r) for r in cur.fetchall()]
+    conn.close()
+
+    return {
+        "brokers": sorted(brokers.values(), key=lambda x: -x["total_baki"]),
+        "parties": sorted(parties.values(), key=lambda x: -x["total_baki"]),
+        "recent_receipts": recents,
+    }
+
+
+@router.post("/api/app4/sales_fifo_receive")
+def create_app4_sales_fifo_receive(req: SalesFifoReceiveReq):
+    amt = round(float(req.amount or 0.0), 2)
+    if amt < 1.0:
+        raise HTTPException(status_code=400, detail="ઓછામાં ઓછી ₹1 રકમ નાખો")
+    t_type = (req.target_type or "").strip().lower()
+    if t_type not in ("broker", "party"):
+        raise HTTPException(status_code=400, detail="target_type 'broker' અથવા 'party' હોવો જોઈએ")
+    t_name = (req.target_name or "").strip()
+    if not t_name:
+        raise HTTPException(status_code=400, detail="દલાલ અથવા પાર્ટી પસંદ કરો")
+    try:
+        datetime.strptime(req.date, "%Y-%m-%d")
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"ખરાબ તારીખ: {req.date}")
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT * FROM sales_records
+        WHERE COALESCE(lot_type,'own_rough') != 'job_work'
+          AND COALESCE(sale_type,'') != 'job_work_bill'
+        ORDER BY COALESCE(date,'') ASC, id ASC
+    """)
+    all_sales = [dict(r) for r in cursor.fetchall()]
+    if t_type == "broker":
+        bk, bdisp = _kw_canon_broker(t_name)
+        pool = [r for r in all_sales if _kw_canon_broker(r.get("broker_name"))[0] == bk and _sale_row_baki(r) > 1.0]
+        label_name = bdisp or t_name
+    else:
+        pk = _kw_norm(t_name)
+        pool = [r for r in all_sales if _kw_norm(r.get("customer_party")) == pk and _sale_row_baki(r) > 1.0]
+        label_name = t_name
+
+    total_baki = round(sum(_sale_row_baki(r) for r in pool), 2)
+    if not pool:
+        conn.close()
+        raise HTTPException(status_code=400, detail=f"{label_name} ની કોઈ બાકી રકમ મળી નથી")
+    if amt > total_baki + 1.0:
+        conn.close()
+        raise HTTPException(status_code=400, detail=f"રકમ ₹{amt:,.0f} કુલ બાકી ₹{total_baki:,.0f} કરતાં વધારે છે — રકમ ઘટાડો")
+
+    # Pre-plan FIFO slices (skip sub-rupee dust <= ₹1.00)
+    rem = amt
+    slices = []
+    for r in pool:
+        if rem < 1.0:
+            break
+        bal = _sale_row_baki(r)
+        if bal <= 1.0:
+            continue
+        pay = round(min(bal, rem), 2)
+        if pay < 1.0:
+            continue
+        slices.append((r, bal, pay))
+        rem = round(rem - pay, 2)
+
+    if not slices:
+        conn.close()
+        raise HTTPException(status_code=400, detail="વહેંચવા માટે કોઈ યોગ્ય બાકી બિલ મળ્યું નથી")
+
+    amt_int = int(round(amt))
+    n_slices = len(slices)
+    month_year = req.date[:7]
+    loc = _resolve_location(req.location, req.payment_mode, req.notes)
+    allocations = []
+
+    for si, (r, old_bal, pay) in enumerate(slices, 1):
+        new_paid = round(float(r.get("paid_amount") or 0.0) + pay, 2)
+        new_bal = round(max(0.0, old_bal - pay), 2)
+        pay_st = "paid" if new_bal <= 1.0 else "partial"
+        cursor.execute(
+            "UPDATE sales_records SET paid_amount=?, balance_amount=?, payment_status=? WHERE id=?",
+            (new_paid, new_bal, pay_st, r["id"])
+        )
+        lot_no = r.get("lot_no") or r.get("invoice_no") or f"S-{r['id']}"
+        party = (r.get("customer_party") or label_name).strip()
+        br_tag = f", દલાલ: {label_name}" if t_type == "broker" else ""
+        part_tag = f"₹{amt_int:,} ના પેમેન્ટમાંથી Part {si}/{n_slices} — " if n_slices > 1 else ""
+        extra = f" - {req.notes.strip()}" if (req.notes or "").strip() else ""
+        note_txt = f"વેચાણ પેમેન્ટ જમા: {part_tag}Lot {lot_no} ({party}{br_tag}) ({req.payment_mode or 'Cash'}){extra}"
+
+        reject_duplicate_save(cursor, "rojmel", {
+            "date": req.date, "type": "aavak", "party_name": party,
+            "category": "party_payment", "amount": pay, "ref_id": r["id"],
+        }, what="વેચાણ જમા (Auto)")
+
+        cursor.execute("""
+            INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+            VALUES (?, ?, 'aavak', ?, 'party_payment', ?, ?, ?, 'kamlesh', 'sale_receipt', ?, ?)
+        """, (req.date, month_year, party, pay, loc, note_txt, r["id"], req.user_name or "Kamlesh Dobariya"))
+        aavak_id = cursor.lastrowid
+        allocations.append({
+            "sale_id": r["id"],
+            "lot_no": lot_no,
+            "date": r.get("date") or "",
+            "party": party,
+            "slice_label": f"Part {si}/{n_slices}" if n_slices > 1 else "Full",
+            "paid_this_slice": pay,
+            "sale_new_balance": new_bal,
+            "payment_status": pay_st,
+            "aavak_id": aavak_id,
+        })
+
+    conn.commit()
+    conn.close()
+    log_audit(
+        req.user_name or "Kamlesh Dobariya", "RECEIPT", "app4_sales_fifo", f"{t_type}:{label_name}",
+        f"Auto-FIFO received ₹{amt:,.0f} for {t_type} '{label_name}' across {len(allocations)} sale(s). " +
+        "; ".join(f"{a['slice_label']}→{a['lot_no']} ({a['party']}) ₹{a['paid_this_slice']:,.0f}" for a in allocations)
+    )
+    return {
+        "status": "success",
+        "target_type": t_type,
+        "target_name": label_name,
+        "total_received": round(sum(a["paid_this_slice"] for a in allocations), 2),
+        "total_baki_before": total_baki,
+        "total_baki_after": round(total_baki - sum(a["paid_this_slice"] for a in allocations), 2),
+        "allocations": allocations,
+    }
+
 @router.post("/api/app2/lots/{lot_id}/pay")
 def pay_rough_lot(lot_id: int, req: RoughPayReq):
     if req.amount <= 0:
