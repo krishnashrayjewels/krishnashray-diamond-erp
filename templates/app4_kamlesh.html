@@ -212,12 +212,10 @@
         <div class="flex items-center gap-2">
           <label class="text-[11px] text-slate-400 font-semibold">મહિનો:</label>
           <select id="rolloverMonthSelect" onchange="onRolloverMonthChange()" class="bg-slate-950 border border-slate-700 text-white rounded-lg px-2.5 py-1 text-xs font-bold">
-            <option value="all" selected>બધા મહિના (All Months)</option>
-            <option value="2026-11">2026-11 (નવેમ્બર)</option>
+            <option value="all">બધા મહિના (All Months)</option>
+            <option value="2027-01" selected>2027-01 (જાન્યુઆરી)</option>
             <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
-            <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
-            <option value="2027-02">2027-02 (ફેબ્રુઆરી)</option>
-            <option value="2027-03">2027-03 (માર્ચ)</option>
+            <option value="2026-11">2026-11 (નવેમ્બર)</option>
           </select>
           <span class="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm" title="મહિનો બદલાતાની સાથે જ ૧૦૦% ઓટોમેટિક ઓપનિંગ સ્ટોક ગણાઈ જાય છે">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
@@ -2856,12 +2854,12 @@
 
         if (isOp) {
           return `
-            <tr class="bg-blue-950/30 border-b border-blue-500/30">
+            <tr class="bg-blue-950/40 border-b-2 border-amber-500/40">
               <td class="font-black text-amber-300 whitespace-nowrap">📦 OPENING STOCK (C/F)</td>
-              <td class="text-slate-400 whitespace-nowrap">${fmtD(r.date) || '-'}</td>
+              <td class="text-slate-300 whitespace-nowrap font-mono">${fmtD(r.date) || '-'}</td>
               <td class="text-cyan-300 font-black whitespace-nowrap">${ct.toFixed(2)} ct</td>
               <td class="font-bold text-white whitespace-nowrap">₹${cost50PerCt.toLocaleString('en-IN')}</td>
-              <td class="text-slate-400 whitespace-nowrap">- <span class="text-[9px] block">(મિક્સ)</span></td>
+              <td class="text-slate-300 whitespace-nowrap">${pcs > 0 ? pcs.toLocaleString('en-IN') : '-'} <span class="text-[9px] text-amber-300/80 block">(C/F)</span></td>
               <td class="text-slate-500 whitespace-nowrap">-</td>
               <td class="text-blue-300 whitespace-nowrap font-semibold">C/F Stock</td>
               <td class="whitespace-nowrap">

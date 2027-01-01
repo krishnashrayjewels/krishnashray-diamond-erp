@@ -1742,47 +1742,65 @@ def get_app4_purchases(month: Optional[str] = None):
 
     items = []
     if month and month != "all":
-        # 1. Opening Stock C/F Row from all previous months (No Pieces, No Payment option)
-        prev_rows = [r for r in all_rows if (r.get("inward_date") or "")[:7] < month and (r.get("remaining_carat") or 0.0) > 0.01]
-        if prev_rows:
-            op_ct = 0.0
-            op_cost50 = 0.0
-            op_val70 = 0.0
-            for r in prev_rows:
-                p_ct = float(r.get("polish_carat") or 0.0)
-                rem_ct = float(r.get("remaining_carat") or 0.0)
-                t_cost = float(r.get("total_cost") or 0.0)
-                t_val70 = t_cost + ((r.get("total_pcs") or 0) * 22.0)
-                if p_ct > 0:
-                    ratio = min(1.0, rem_ct / p_ct)
-                    op_ct += rem_ct
-                    op_cost50 += t_cost * ratio
-                    op_val70 += t_val70 * ratio
-            if op_ct > 0:
-                op_50_ct = round(op_cost50 / op_ct)
-                op_70_ct = round(op_val70 / op_ct)
-                items.append({
-                    "id": 0,
-                    "lot_no": "OPENING STOCK (C/F)",
-                    "date": f"{month}-01",
-                    "carats": round(op_ct, 2),
-                    "remaining_carat": round(op_ct, 2),
-                    "pcs": 0,
-                    "remaining_pcs": 0,
-                    "price": op_50_ct,
-                    "cost_per_ct_50": op_50_ct,
-                    "cost_per_ct_70": op_70_ct,
-                    "terms": "C/F",
-                    "total_purchase_50": round(op_cost50),
-                    "sell_costing_70": round(op_val70),
-                    "party": "Opening Balance (Mixed)",
-                    "party_name": "Opening Balance (Mixed)",
-                    "paid_amount": 0,
-                    "balance_amount": 0,
-                    "payment_status": "opening",
-                    "status": "in_stock",
-                    "is_opening_stock": True
-                })
+        # 1. Opening Stock C/F Row using EXACT same authoritative formula as Closing Stock (sell_balance_summary)
+        #    Cutoff = 2026-11-29 up to before selected month (e.g. '2027-01') -> ZERO mismatch with CLOSING = NEXT OPENING!
+        APP4_NEW_CUTOFF = "2026-11-29"
+        month_start = f"{month}-01"
+        _conn_op = get_db()
+        _cur_op = _conn_op.cursor()
+        _p_prev = _cur_op.execute(
+            "SELECT total_cost, total_pcs, polish_carat FROM kv_inventory WHERE COALESCE(inward_date,'') >= ? AND COALESCE(inward_date,'') < ? AND LOWER(COALESCE(party_name,'')) NOT LIKE '%job work%'",
+            (APP4_NEW_CUTOFF, month_start)
+        ).fetchall()
+        op_pur_ct = sum(float(r["polish_carat"] or 0.0) for r in _p_prev)
+        op_pur_cost50 = sum(float(r["total_cost"] or 0.0) for r in _p_prev)
+        op_pur_val72 = sum(float(r["total_cost"] or 0.0) + (int(r["total_pcs"] or 0) * 22.0) for r in _p_prev)
+        op_pur_pcs = sum(int(r["total_pcs"] or 0) for r in _p_prev)
+
+        _s_prev = _cur_op.execute(
+            "SELECT COALESCE(SUM(net_in_hand_amount),0) AS net, COALESCE(SUM(pcs),0) AS pcs, COALESCE(SUM(original_carats),0) AS orig_ct FROM sales_records WHERE date >= ? AND date < ? AND COALESCE(sale_type,'') != 'job_work_bill' AND COALESCE(lot_type,'') != 'job_work'",
+            (APP4_NEW_CUTOFF, month_start)
+        ).fetchone()
+        op_sold_ct = float(_s_prev["orig_ct"] or 0.0) if _s_prev else 0.0
+        op_sold_net = float(_s_prev["net"] or 0.0) if _s_prev else 0.0
+        op_sold_pcs = int(_s_prev["pcs"] or 0) if _s_prev else 0
+
+        qmarks_op = ",".join("?" * len(APP4_EXPENSE_CATS))
+        op_kharcha = float(_cur_op.execute(
+            f"SELECT COALESCE(SUM(amount),0) AS k FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND date >= ? AND date < ? AND (type='kharcho' OR category IN ({qmarks_op}))",
+            (APP4_NEW_CUTOFF, month_start, *APP4_EXPENSE_CATS)
+        ).fetchone()["k"] or 0.0)
+        _conn_op.close()
+
+        op_ct = round(op_pur_ct - op_sold_ct, 2)
+        op_pcs = max(0, op_pur_pcs - op_sold_pcs)
+        op_val70 = round(op_pur_val72 - (op_sold_net - op_kharcha))
+        op_cost50 = round(op_pur_cost50 * (op_ct / op_pur_ct)) if op_pur_ct > 0 and op_ct > 0 else 0
+        if op_ct > 0.01:
+            op_50_ct = round(op_cost50 / op_ct)
+            op_70_ct = round(op_val70 / op_ct)
+            items.append({
+                "id": 0,
+                "lot_no": "OPENING STOCK (C/F)",
+                "date": month_start,
+                "carats": op_ct,
+                "remaining_carat": op_ct,
+                "pcs": op_pcs,
+                "remaining_pcs": op_pcs,
+                "price": op_50_ct,
+                "cost_per_ct_50": op_50_ct,
+                "cost_per_ct_70": op_70_ct,
+                "terms": "C/F",
+                "total_purchase_50": op_cost50,
+                "sell_costing_70": op_val70,
+                "party": "Opening Balance (Auto C/F)",
+                "party_name": "Opening Balance (Auto C/F)",
+                "paid_amount": 0,
+                "balance_amount": 0,
+                "payment_status": "opening",
+                "status": "in_stock",
+                "is_opening_stock": True
+            })
         # 2. Month's new purchases
         for r in all_rows:
             if (r.get("inward_date") or "")[:7] == month:
