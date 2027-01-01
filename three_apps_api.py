@@ -1562,12 +1562,66 @@ def _run_once_merge_duplicate_names_20261229(conn):
     conn.commit()
 
 
+def _run_once_collapse_zero_dust_20270101(conn):
+    """One-time safe cleanup: collapse sub-rupee ₹0 dust rows from 2027-01-01 ₹15,000 Auto-FIFO split
+    into the single real LOT-2499 ₹15,000 row (both App 4 javak & App 2 factory aavak).
+    Total paid stays EXACTLY ₹15,000.00 — zero Cash/Bank diff, zero other rows touched."""
+    fix_key = "collapse_zero_dust_15000_20270101"
+    cur = conn.cursor()
+    cur.execute("CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)")
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    notes_log = []
+    for scope in ("kamlesh", "factory"):
+        rows = [dict(r) for r in cur.execute("""
+            SELECT * FROM rojmel
+            WHERE app_scope = ? AND ref_type = 'purchase_payment'
+              AND date = '2027-01-01' AND notes LIKE '%₹15,000 ના પેમેન્ટમાંથી%'
+            ORDER BY amount ASC, id ASC
+        """, (scope,)).fetchall()]
+        if len(rows) < 2:
+            continue
+        dust_rows = [r for r in rows if float(r.get("amount") or 0) < 1.0]
+        main_rows = [r for r in rows if float(r.get("amount") or 0) >= 1.0]
+        if not dust_rows or len(main_rows) != 1:
+            continue
+        dust_sum = round(sum(float(r["amount"] or 0) for r in dust_rows), 2)
+        main = main_rows[0]
+        new_amt = round(float(main["amount"] or 0) + dust_sum, 2)
+        # Remove confusing "₹15,000 ના પેમેન્ટમાંથી Part 4/4 — " prefix
+        import re as _re
+        clean_note = _re.sub(r"₹15,000 ના પેમેન્ટમાંથી Part \d+/\d+ — ", "", main.get("notes") or "")
+        for dr in dust_rows:
+            cur.execute("DELETE FROM rojmel WHERE id = ?", (dr["id"],))
+        cur.execute("UPDATE rojmel SET amount = ?, notes = ? WHERE id = ?", (new_amt, clean_note, main["id"]))
+        if scope == "kamlesh":
+            affected_ids = {r["ref_id"] for r in rows if r.get("ref_id")}
+            for inv_id in affected_ids:
+                inv = cur.execute("SELECT total_cost FROM kv_inventory WHERE id = ?", (inv_id,)).fetchone()
+                if not inv:
+                    continue
+                tot_c = round(float(inv["total_cost"] or 0.0), 2)
+                p_sum = round(float(cur.execute(
+                    "SELECT COALESCE(SUM(amount),0) FROM rojmel WHERE app_scope='kamlesh' AND ref_type='purchase_payment' AND ref_id=?",
+                    (inv_id,)
+                ).fetchone()[0] or 0.0), 2)
+                bal = round(max(0.0, tot_c - p_sum), 2)
+                st = "paid" if bal <= 1.0 else ("partial" if p_sum > 0.01 else "unpaid")
+                cur.execute("UPDATE kv_inventory SET paid_amount=?, balance_amount=?, payment_status=? WHERE id=?",
+                            (p_sum, bal, st, inv_id))
+        notes_log.append(f"{scope}: deleted {len(dust_rows)} dust rows (₹{dust_sum:.2f}) -> main #{main['id']} now ₹{new_amt:.2f}")
+    cur.execute("INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+                (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "; ".join(notes_log) or "no dust rows"))
+    conn.commit()
+
+
 @router.get("/api/app4/summary")
 def get_app4_summary():
     conn = get_db()
     _run_once_set_app4_cash_25000(conn)
     _run_once_move_rojmel_123_to_puna_12(conn)
     _run_once_merge_duplicate_names_20261229(conn)
+    _run_once_collapse_zero_dust_20270101(conn)
     cursor = conn.cursor()
     
     # 1. Purchases & Stock (EXCLUDES Vepari Job-Work — separate from own trading!)
@@ -3547,18 +3601,20 @@ def create_app4_shailesh_payment(req: ShaileshPaymentReq):
     if total_pay > total_baki + 1.0:
         conn.close()
         raise HTTPException(status_code=400, detail=f"કુલ પેમેન્ટ ₹{total_pay:,.0f} શૈલેશની કુલ બાકી ₹{total_baki:,.0f} કરતાં વધારે છે — રકમ ઘટાડો")
-    # Pre-plan FIFO slices first so we know exact total parts (e.g. Part 1/3, Part 2/3, Part 3/3) for AUTO nondh!
+    # Pre-plan FIFO slices first — SKIP sub-rupee dust (<= ₹1.00) so ugly ₹0 rows are NEVER created!
     planned = []
     for pi, part in enumerate(parts, 1):
         rem = round(float(part.amount), 2)
         part_slices = []
         for r in pool:
-            if rem <= 0.009:
+            if rem < 1.0:
                 break
             bal = _sh_row_bal(r)
-            if bal <= 0.009:
+            if bal <= 1.0:
                 continue
             pay = round(min(bal, rem), 2)
+            if pay < 1.0:
+                continue
             part_slices.append((r, pay))
             r["paid_amount"] = round(float(r.get("paid_amount") or 0.0) + pay, 2)
             r["balance_amount"] = round(max(0.0, float(r.get("total_cost") or 0.0) - r["paid_amount"]), 2)
