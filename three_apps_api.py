@@ -1615,6 +1615,36 @@ def _run_once_collapse_zero_dust_20270101(conn):
     conn.commit()
 
 
+def _run_once_fix_dk_hpht_28_dalali_0(conn):
+    """One-time safe fix per Kamlesh (01 Jan 2027): D K Diamond HPHT #28 (5.30ct @ ₹6,821 = ₹36,151)
+    is Direct (no broker) — remove mistaken 1% dalali (₹362) so Net & Balance = ₹36,151."""
+    fix_key = "fix_dk_hpht_28_dalali_0_20270101"
+    cur = conn.cursor()
+    cur.execute("CREATE TABLE IF NOT EXISTS one_time_fixes (fix_key TEXT PRIMARY KEY, ran_at TEXT, detail TEXT)")
+    if cur.execute("SELECT 1 FROM one_time_fixes WHERE fix_key = ?", (fix_key,)).fetchone():
+        return
+    row = cur.execute(
+        "SELECT id, grand_total, paid_amount, original_carats, billed_carats FROM sales_records WHERE id=28 AND lot_no='HPHT' AND LOWER(TRIM(customer_party))='d k diamond' AND COALESCE(TRIM(broker_name),'')='' AND ABS(grand_total - 36151.0) < 2.0 AND dalali_pct > 0"
+    ).fetchone()
+    detail = "already 0%"
+    if row:
+        gt = round(float(row["grand_total"] or 36151.0), 2)
+        paid = round(float(row["paid_amount"] or 0.0), 2)
+        ct = float(row["original_carats"] or row["billed_carats"] or 5.3)
+        new_bal = round(max(0.0, gt - paid), 2)
+        act_rt = round(gt / ct) if ct > 0 else 0
+        st = "paid" if new_bal <= 1.0 else ("partial" if paid > 0.01 else "unpaid")
+        cur.execute("""
+            UPDATE sales_records
+            SET dalali_pct=0.0, dalali_amount=0.0, net_in_hand_amount=?, actual_rate_per_carat=?, balance_amount=?, payment_status=?
+            WHERE id=28
+        """, (gt, act_rt, new_bal, st))
+        detail = f"Sale #28 HPHT: dalali 1%->0%, net=₹{gt:.2f}, bal=₹{new_bal:.2f}"
+    cur.execute("INSERT INTO one_time_fixes (fix_key, ran_at, detail) VALUES (?, ?, ?)",
+                (fix_key, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), detail))
+    conn.commit()
+
+
 @router.get("/api/app4/summary")
 def get_app4_summary():
     conn = get_db()
@@ -1622,6 +1652,7 @@ def get_app4_summary():
     _run_once_move_rojmel_123_to_puna_12(conn)
     _run_once_merge_duplicate_names_20261229(conn)
     _run_once_collapse_zero_dust_20270101(conn)
+    _run_once_fix_dk_hpht_28_dalali_0(conn)
     cursor = conn.cursor()
     
     # 1. Purchases & Stock (EXCLUDES Vepari Job-Work — separate from own trading!)
@@ -1955,6 +1986,7 @@ def create_app4_purchase(req: App4PurchaseCreate):
 @router.get("/api/app4/sales")
 def get_app4_sales(include_job_work: int = 0):
     conn = get_db()
+    _run_once_fix_dk_hpht_28_dalali_0(conn)
     cursor = conn.cursor()
     if include_job_work:
         cursor.execute("SELECT * FROM sales_records ORDER BY id DESC")
@@ -2452,24 +2484,61 @@ class App4MarketStockValUpdate(BaseModel):
     updated_by: Optional[str] = "Kamlesh Dobariya"
 
 
+def _ensure_market_val_cols(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS app4_market_valuation (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        actual_rate_per_ct REAL DEFAULT 0,
+        updated_at TEXT,
+        updated_by TEXT)""")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(app4_market_valuation)").fetchall()}
+    for col, cdef in [
+        ("base_stock_ct", "REAL DEFAULT 0"),
+        ("base_pur_val72", "REAL DEFAULT 0"),
+        ("base_final_sell", "REAL DEFAULT 0"),
+    ]:
+        if col not in cols:
+            conn.execute(f"ALTER TABLE app4_market_valuation ADD COLUMN {col} {cdef}")
+
+
 def _compute_market_stock_position():
     bal = get_app4_sell_balance_summary()
     stock_ct = float(bal.get("stock_balance_ct") or 0.0)
     stock_pcs = int(bal.get("stock_balance_pcs") or 0)
     cost_total = float(bal.get("balance_stock_value") or 0.0)
     cost_per_ct = float(bal.get("stock_value_per_carat") or 0.0)
+    cur_pur72 = float(bal.get("purchase_value_72") or 0.0)
+    cur_sell = float(bal.get("final_sell_amount") or 0.0)
 
     conn = get_db()
-    conn.execute("""CREATE TABLE IF NOT EXISTS app4_market_valuation (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        actual_rate_per_ct REAL DEFAULT 0,
-        updated_at TEXT,
-        updated_by TEXT)""")
-    row = conn.execute("SELECT actual_rate_per_ct, updated_at, updated_by FROM app4_market_valuation WHERE id = 1").fetchone()
+    _ensure_market_val_cols(conn)
+    row = conn.execute("SELECT actual_rate_per_ct, updated_at, updated_by, base_stock_ct, base_pur_val72, base_final_sell FROM app4_market_valuation WHERE id = 1").fetchone()
+    base_rate = round(float(row["actual_rate_per_ct"] or 0.0)) if row else 0
+    base_ct = float(row["base_stock_ct"] or 0.0) if row else 0.0
+    base_pur72 = float(row["base_pur_val72"] or 0.0) if row else 0.0
+    base_sell = float(row["base_final_sell"] or 0.0) if row else 0.0
+
+    # Lazily snapshot baseline on first read for legacy rows that existed before auto-adjust columns
+    if row and base_rate > 0 and base_ct <= 0.01 and stock_ct > 0.01:
+        base_ct, base_pur72, base_sell = stock_ct, cur_pur72, cur_sell
+        conn.execute("UPDATE app4_market_valuation SET base_stock_ct=?, base_pur_val72=?, base_final_sell=? WHERE id=1",
+                     (base_ct, base_pur72, base_sell))
+        conn.commit()
     conn.close()
 
-    actual_rate = round(float(row["actual_rate_per_ct"] or 0.0)) if row else 0
-    actual_total = round(stock_ct * actual_rate) if actual_rate > 0 else 0
+    # Auto-adjust Actual Padtar live on every subsequent sale & purchase — same exact logic as @72/62!
+    delta_pur = round(cur_pur72 - base_pur72, 2) if base_ct > 0.01 else 0.0
+    delta_sell = round(cur_sell - base_sell, 2) if base_ct > 0.01 else 0.0
+    if base_rate > 0 and base_ct > 0.01 and stock_ct > 0.01:
+        base_actual_total = base_ct * base_rate
+        actual_total = round(base_actual_total + delta_pur - delta_sell)
+        actual_rate = round(actual_total / stock_ct)
+    elif base_rate > 0:
+        actual_total = round(stock_ct * base_rate)
+        actual_rate = base_rate
+    else:
+        actual_total = 0
+        actual_rate = 0
+
     diff_per_ct = round(actual_rate - cost_per_ct) if actual_rate > 0 else 0
     diff_total = round(actual_total - cost_total) if actual_rate > 0 else 0
 
@@ -2478,8 +2547,11 @@ def _compute_market_stock_position():
         "stock_pcs": stock_pcs,
         "costing_total": round(cost_total),
         "costing_per_ct": round(cost_per_ct),
+        "base_actual_rate_per_ct": base_rate,
         "actual_rate_per_ct": actual_rate,
         "actual_total": actual_total,
+        "delta_pur": round(delta_pur),
+        "delta_sell": round(delta_sell),
         "diff_per_ct": diff_per_ct,
         "diff_total": diff_total,
         "updated_at": row["updated_at"] if row else None,
@@ -2494,16 +2566,20 @@ def get_app4_market_stock_value():
 
 @router.post("/api/app4/market_stock_value")
 def set_app4_market_stock_value(req: App4MarketStockValUpdate):
+    bal = get_app4_sell_balance_summary()
     conn = get_db()
-    conn.execute("""CREATE TABLE IF NOT EXISTS app4_market_valuation (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        actual_rate_per_ct REAL DEFAULT 0,
-        updated_at TEXT,
-        updated_by TEXT)""")
+    _ensure_market_val_cols(conn)
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn.execute(
-        "INSERT OR REPLACE INTO app4_market_valuation (id, actual_rate_per_ct, updated_at, updated_by) VALUES (1, ?, ?, ?)",
-        (float(req.actual_rate_per_ct or 0.0), now_str, req.updated_by or "Kamlesh Dobariya"),
+        """INSERT OR REPLACE INTO app4_market_valuation
+           (id, actual_rate_per_ct, updated_at, updated_by, base_stock_ct, base_pur_val72, base_final_sell)
+           VALUES (1, ?, ?, ?, ?, ?, ?)""",
+        (
+            float(req.actual_rate_per_ct or 0.0), now_str, req.updated_by or "Kamlesh Dobariya",
+            float(bal.get("stock_balance_ct") or 0.0),
+            float(bal.get("purchase_value_72") or 0.0),
+            float(bal.get("final_sell_amount") or 0.0),
+        ),
     )
     conn.commit()
     conn.close()

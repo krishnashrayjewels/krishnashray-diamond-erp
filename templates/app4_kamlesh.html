@@ -3705,16 +3705,19 @@
         const d = await res.json();
         const inp = document.getElementById('app4ActualRateInput');
         if (inp && d.actual_rate_per_ct > 0 && document.activeElement !== inp) {
-          inp.value = d.actual_rate_per_ct;
+          inp.value = d.base_actual_rate_per_ct || d.actual_rate_per_ct;
         }
         const st = document.getElementById('app4MarketGrowthStatus');
         if (st) {
           if (d.actual_rate_per_ct > 0) {
             const pos = d.diff_per_ct >= 0;
+            const autoTag = (d.base_actual_rate_per_ct && Math.abs((d.delta_sell||0)) + Math.abs((d.delta_pur||0)) > 1)
+              ? ` | બેઝ ₹${Number(d.base_actual_rate_per_ct).toLocaleString('en-IN')} → ઓટો અસલ પડતર: ₹${Number(d.actual_rate_per_ct).toLocaleString('en-IN')}/ct`
+              : '';
             st.className = 'text-[10px] font-bold ' + (pos ? 'text-emerald-400' : 'text-rose-400');
             st.innerText = pos
-              ? `✅ પ્લસ: +₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct (+₹${Math.abs(d.diff_total).toLocaleString('en-IN')}) • અસલ: ₹${Number(d.actual_total).toLocaleString('en-IN')}`
-              : `⚠️ ડાઉન: -₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct (-₹${Math.abs(d.diff_total).toLocaleString('en-IN')}) • શૈલેષભાઈને ₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct સસ્તો માલ લાવવો પડશે`;
+              ? `✅ પ્લસ: +₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct (+₹${Math.abs(d.diff_total).toLocaleString('en-IN')}) • અસલ: ₹${Number(d.actual_total).toLocaleString('en-IN')}${autoTag}`
+              : `⚠️ ડાઉન: -₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct (-₹${Math.abs(d.diff_total).toLocaleString('en-IN')}) • શૈલેષભાઈને ₹${Math.abs(d.diff_per_ct).toLocaleString('en-IN')}/ct સસ્તો માલ લાવવો પડશે${autoTag}`;
           } else {
             st.className = 'text-[10px] text-slate-400';
             st.innerText = 'અસલ બજાર ભાવ નાખો એટલે App 2 માં શૈલેષભાઈને ટાર્ગેટ દેખાશે';
