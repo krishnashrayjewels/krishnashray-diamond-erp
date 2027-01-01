@@ -3544,17 +3544,35 @@ def create_app4_shailesh_payment(req: ShaileshPaymentReq):
     if total_pay > total_baki + 1.0:
         conn.close()
         raise HTTPException(status_code=400, detail=f"કુલ પેમેન્ટ ₹{total_pay:,.0f} શૈલેશની કુલ બાકી ₹{total_baki:,.0f} કરતાં વધારે છે — રકમ ઘટાડો")
-    allocations = []
-    leftovers = []
+    # Pre-plan FIFO slices first so we know exact total parts (e.g. Part 1/3, Part 2/3, Part 3/3) for AUTO nondh!
+    planned = []
     for pi, part in enumerate(parts, 1):
-        remaining = round(float(part.amount), 2)
+        rem = round(float(part.amount), 2)
+        part_slices = []
         for r in pool:
-            if remaining <= 0.009:
+            if rem <= 0.009:
                 break
             bal = _sh_row_bal(r)
             if bal <= 0.009:
                 continue
-            pay = round(min(bal, remaining), 2)
+            pay = round(min(bal, rem), 2)
+            part_slices.append((r, pay))
+            r["paid_amount"] = round(float(r.get("paid_amount") or 0.0) + pay, 2)
+            r["balance_amount"] = round(max(0.0, float(r.get("total_cost") or 0.0) - r["paid_amount"]), 2)
+            rem = round(rem - pay, 2)
+        planned.append((pi, part, part_slices, rem))
+    # Reset pool balances in memory before real DB loop writes exact slices
+    for _, _, p_slices, _ in planned:
+        for r, pay in p_slices:
+            r["paid_amount"] = round(float(r.get("paid_amount") or 0.0) - pay, 2)
+            r["balance_amount"] = round(max(0.0, float(r.get("total_cost") or 0.0) - r["paid_amount"]), 2)
+
+    allocations = []
+    leftovers = []
+    for pi, part, part_slices, rem_left in planned:
+        part_amt_int = int(round(float(part.amount)))
+        n_slices = len(part_slices)
+        for si, (r, pay) in enumerate(part_slices, 1):
             new_paid = round(float(r.get("paid_amount") or 0.0) + pay, 2)
             new_bal = round(max(0.0, float(r.get("total_cost") or 0.0) - new_paid), 2)
             pay_st = "paid" if new_bal <= 1 else "partial"
@@ -3564,7 +3582,8 @@ def create_app4_shailesh_payment(req: ShaileshPaymentReq):
             lot_no = r.get("lot_no") or f"LOT-{r['id']}"
             party = r.get("party_name") or "Factory (Shailesh)"
             month_year = part.date[:7]
-            note_txt = f"Purchase Partial Payment: Lot {lot_no} ({part.payment_mode})" + (f" - {part.notes}" if part.notes else "")
+            auto_part_tag = f"₹{part_amt_int:,} ના પેમેન્ટમાંથી Part {si}/{n_slices} — " if n_slices > 1 else ""
+            note_txt = f"Purchase Partial Payment: {auto_part_tag}Lot {lot_no} ({part.payment_mode})" + (f" - {part.notes}" if part.notes else "")
             # Dec 14 Boss rule: 1-min duplicate part-payment reject (sab app)
             reject_duplicate_save(cursor, "rojmel", {
                 "date": part.date, "type": "javak", "party_name": party,
@@ -3574,17 +3593,17 @@ def create_app4_shailesh_payment(req: ShaileshPaymentReq):
                 VALUES (?, ?, 'javak', ?, 'payment_to_party', ?, ?, ?, 'kamlesh', 'purchase_payment', ?, ?)""",
                 (part.date, month_year, party, pay, _resolve_location(part.location, part.payment_mode, part.notes), note_txt, r["id"], req.user_name))
             javak_id = cursor.lastrowid
-            fac_note = f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: Lot {lot_no} ({part.payment_mode})" + (f" - {part.notes}" if part.notes else "")
+            fac_note = f"કમલેશભાઈ તરફથી માલ પેમેન્ટ જમા: {auto_part_tag}Lot {lot_no} ({part.payment_mode})" + (f" - {part.notes}" if part.notes else "")
             cursor.execute("""INSERT INTO rojmel (date, month_year, type, party_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
                 VALUES (?, ?, 'aavak', 'Kamleshbhai (Trading)', 'kamlesh_payment', ?, 'navsari_safe', ?, 'factory', 'purchase_payment', ?, ?)""",
                 (part.date, month_year, pay, fac_note, r["id"], req.user_name))
             fac_id = cursor.lastrowid
-            allocations.append({"part_no": pi, "part_date": part.date, "part_amount": round(float(part.amount), 2),
+            allocations.append({"part_no": pi, "slice_label": f"Part {si}/{n_slices}" if n_slices > 1 else "Full",
+                                "part_date": part.date, "part_amount": round(float(part.amount), 2),
                                 "lot_no": lot_no, "paid_this_slice": pay, "lot_new_balance": new_bal,
                                 "javak_id": javak_id, "factory_aavak_id": fac_id})
-            remaining = round(remaining - pay, 2)
-        if remaining > 0.009:
-            leftovers.append({"part_no": pi, "amount": remaining})
+        if rem_left > 0.009:
+            leftovers.append({"part_no": pi, "amount": rem_left})
     conn.commit()
     conn.close()
     # Audit AFTER commit (log_audit opens its own connection; audit-before-commit = sqlite 'database is locked')
