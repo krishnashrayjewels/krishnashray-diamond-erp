@@ -233,12 +233,13 @@
             <!-- Month Selector -->
             <select id="app2RoughMonthSelect" onchange="onRoughMonthChangeApp2()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-emerald-400 font-bold focus:outline-none">
               <option value="all" selected>બધા મહિના (All Months)</option>
-              <option value="2026-11">2026-11 (નવેમ્બર)</option>
-              <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
               <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
+              <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
+              <option value="2026-11">2026-11 (નવેમ્બર)</option>
               <option value="2027-02">2027-02 (ફેબ્રુઆરી)</option>
               <option value="2027-03">2027-03 (માર્ચ)</option>
             </select>
+            <button type="button" id="app2RoughSortBtn" onclick="toggleApp2DateSort('rough')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 rounded-lg text-xs font-bold whitespace-nowrap" title="તારીખ ક્રમ બદલો">↓ નવું પહેલા</button>
             <input type="text" id="roughSearch" oninput="filterRoughTable()" placeholder="🔍 Search Lot..." class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none w-32">
             <button onclick="openAddLotModalApp2()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow whitespace-nowrap">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
@@ -425,6 +426,7 @@
             <span>Factory Cashbook & Ledger (રોજમેળ પત્રક)</span>
           </h3>
           <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+            <button type="button" id="app2AccSortBtn" onclick="toggleApp2DateSort('acc')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 transition whitespace-nowrap">↓ નવું પહેલા</button>
             <button type="button" id="app2AccTabAll" onclick="setApp2AccFilter('all')" class="px-3 py-1.5 rounded-lg bg-slate-700 text-white border border-slate-500 transition">📋 બધું (<span id="cntApp2All">0</span>)</button>
             <button type="button" id="app2AccTabAavak" onclick="setApp2AccFilter('aavak')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-emerald-400 border border-emerald-700/50 hover:bg-emerald-950/50 transition">↙️ Aavak (<span id="cntApp2Aavak">0</span>)</button>
             <button type="button" id="app2AccTabJavak" onclick="setApp2AccFilter('javak')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-rose-400 border border-rose-700/50 hover:bg-rose-950/50 transition">↗️ Javak (<span id="cntApp2Javak">0</span>)</button>
@@ -470,6 +472,15 @@
               <span>રફ ખરીદી પેમેન્ટ ખાતાવહી (કયા લોટમાં કેટલું પેમેન્ટ થયું & કેટલું બાકી)</span>
             </h2>
             <p class="text-[10px] text-slate-400">શૈલેષભાઈ મેન્યુઅલ હપ્તે-હપ્તે રફનું પેમેન્ટ ચૂકવી શકે છે — દરેક પેમેન્ટ ફેક્ટરી રોજમેળમાં પણ ઓટો લખાશે</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="app2RoughPayMonthSelect" onchange="renderRoughPaymentLedger()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-emerald-400 font-bold">
+              <option value="all" selected>બધા મહિના (All)</option>
+              <option value="2027-01">2027-01 (જાન્યુઆરી)</option>
+              <option value="2026-12">2026-12 (ડિસેમ્બર)</option>
+              <option value="2026-11">2026-11 (નવેમ્બર)</option>
+            </select>
+            <button type="button" id="app2RpSortBtn" onclick="toggleApp2DateSort('rp')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 rounded-lg text-xs font-bold whitespace-nowrap">↓ નવું પહેલા</button>
           </div>
         </div>
         <div class="overflow-x-auto overflow-y-auto max-h-[380px] rounded-xl border border-slate-800 bg-slate-950/70">
@@ -1532,12 +1543,65 @@
       loadRepairingJobs2();
     }
 
+    let _app2SortDir = { rough: 'desc', acc: 'desc', rp: 'desc' };
+    let _app2RpCache = { lots: [], pays: [] };
+    function sortByDateSeq(list, dir) {
+      return [...(list || [])].sort((a, b) => {
+        const da = String(a.date || a.inward_date || '');
+        const db = String(b.date || b.inward_date || '');
+        if (da !== db) return dir === 'asc' ? da.localeCompare(db) : db.localeCompare(da);
+        return dir === 'asc' ? ((a.id || 0) - (b.id || 0)) : ((b.id || 0) - (a.id || 0));
+      });
+    }
+    function toggleApp2DateSort(which) {
+      _app2SortDir[which] = _app2SortDir[which] === 'desc' ? 'asc' : 'desc';
+      const lbl = _app2SortDir[which] === 'desc' ? '↓ નવું પહેલા' : '↑ જૂનું પહેલા';
+      if (which === 'rough') {
+        const b = document.getElementById('app2RoughSortBtn'); if (b) b.innerText = lbl;
+        filterRoughTable();
+      } else if (which === 'acc') {
+        const b = document.getElementById('app2AccSortBtn'); if (b) b.innerText = lbl;
+        renderAccountTable(app2Entries);
+      } else if (which === 'rp') {
+        const b = document.getElementById('app2RpSortBtn'); if (b) b.innerText = lbl;
+        renderRoughPaymentLedger();
+      }
+    }
+    function syncApp2MonthDropdowns(datesArr) {
+      const now = new Date();
+      const curM = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      const months = new Set([curM, '2026-12', '2026-11', '2027-01']);
+      (datesArr || []).forEach(dt => { if (dt && String(dt).length >= 7) months.add(String(dt).slice(0, 7)); });
+      const sorted = Array.from(months).sort().reverse();
+      const gNames = {'01':'જાન્યુઆરી','02':'ફેબ્રુઆરી','03':'માર્ચ','04':'એપ્રિલ','05':'મે','06':'જૂન','07':'જુલાઈ','08':'ઓગસ્ટ','09':'સપ્ટેમ્બર','10':'ઓક્ટોબર','11':'નવેમ્બર','12':'ડિસેમ્બર'};
+      const opts = `<option value="all">બધા મહિના (All Months)</option>` + sorted.map(m => `<option value="${m}">${m} (${gNames[m.slice(5,7)] || m})</option>`).join('');
+      ['app2RoughMonthSelect', 'app2AccountMonthSelect', 'app2RoughPayMonthSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value || 'all';
+        el.innerHTML = opts;
+        if (Array.from(el.options).some(o => o.value === prev)) el.value = prev;
+      });
+    }
+
     async function loadRoughPaymentLedger() {
       try {
         const res = await fetch('/api/app2/rough_payments');
         const data = await res.json();
-        const lots = data.lots || [];
-        const pays = data.payments || [];
+        _app2RpCache = { lots: data.lots || [], pays: data.payments || [] };
+        syncApp2MonthDropdowns([..._app2RpCache.lots.map(l => l.date), ..._app2RpCache.pays.map(p => p.date)]);
+        renderRoughPaymentLedger();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    function renderRoughPaymentLedger() {
+      try {
+        const mSel = document.getElementById('app2RoughPayMonthSelect')?.value || 'all';
+        const rawLots = (_app2RpCache.lots || []).filter(l => mSel === 'all' || String(l.date || '').startsWith(mSel));
+        const rawPays = (_app2RpCache.pays || []).filter(p => mSel === 'all' || String(p.date || '').startsWith(mSel));
+        const lots = sortByDateSeq(rawLots, _app2SortDir.rp);
+        const pays = sortByDateSeq(rawPays, _app2SortDir.rp);
         const lb = document.getElementById('roughPayLotsBody');
         lb.innerHTML = lots.length ? lots.map(l => {
           const isGhatRow = (l.lot_type || 'own_rough') === 'ghat';
@@ -1751,7 +1815,7 @@
         const matchT = (tFilter === 'all') || (lType === tFilter);
         return matchQ && matchT;
       });
-      renderRoughTable(filtered);
+      renderRoughTable(sortByDateSeq(filtered, _app2SortDir.rough));
     }
 
     // Dec 15 Boss rule: ghat lot ka TOTAL column = mal + 40/pc labour (App 4 kv jaisa hi), koi 0 nahi.
@@ -2482,7 +2546,8 @@
       const elCK = document.getElementById('cntApp2Aavak'); if (elCK) elCK.innerText = aavakList.length;
       const elCJ = document.getElementById('cntApp2Javak'); if (elCJ) elCJ.innerText = javakList.length;
 
-      const filtered = app2AccFilter === 'aavak' ? aavakList : (app2AccFilter === 'javak' ? javakList : allList);
+      const filteredRaw = app2AccFilter === 'aavak' ? aavakList : (app2AccFilter === 'javak' ? javakList : allList);
+      const filtered = sortByDateSeq(filteredRaw, _app2SortDir.acc);
       if (!filtered.length) {
         tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500 font-sans text-xs">આ વિભાગમાં કોઈ એન્ટ્રી નથી.</td></tr>';
         if (tfoot) tfoot.innerHTML = '';

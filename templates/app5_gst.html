@@ -395,7 +395,7 @@ function addItem(d){
     '<td><input class="i-car" type="number" step="0.01" value="'+(d.carats||"")+'"></td>'+
     '<td><input class="i-rate" type="number" step="0.01" value="'+(d.rate||"")+'"></td>'+
     '<td><input class="i-per" value="'+(d.per||"")+'" placeholder="CTS/NOS"></td>'+
-    '<td><input class="i-less" type="number" step="0.01" value="'+(d.less_pct||"")+'"></td>'+
+    '<td><input class="i-less" type="number" step="0.01" value="'+(d.less_pct||"")+'" placeholder="-6 / 6"></td>'+
     '<td><input class="i-amt" type="number" step="0.01" placeholder="auto / type karo" style="text-align:right;width:100%"></td>'+
     '<td><button class="ghost" style="padding:3px 8px" onclick="this.closest(\'tr\').remove();recalc()">✕</button></td>';
   F("itemsBody").appendChild(tr);
@@ -404,7 +404,13 @@ function addItem(d){
     const v = parseFloat(amtIn.value) || 0;
     if (v > 0) tr.dataset.amtManual = "1"; else delete tr.dataset.amtManual;
   });
-  tr.querySelectorAll("input").forEach(i=>i.addEventListener("input",recalc));
+  tr.querySelectorAll("input").forEach(i=>{
+    i.addEventListener("input", ()=>{
+      // Changing carat/qty/rate/per/less ALWAYS switches back to auto calculation (prevents frozen mismatch!)
+      if (!i.classList.contains("i-amt")) delete tr.dataset.amtManual;
+      recalc();
+    });
+  });
   if (d.manual_amount && parseFloat(d.amount) > 0) {
     tr.dataset.amtManual = "1";
     amtIn.value = d.amount;
@@ -457,7 +463,7 @@ function recalc(){
     let basis;
     if(per.startsWith("NOS")||per.startsWith("PCS")||per.startsWith("PC")) basis=pcs;
     else basis=car||pcs;
-    const lp=parseFloat(tr.querySelector(".i-less").value)||0;
+    const lp=Math.abs(parseFloat(tr.querySelector(".i-less").value)||0);
     const rate=parseFloat(tr.querySelector(".i-rate").value)||0;
     const amtIn=tr.querySelector(".i-amt");
     const manual=(tr.dataset.amtManual==="1")&&((parseFloat(amtIn.value)||0)>0);
@@ -467,14 +473,14 @@ function recalc(){
       if(basis>0) tr.querySelector(".i-rate").value=(amt/basis).toFixed(4);
     }else{
       const base=rate*basis;
-      amt=base-base*lp/100;
+      amt=base-(base*lp/100);
       amtIn.value=amt?amt.toFixed(2):"";
     }
     taxable+=amt;
   });
   const cg=exp?0:taxable*(parseFloat(F("cgstPct").value)||0)/100;
   const sg=exp?0:taxable*(parseFloat(F("sgstPct").value)||0)/100;
-  const ig=exp?(F("lutUsed").value==="1"?0:taxable*(parseFloat(F("igstPct").value)||0)/100):0;
+  const ig=(exp && F("lutUsed").value==="1")?0:taxable*(parseFloat(F("igstPct").value)||0)/100;
   F("tTaxable").innerText=taxable.toFixed(2);F("tCgst").innerText=cg.toFixed(2);
   F("tSgst").innerText=sg.toFixed(2);F("tIgst").innerText=ig.toFixed(2);
   F("tGrand").innerText=(taxable+cg+sg+ig).toFixed(2);
@@ -523,6 +529,7 @@ async function saveInvoice(openPrint){
     F("invMsg").innerHTML='<span class="ok">SAVED: '+inv.invoice_no+' (id '+inv.id+') grand '+num(inv.totals_json?JSON.parse(inv.totals_json).grand:0)+'</span>';
     loadSaved();
     prefillInvoiceNo();
+    loadApp5Directory();
     if(openPrint) window.open("/api/app5/invoices/"+inv.id+"/print","_blank");
   }catch(e){F("invMsg").innerText="save fail: "+e.message}
 }
@@ -809,11 +816,22 @@ F("buyerState").addEventListener("input", applyMalPreset);
 const GST_STATE = {"01":"Jammu & Kashmir","02":"Himachal Pradesh","03":"Punjab","04":"Chandigarh","05":"Uttarakhand","06":"Haryana","07":"Delhi","08":"Rajasthan","09":"Uttar Pradesh","10":"Bihar","11":"Sikkim","12":"Arunachal Pradesh","13":"Nagaland","14":"Manipur","15":"Mizoram","16":"Tripura","17":"Meghalaya","18":"Assam","19":"West Bengal","20":"Jharkhand","21":"Odisha","22":"Chhattisgarh","23":"Madhya Pradesh","24":"Gujarat","25":"Daman & Diu","26":"Dadra & Nagar Haveli and Daman & Diu","27":"Maharashtra","29":"Karnataka","30":"Goa","31":"Lakshadweep","32":"Kerala","33":"Tamil Nadu","34":"Puducherry","35":"Andaman & Nicobar","36":"Telangana","37":"Andhra Pradesh","38":"Ladakh"};
 function applyGstinState(){
   const g = (F("buyerGstin").value||"").trim().toUpperCase();
-  if(g.length < 10) return;
+  if(g.length < 2) return;
   const code = g.slice(0,2);
   if(GST_STATE[code]){
     F("buyerState").value = GST_STATE[code] + ", Code " + code;
     applyMalPreset();
+  }
+  // If full 15-char GSTIN matches a saved party, auto-fill Name, Address, PAN & State immediately!
+  if(g.length === 15){
+    if(F("buyerPan") && !F("buyerPan").value) F("buyerPan").value = g.slice(2,12);
+    const match = APP5_PARTIES.find(x => (x.gstin||"").trim().toUpperCase() === g);
+    if(match){
+      if(match.name && !F("buyerName").value.trim()) F("buyerName").value = match.name;
+      if(match.address && !F("buyerAddress").value.trim()) F("buyerAddress").value = match.address;
+      if(match.pan_no && F("buyerPan") && !F("buyerPan").value.trim()) F("buyerPan").value = match.pan_no;
+      if(match.state){ F("buyerState").value = match.state; applyMalPreset(); }
+    }
   }
 }
 let APP5_PARTIES = [];
@@ -829,11 +847,12 @@ async function loadApp5Directory(){
 function autoFillBuyer(val){
   const q = (val||"").trim().toLowerCase();
   if(!q) return;
-  const p = APP5_PARTIES.find(x=>(x.name||"").toLowerCase()===q);
+  const p = APP5_PARTIES.find(x=>(x.name||"").trim().toLowerCase()===q);
   if(!p) return;
   if(p.address) F("buyerAddress").value = p.address;
   if(p.gstin) F("buyerGstin").value = p.gstin;
   if(p.pan_no && F("buyerPan")) F("buyerPan").value = p.pan_no;
+  else if(p.gstin && p.gstin.length===15 && F("buyerPan")) F("buyerPan").value = p.gstin.slice(2,12);
   if(p.state){ F("buyerState").value = p.state; applyMalPreset(); }
   else if(p.gstin){ applyGstinState(); }
 }

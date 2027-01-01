@@ -539,9 +539,9 @@ def get_app2_lots(month: Optional[str] = None):
     _run_once_fix_bipin_1101_and_1334(conn)
     cursor = conn.cursor()
     if month and month != "all":
-        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') AND strftime('%Y-%m', date) = ? ORDER BY COALESCE(date,'') DESC, id DESC", (month,))
     else:
-        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') ORDER BY id DESC")
+        cursor.execute("SELECT * FROM rough_lots WHERE COALESCE(lot_type, 'own_rough') IN ('own_rough', 'ghat', 'job_work') ORDER BY COALESCE(date,'') DESC, id DESC")
     rows = cursor.fetchall()
     
     cursor.execute("SELECT id, lot_id, total_cost, paid_amount, balance_amount, payment_status FROM kv_inventory WHERE lot_id IS NOT NULL")
@@ -1047,9 +1047,9 @@ def get_app2_account_entries(month: Optional[str] = None):
     conn = get_db()
     cursor = conn.cursor()
     if month and month != "all":
-        cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope, 'factory') = 'factory' AND strftime('%Y-%m', date) = ? ORDER BY id DESC", (month,))
+        cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope, 'factory') = 'factory' AND strftime('%Y-%m', date) = ? ORDER BY COALESCE(date,'') DESC, id DESC", (month,))
     else:
-        cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope, 'factory') = 'factory' ORDER BY id DESC")
+        cursor.execute("SELECT * FROM rojmel WHERE COALESCE(app_scope, 'factory') = 'factory' ORDER BY COALESCE(date,'') DESC, id DESC")
     records = [dict(r) for r in cursor.fetchall()]
     conn.close()
     return {"entries": records}
@@ -3909,7 +3909,7 @@ def get_app2_rough_payments():
     conn = get_db()
     _run_once_fix_bipin_1101_and_1334(conn)
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM rough_lots ORDER BY COALESCE(balance_amount, total_rough_amount) DESC, id DESC")
+    cursor.execute("SELECT * FROM rough_lots ORDER BY COALESCE(date,'') DESC, id DESC")
     lots = [dict(r) for r in cursor.fetchall()]
     cursor.execute("""
         SELECT * FROM rojmel
@@ -4989,7 +4989,8 @@ def _app5_compute(items, lut_used, igst_pct, cgst_pct, sgst_pct):
     for it in items:
         basis, _basis_per = _app5_qty_basis(it)
         manual = bool(it.get("manual_amount")) and float(it.get("amount") or 0) > 0
-        lp = float(it.get("less_pct") or 0)
+        lp = abs(float(it.get("less_pct") or 0))
+        it["less_pct"] = lp
         if manual:
             amt = round(float(it.get("amount") or 0), 2)
             if basis > 0:

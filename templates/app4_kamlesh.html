@@ -226,6 +226,12 @@
         </div>
       </div>
 
+      <!-- Dynamic Month Banner (shows when a single month is selected, zero data deleted) -->
+      <div id="app4MonthFilterBanner" class="hidden px-3 py-2 rounded-xl bg-blue-950/60 border border-blue-500/40 text-[11px] text-blue-200 flex flex-wrap items-center justify-between gap-2">
+        <span id="app4MonthFilterText">📅 માસિક વ્યૂ ચાલુ છે</span>
+        <button type="button" onclick="document.getElementById('rolloverMonthSelect').value='all';onRolloverMonthChange();" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px]">બધા મહિના જુઓ (All)</button>
+      </div>
+
       <!-- 3 Clean Balance Cards (Balance Stock, Balance on Hand, Stock Value) -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
         <div onclick="openApp4KpiSource('stock')" class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 hover:border-cyan-500/60 cursor-pointer transition">
@@ -2751,23 +2757,42 @@
           availableInventory = purData.purchases || [];
         }
 
-        // 3. Sales
+        // 3. Sales (keep full app4Sales for KPIs/Ughrani, filter displayed rows by selected month!)
         const resSales = await fetch('/api/app4/sales');
         const salesData = await resSales.json();
         app4Sales = salesData.sales || [];
-        renderSales(app4Sales);
 
         // 4. Aavak
         const resAavak = await fetch('/api/app4/aavak');
         const aavakData = await resAavak.json();
         app4Aavak = aavakData.aavak || [];
-        renderAavak(app4Aavak);
 
         // 5. Javak
         const resJavak = await fetch('/api/app4/javak');
         const javakData = await resJavak.json();
         app4Javak = javakData.javak || [];
-        renderJavak(app4Javak);
+
+        // Dynamically sync #rolloverMonthSelect with ALL real DB months + current month (2027-01+)
+        syncApp4MonthDropdown();
+        const activeMonth = document.getElementById('rolloverMonthSelect') ? document.getElementById('rolloverMonthSelect').value : 'all';
+        const matchM = (dt) => (!activeMonth || activeMonth === 'all' || String(dt || '').startsWith(activeMonth));
+        const filtSales = app4Sales.filter(x => matchM(x.date));
+        const filtAavak = app4Aavak.filter(x => matchM(x.date));
+        const filtJavak = app4Javak.filter(x => matchM(x.date));
+        renderSales(filtSales);
+        renderAavak(filtAavak);
+        renderJavak(filtJavak);
+
+        const mBan = document.getElementById('app4MonthFilterBanner');
+        const mTxt = document.getElementById('app4MonthFilterText');
+        if (mBan && mTxt) {
+          if (activeMonth && activeMonth !== 'all') {
+            mBan.classList.remove('hidden');
+            mTxt.innerHTML = `📅 <b>${activeMonth}</b> માસિક વ્યૂ ચાલુ છે — Purchase: <b>${(purData.purchases||[]).length}</b> • Sell: <b>${filtSales.length}</b> • Aavak: <b>${filtAavak.length}</b> • Javak: <b>${filtJavak.length}</b> <span class="text-emerald-300">(કોઈ ડેટા ડિલીટ નથી — બધા મહિના ગમે ત્યારે જોઈ શકશો!)</span>`;
+          } else {
+            mBan.classList.add('hidden');
+          }
+        }
 
         // 6. Monthly Rollover
         await loadMonthlyRollover();
@@ -3638,10 +3663,28 @@
       } catch(e) { alert('Error: ' + e.message); }
     }
 
+    function syncApp4MonthDropdown() {
+      const sel = document.getElementById('rolloverMonthSelect');
+      if (!sel) return;
+      const prev = sel.value || 'all';
+      const now = new Date();
+      const curM = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      const months = new Set([curM, '2026-11', '2026-12', '2027-01']);
+      [...availableInventory.map(x => x.inward_date || x.date), ...app4Sales.map(x => x.date), ...app4Aavak.map(x => x.date), ...app4Javak.map(x => x.date)]
+        .forEach(dt => { if (dt && String(dt).length >= 7) months.add(String(dt).slice(0, 7)); });
+      const sorted = Array.from(months).sort().reverse();
+      const gNames = {'01':'જાન્યુઆરી','02':'ફેબ્રુઆરી','03':'માર્ચ','04':'એપ્રિલ','05':'મે','06':'જૂન','07':'જુલાઈ','08':'ઓગસ્ટ','09':'સપ્ટેમ્બર','10':'ઓક્ટોબર','11':'નવેમ્બર','12':'ડિસેમ્બર'};
+      sel.innerHTML = `<option value="all">બધા મહિના (All Months)</option>` +
+        sorted.map(m => `<option value="${m}">${m} (${gNames[m.slice(5,7)] || m})</option>`).join('');
+      if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    }
+
     async function loadMonthlyRollover() {
       try {
-        let month = document.getElementById('rolloverMonthSelect').value || '2026-11';
-        if (month === 'all') month = '2026-11';
+        const now = new Date();
+        const curM = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        let month = document.getElementById('rolloverMonthSelect').value || curM;
+        if (month === 'all') month = curM;
         const res = await fetch(`/api/app4/monthly_rollover?month=${month}`);
         if (!res.ok) return;
         const data = await res.json();
