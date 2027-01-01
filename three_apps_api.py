@@ -9745,8 +9745,7 @@ def get_app5_kyc_pdf():
     if (co.get("iec") or "").strip():
         k["iec"] = co["iec"].strip()
 
-    sig_src = (co.get("signature_data") or "").strip() or "/static/signature_krishnashray.png"
-    stamp_src = (co.get("stamp_data") or "").strip() or "/static/stamp_krishnashray.png"
+    sig_block_html = _app5_sig_html(co)
     today_s = datetime.now().strftime("%d/%m/%Y")
     wa_txt = (
         f"*KRISHNASHRAY JEWELS — COMPANY KYC*\n"
@@ -9849,10 +9848,7 @@ function shareWa(){{
       <b>Declaration:</b> We hereby certify that all statutory, tax, and banking particulars furnished above are true, valid, and verified as of <b>{today_s}</b>.
     </div>
     <div class="sigbox">
-      <div class="sigart">
-        <img class="stamp" src="{stamp_src}" alt="Company Stamp">
-        <img class="sign" src="{sig_src}" alt="Authorised Signatory">
-      </div>
+      {sig_block_html}
       <div class="sigfor">For, {k['trade_name']}</div>
       <div style="font-size:11px;color:#475569">Proprietor / Authorised Signatory</div>
     </div>
