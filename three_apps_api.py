@@ -2226,16 +2226,19 @@ def create_app4_javak(req: App4JavakCreate):
         partner = ""
         
     stored_amount = -abs(req.amount) if (typ == "upad" and "vapris" in cat_lower) else req.amount
+    party_clean = (req.party_name or "").strip()
+    if not party_clean and cat_code == "payment_to_party":
+        party_clean = "Factory (Shailesh)"
     loc = _resolve_location(req.location, "", req.notes)
     # Dec 14 Boss rule: 1-min duplicate save reject (sab app)
     reject_duplicate_save(cursor, "rojmel", {
-        "date": req.date, "type": typ, "party_name": req.party_name,
+        "date": req.date, "type": typ, "party_name": party_clean,
         "category": cat_code, "amount": stored_amount,
     }, what="જવક")
     cursor.execute("""
         INSERT INTO rojmel (date, month_year, type, party_name, category, amount, partner_name, location, notes, app_scope, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'kamlesh', ?)
-    """, (req.date, month_year, typ, req.party_name, cat_code, stored_amount, partner, loc, req.notes or f"Javak: {req.category}", req.user_name))
+    """, (req.date, month_year, typ, party_clean, cat_code, stored_amount, partner, loc, req.notes or f"Javak: {req.category}", req.user_name))
     jid = cursor.lastrowid
     
     conn.commit()

@@ -1308,8 +1308,12 @@
         </div>
 
         <div>
-          <label class="block text-slate-400 mb-1" id="javakPartyLabel">પાર્ટીનું નામ / વિગત</label>
-          <input type="text" id="javakParty" required placeholder="કોને ચૂકવ્યા?" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-slate-400" id="javakPartyLabel">પાર્ટીનું નામ (કોને ચૂકવ્યા?)</label>
+            <button type="button" id="javakQuickShaileshBtn" onclick="document.getElementById('javakParty').value='Factory (Shailesh)';" class="px-2 py-0.5 rounded bg-emerald-700/60 hover:bg-emerald-600 text-emerald-100 text-[10px] font-bold">🏭 Shaileshભાઈ (Auto)</button>
+          </div>
+          <input type="text" id="javakParty" list="app4PartyDatalist" placeholder="ખાલી રાખો → Shaileshભાઈ (Auto-FIFO)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white">
+          <p id="javakShaileshHint" class="text-[10px] text-emerald-300/90 mt-1">💡 નામ ખાલી રાખો (અથવા Shailesh લખો) → સૌથી જૂના બાકી લોટમાં ઓટો <b>Part 1/2/3</b> ચૂકતે + App 2 માં ઓટો જમા!</p>
         </div>
 
         <div>
@@ -2524,18 +2528,25 @@
 
     function openJavakModal() {
       document.getElementById('javakDate').value = new Date().toISOString().split('T')[0];
+      onJavakCategoryChange();
       document.getElementById('modalJavak').classList.remove('hidden');
     }
 
     function onJavakCategoryChange() {
       const cat = document.getElementById('javakCategory').value;
       const partyInput = document.getElementById('javakParty');
+      const hint = document.getElementById('javakShaileshHint');
+      const qBtn = document.getElementById('javakQuickShaileshBtn');
+      const isPayParty = (cat === 'Payment to Party');
+      if (hint) hint.classList.toggle('hidden', !isPayParty);
+      if (qBtn) qBtn.classList.toggle('hidden', !isPayParty);
       if (cat === 'Upad') {
         partyInput.value = 'Kamlesh Dobariya';
         partyInput.readOnly = true;
       } else {
         partyInput.value = '';
         partyInput.readOnly = false;
+        partyInput.placeholder = isPayParty ? 'ખાલી રાખો → Shaileshભાઈ (Auto-FIFO)' : 'કોને / શેના માટે?';
       }
     }
 
@@ -3416,13 +3427,56 @@
 
     async function submitJavak(e) {
       e.preventDefault();
+      const cat = document.getElementById('javakCategory').value;
+      const rawParty = (document.getElementById('javakParty').value || '').trim();
+      const amt = parseFloat(document.getElementById('javakAmount').value) || 0;
+      const dt = document.getElementById('javakDate').value;
+      const loc = document.getElementById('javakLocation').value;
+      const notes = (document.getElementById('javakNotes').value || '').trim();
+
+      const pLow = rawParty.toLowerCase();
+      const isShaileshAuto = (cat === 'Payment to Party') && (!rawParty || pLow.includes('shailesh') || pLow === 'factory' || pLow.startsWith('factory (shailesh)'));
+
+      if (isShaileshAuto) {
+        if (amt <= 0) { alert('રકમ 0 થી વધારે નાખો.'); return; }
+        const payMode = (loc === 'bob_bank' || loc === 'private_bank') ? 'Bank' : 'Cash';
+        try {
+          const res = await fetch('/api/app4/shailesh_payment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              parts: [{ date: dt, amount: amt, payment_mode: payMode, location: loc, notes: notes }],
+              user_name: 'Kamlesh Dobariya'
+            })
+          });
+          const d = await res.json();
+          if (!res.ok) throw new Error(d.detail || 'Shailesh Auto-FIFO પેમેન્ટમાં ભૂલ આવી.');
+          closeModal('modalJavak');
+          const lines = (d.allocations || []).map(a => `• ${a.slice_label || 'Paid'} → ${a.lot_no}: ₹${Math.round(a.paid_this_slice).toLocaleString('en-IN')}`).join('\n');
+          alert(`✅ શૈલેષભાઈને ₹${Math.round(d.total_paid || amt).toLocaleString('en-IN')} ઓટો ચૂકતે થઈ ગયા!\n(App 2 માં પણ ઓટો જમા થઈ ગયું)\n\n${lines}\n\nહવે બાકી: ₹${Math.round(d.total_baki_after || 0).toLocaleString('en-IN')}`);
+          document.getElementById('javakParty').value = '';
+          document.getElementById('javakAmount').value = '';
+          document.getElementById('javakNotes').value = '';
+          loadApp4Data();
+        } catch (err) {
+          alert(err.message);
+        }
+        return;
+      }
+
+      if (!rawParty) {
+        alert('મહેરબાની કરીને પાર્ટીનું નામ / વિગત નાખો.');
+        document.getElementById('javakParty').focus();
+        return;
+      }
+
       const payload = {
-        date: document.getElementById('javakDate').value,
-        party_name: document.getElementById('javakParty').value,
-        location: document.getElementById('javakLocation').value,
-        category: document.getElementById('javakCategory').value,
-        amount: parseFloat(document.getElementById('javakAmount').value) || 0,
-        notes: document.getElementById('javakNotes').value,
+        date: dt,
+        party_name: rawParty,
+        location: loc,
+        category: cat,
+        amount: amt,
+        notes: notes,
         user_name: 'Kamlesh Dobariya'
       };
 
