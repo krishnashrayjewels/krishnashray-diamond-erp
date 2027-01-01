@@ -9207,3 +9207,279 @@ def get_khatawahi_ledger(
             "to_date": t_dt,
         },
     }
+
+
+# ==========================================
+# 1-CLICK PARTICULAR ENTRY PAYMENT HISTORY + PDF STATEMENT
+# Works for App 4 Purchase, App 4 Sale, & App 2 Rough/Ghat Lots
+# ==========================================
+
+def _ph_loc_label(loc: Optional[str]) -> str:
+    l = (loc or "").strip().lower()
+    if l == "bob_bank": return "BoB Bank"
+    if l == "private_bank": return "Private Bank"
+    if l == "navsari_safe": return "Navsari Safe"
+    if l == "surat_safe": return "Surat Safe"
+    return "Cash on Hand"
+
+
+def _build_payment_history_data(kind: str, record_id: int) -> dict:
+    conn = get_db()
+    cur = conn.cursor()
+    k = (kind or "").strip().lower()
+    payments = []
+    kamlesh_receipts = []
+
+    if k == "app4_purchase":
+        row = cur.execute("SELECT * FROM kv_inventory WHERE id = ?", (record_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Purchase lot not found")
+        d = dict(row)
+        tot = round(float(d.get("total_cost") or 0.0), 2)
+        paid = round(float(d.get("paid_amount") or 0.0), 2)
+        bal = round(float(d.get("balance_amount") if d.get("balance_amount") is not None else max(0.0, tot - paid)), 2)
+        header = {
+            "title": "ખરીદી પેમેન્ટ હિસ્ટ્રી (Purchase Payment History)",
+            "lot_no": d.get("lot_no") or f"INV-{record_id}",
+            "date": _kw_fmt_date(d.get("inward_date")),
+            "party_name": d.get("party_name") or "Factory (Shailesh)",
+            "broker_name": d.get("broker_name") or "",
+            "carats": round(float(d.get("polish_carat") or 0.0), 2),
+            "pcs": int(d.get("total_pcs") or 0),
+            "due_date": _kw_fmt_date(d.get("due_date")),
+            "total_amount": tot,
+            "paid_amount": paid,
+            "balance_amount": bal,
+            "payment_status": d.get("payment_status") or ("paid" if bal <= 1 else ("partial" if paid > 0 else "unpaid")),
+            "paid_label": "ચૂકવેલ (Paid)",
+        }
+        for r in cur.execute(
+            "SELECT * FROM rojmel WHERE COALESCE(app_scope,'')='kamlesh' AND ref_type='purchase_payment' AND ref_id=? ORDER BY date ASC, id ASC",
+            (record_id,)
+        ).fetchall():
+            rd = dict(r)
+            payments.append({
+                "id": rd["id"], "date": rd.get("date") or "", "date_disp": _kw_fmt_date(rd.get("date")),
+                "amount": round(float(rd.get("amount") or 0.0), 2),
+                "location": _ph_loc_label(rd.get("location")),
+                "notes": rd.get("notes") or "",
+                "created_by": rd.get("created_by") or "",
+            })
+
+    elif k == "app4_sale":
+        row = cur.execute("SELECT * FROM sales_records WHERE id = ?", (record_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Sale record not found")
+        d = dict(row)
+        tot = round(float(d.get("net_in_hand_amount") or d.get("grand_total") or d.get("total_amount") or 0.0), 2)
+        paid = round(float(d.get("paid_amount") or 0.0), 2)
+        bal = round(float(d.get("balance_amount") if d.get("balance_amount") is not None else max(0.0, tot - paid)), 2)
+        header = {
+            "title": "વેચાણ પેમેન્ટ હિસ્ટ્રી (Sale Receipt History)",
+            "lot_no": d.get("lot_no") or d.get("invoice_no") or f"SALE-{record_id}",
+            "date": _kw_fmt_date(d.get("date")),
+            "party_name": d.get("customer_party") or "-",
+            "broker_name": d.get("broker_name") or "",
+            "carats": round(float(d.get("billed_carats") or d.get("original_carats") or d.get("carats") or 0.0), 2),
+            "pcs": int(d.get("pcs") or 0),
+            "due_date": _kw_fmt_date(d.get("due_date")),
+            "total_amount": tot,
+            "paid_amount": paid,
+            "balance_amount": bal,
+            "payment_status": d.get("payment_status") or ("paid" if bal <= 1 else ("partial" if paid > 0 else "unpaid")),
+            "paid_label": "મળેલ (Received)",
+        }
+        for r in cur.execute(
+            "SELECT * FROM rojmel WHERE COALESCE(app_scope,'')='kamlesh' AND ref_type='sale_receipt' AND ref_id=? ORDER BY date ASC, id ASC",
+            (record_id,)
+        ).fetchall():
+            rd = dict(r)
+            payments.append({
+                "id": rd["id"], "date": rd.get("date") or "", "date_disp": _kw_fmt_date(rd.get("date")),
+                "amount": round(float(rd.get("amount") or 0.0), 2),
+                "location": _ph_loc_label(rd.get("location")),
+                "notes": rd.get("notes") or "",
+                "created_by": rd.get("created_by") or "",
+            })
+
+    elif k == "app2_rough":
+        row = cur.execute("SELECT * FROM rough_lots WHERE id = ?", (record_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Rough lot not found")
+        d = dict(row)
+        tot = round(float(d.get("total_rough_amount") or 0.0), 2)
+        paid = round(float(d.get("paid_amount") or 0.0), 2)
+        bal = round(float(d.get("balance_amount") if d.get("balance_amount") is not None else max(0.0, tot - paid)), 2)
+        header = {
+            "title": "રફ / ઘાટ લોટ પેમેન્ટ હિસ્ટ્રી (Factory Payment History)",
+            "lot_no": d.get("lot_no") or f"LOT-{record_id}",
+            "date": _kw_fmt_date(d.get("date")),
+            "party_name": d.get("party_name") or "Market Supplier",
+            "broker_name": d.get("broker_name") or "",
+            "carats": round(float(d.get("rough_carat") or 0.0), 2),
+            "pcs": int(d.get("actual_pcs") or d.get("est_pcs") or 0),
+            "due_date": _kw_fmt_date(d.get("due_date")),
+            "total_amount": tot,
+            "paid_amount": paid,
+            "balance_amount": bal,
+            "payment_status": d.get("payment_status") or ("paid" if bal <= 1 else ("partial" if paid > 0 else "unpaid")),
+            "paid_label": "ચૂકવેલ (Paid to Seller)",
+        }
+        for r in cur.execute(
+            "SELECT * FROM rojmel WHERE COALESCE(app_scope,'')='factory' AND ref_type='rough_payment' AND ref_id=? ORDER BY date ASC, id ASC",
+            (record_id,)
+        ).fetchall():
+            rd = dict(r)
+            payments.append({
+                "id": rd["id"], "date": rd.get("date") or "", "date_disp": _kw_fmt_date(rd.get("date")),
+                "amount": round(float(rd.get("amount") or 0.0), 2),
+                "location": _ph_loc_label(rd.get("location")),
+                "notes": rd.get("notes") or "",
+                "created_by": rd.get("created_by") or "",
+            })
+        # Also include Kamleshbhai's payments received for this lot (if sold to Kamlesh!)
+        kv = cur.execute("SELECT id, total_cost, paid_amount, balance_amount FROM kv_inventory WHERE lot_id=? LIMIT 1", (record_id,)).fetchone()
+        if kv:
+            kv_id = kv["id"]
+            for r in cur.execute(
+                "SELECT * FROM rojmel WHERE COALESCE(app_scope,'')='factory' AND ref_type='purchase_payment' AND ref_id=? ORDER BY date ASC, id ASC",
+                (kv_id,)
+            ).fetchall():
+                rd = dict(r)
+                kamlesh_receipts.append({
+                    "id": rd["id"], "date": rd.get("date") or "", "date_disp": _kw_fmt_date(rd.get("date")),
+                    "amount": round(float(rd.get("amount") or 0.0), 2),
+                    "location": _ph_loc_label(rd.get("location")),
+                    "notes": rd.get("notes") or "",
+                })
+            header["kamlesh_total"] = round(float(kv["total_cost"] or 0.0), 2)
+            header["kamlesh_paid"] = round(float(kv["paid_amount"] or 0.0), 2)
+            header["kamlesh_balance"] = round(float(kv["balance_amount"] or 0.0), 2)
+    else:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Invalid history kind")
+
+    conn.close()
+    return {
+        "kind": k,
+        "record_id": record_id,
+        "header": header,
+        "payments": payments,
+        "kamlesh_receipts": kamlesh_receipts,
+        "pdf_url": f"/api/payment_history/{k}/{record_id}/pdf",
+    }
+
+
+@router.get("/api/payment_history/{kind}/{record_id}")
+def get_payment_history(kind: str, record_id: int):
+    return _build_payment_history_data(kind, record_id)
+
+
+@router.get("/api/payment_history/{kind}/{record_id}/pdf")
+def get_payment_history_pdf(kind: str, record_id: int):
+    from fastapi.responses import HTMLResponse
+    import html as _html
+    data = _build_payment_history_data(kind, record_id)
+    h = data["header"]
+    pays = data["payments"]
+    k_recs = data["kamlesh_receipts"]
+    gen_on = datetime.now().strftime("%d/%m/%Y %I:%M %p")
+
+    def _rows_html(lst, empty_txt):
+        if not lst:
+            return f"<tr><td colspan='5' style='text-align:center;color:#64748b;padding:14px'>{empty_txt}</td></tr>"
+        out = []
+        for idx, p in enumerate(lst, 1):
+            out.append(
+                f"<tr><td style='text-align:center'>{idx}</td>"
+                f"<td style='white-space:nowrap'>{_html.escape(p['date_disp'])}</td>"
+                f"<td style='text-align:right;font-weight:700;color:#065f46'>₹{p['amount']:,.2f}</td>"
+                f"<td>{_html.escape(p['location'])}</td>"
+                f"<td>{_html.escape(p['notes'] or '-')}</td></tr>"
+            )
+        return "".join(out)
+
+    k_section = ""
+    if k_recs or h.get("kamlesh_total"):
+        k_sum = sum(x["amount"] for x in k_recs)
+        k_section = f"""
+        <h3 style='margin-top:20px;color:#1e3a8a;font-size:13px;border-bottom:2px solid #93c5fd;padding-bottom:4px'>
+          💎 કમલેશભાઈ (Trading) તરફથી મળેલ પેમેન્ટ (Total: ₹{h.get('kamlesh_total',0):,.2f} | મળેલ: ₹{h.get('kamlesh_paid',0):,.2f} | બાકી: ₹{h.get('kamlesh_balance',0):,.2f})
+        </h3>
+        <table>
+          <thead><tr><th>#</th><th>તારીખ</th><th>રકમ (₹)</th><th>સ્થળ / મોડ</th><th>નોંધ</th></tr></thead>
+          <tbody>{_rows_html(k_recs, 'હજુ સુધી કમલેશભાઈ તરફથી કોઈ પેમેન્ટ નોંધાયું નથી.')}</tbody>
+          <tfoot><tr><td colspan='2' style='text-align:right'>કુલ મળેલ</td><td style='text-align:right'>₹{k_sum:,.2f}</td><td colspan='2'></td></tr></tfoot>
+        </table>"""
+
+    tot_p = sum(x["amount"] for x in pays)
+    doc_title = f"Payment_History_{h['lot_no']}"
+    html_out = f"""<!DOCTYPE html><html><head><meta charset='utf-8'>
+    <title>{_html.escape(doc_title)}</title>
+    <style>
+      body{{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:16px;color:#0f172a}}
+      .toolbar{{max-width:820px;margin:0 auto 10px;display:flex;gap:8px;justify-content:flex-end}}
+      .toolbar button{{padding:8px 14px;border:0;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px}}
+      .btn-p{{background:#1e3a8a;color:#fff}} .btn-d{{background:#059669;color:#fff}}
+      .doc{{max-width:820px;margin:0 auto;background:#fff;padding:24px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.08)}}
+      .hdr{{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1e3a8a;padding-bottom:10px}}
+      .hdr h1{{margin:0;font-size:20px;color:#1e3a8a}}
+      .meta{{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0;font-size:12px;background:#f8fafc;padding:12px;border:1px solid #cbd5e1;border-radius:8px}}
+      .kpis{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}}
+      .kpi{{padding:10px;border-radius:8px;border:1px solid #cbd5e1;text-align:center}}
+      .kpi .lbl{{font-size:10px;color:#475569;font-weight:700;text-transform:uppercase}}
+      .kpi .val{{font-size:16px;font-weight:900;margin-top:3px}}
+      table{{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}}
+      th,td{{border:1px solid #cbd5e1;padding:7px 9px;text-align:left}}
+      th{{background:#1e3a8a;color:#fff;font-size:11px}}
+      tfoot td{{background:#fef3c7;font-weight:700;border-top:2px solid #0f172a}}
+      .ft{{margin-top:22px;display:flex;justify-content:space-between;font-size:11px;color:#475569;border-top:1px dashed #94a3b8;padding-top:10px}}
+      @media print{{body{{background:#fff;padding:0}}.toolbar{{display:none}}.doc{{box-shadow:none;padding:8px}}}}
+    </style></head><body>
+    <div class='toolbar'>
+      <button class='btn-p' onclick='window.print()'>🖨 Print</button>
+      <button class='btn-d' onclick='dlPdf()'>📄 Download PDF</button>
+    </div>
+    <div class='doc'>
+      <div class='hdr'>
+        <div>
+          <h1>KRISHNASHRAY JEWELS</h1>
+          <div style='font-size:12px;color:#475569;font-weight:700'>{_html.escape(h['title'])}</div>
+        </div>
+        <div style='text-align:right;font-size:11px;color:#475569'>
+          <div><b>Lot / Bill:</b> {_html.escape(h['lot_no'])}</div>
+          <div><b>Generated:</b> {gen_on}</div>
+        </div>
+      </div>
+      <div class='meta'>
+        <div><b>પાર્ટી / નામ:</b> {_html.escape(h['party_name'])}</div>
+        <div><b>તારીખ:</b> {_html.escape(h['date'])}</div>
+        <div><b>દલાલ (Broker):</b> {_html.escape(h['broker_name'] or 'Direct')}</div>
+        <div><b>વજન / નંગ:</b> {h['carats']:.2f} ct / {h['pcs']} pcs</div>
+        <div><b>ડ્યૂ ડેટ (Due):</b> {_html.escape(h['due_date'] or '-')}</div>
+        <div><b>સ્થિતિ (Status):</b> {_html.escape(str(h['payment_status']).upper())}</div>
+      </div>
+      <div class='kpis'>
+        <div class='kpi' style='background:#eff6ff'><div class='lbl'>કુલ રકમ (Total)</div><div class='val' style='color:#1e3a8a'>₹{h['total_amount']:,.2f}</div></div>
+        <div class='kpi' style='background:#ecfdf5'><div class='lbl'>{_html.escape(h['paid_label'])}</div><div class='val' style='color:#065f46'>₹{h['paid_amount']:,.2f}</div></div>
+        <div class='kpi' style='background:#fef3c7'><div class='lbl'>બાકી (Balance)</div><div class='val' style='color:#b45309'>₹{h['balance_amount']:,.2f}</div></div>
+      </div>
+      <h3 style='margin-top:14px;color:#1e3a8a;font-size:13px'>📋 પેમેન્ટ હપ્તાની સંપૂર્ણ વિગત ({len(pays)} એન્ટ્રીઓ)</h3>
+      <table>
+        <thead><tr><th>#</th><th>તારીખ</th><th>રકમ (₹)</th><th>સ્થળ / મોડ</th><th>નોંધ (Notes)</th></tr></thead>
+        <tbody>{_rows_html(pays, 'હજુ સુધી કોઈ પેમેન્ટ એન્ટ્રી નોંધાઈ નથી.')}</tbody>
+        <tfoot><tr><td colspan='2' style='text-align:right'>કુલ (Total)</td><td style='text-align:right'>₹{tot_p:,.2f}</td><td colspan='2'>બાકી: ₹{h['balance_amount']:,.2f}</td></tr></tfoot>
+      </table>
+      {k_section}
+      <div class='ft'>
+        <div>Krishnashray Jewels ERP — Auto-Generated Payment Statement</div>
+        <div>Dispute-free Record • {gen_on}</div>
+      </div>
+    </div>
+    <script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script>
+    <script>function dlPdf(){{try{{html2pdf().set({{margin:[6,8,6,8],filename:'{_html.escape(doc_title)}.pdf',image:{{type:'jpeg',quality:0.98}},html2canvas:{{scale:2,useCORS:true}},jsPDF:{{unit:'mm',format:'a4',orientation:'portrait'}}}}).from(document.querySelector('.doc')).save();}}catch(e){{window.print();}}}}</script>
+    </body></html>"""
+    return HTMLResponse(html_out)

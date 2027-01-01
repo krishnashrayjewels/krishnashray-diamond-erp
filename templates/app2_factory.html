@@ -1623,6 +1623,7 @@
               <td class="py-2 px-3 font-black ${bal <= 1 ? 'text-emerald-400' : 'text-rose-400'}">${bal <= 1 ? '✓ પૂર્ણ ચૂકવેલ' : '₹' + bal.toLocaleString('en-IN')}${ghatMalLine}</td>
               <td class="py-2 px-3 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1 justify-end">
+                  <button type="button" onclick="openPayHistory2(${l.id})" class="px-2 py-1 rounded bg-amber-600/30 hover:bg-amber-500 text-amber-200 hover:text-white border border-amber-500/50 text-[10px] font-sans font-bold" title="આ લોટની પેમેન્ટ હિસ્ટ્રી & PDF">📜 હિસ્ટ્રી</button>
                   ${(isGhatRow ? malBal > 1 : bal > 1) ? `<button onclick="openPayRoughModal2(${l.id})" class="px-2 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[10px] font-sans font-bold">💸 પેમેન્ટ આપો</button>` : ''}
                   ${(l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) ? `<button onclick="openReceiveFromKamleshModal(${l.kv_inv_id}, '${l.lot_no}', ${Math.round(l.kamlesh_total_50 || 0)}, ${Math.round(l.kamlesh_credit_paid || 0)}, ${Math.round(l.kamlesh_credit_balance || 0)})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-sans font-bold">💰 જમા નોંધો</button>` : ''}
                   ${(!(isGhatRow ? malBal > 1 : bal > 1) && !(l.kv_inv_id && Math.round(l.kamlesh_credit_balance || 0) > 1) && bal <= 1) ? '<span class="text-emerald-400 text-[10px]">✓ Paid</span>' : ''}
@@ -1977,6 +1978,14 @@
           actionCol += `
             <button onclick="openReceiveFromKamleshModal(${l.kv_inv_id}, '${l.lot_no}', ${Math.round(l.kamlesh_total_50 || 0)}, ${Math.round(l.kamlesh_credit_paid || 0)}, ${Math.round(l.kamlesh_credit_balance || 0)})" class="p-1 px-2 rounded bg-cyan-950/80 hover:bg-cyan-700 text-cyan-300 border border-cyan-700/60 transition text-[10px] font-sans font-bold" title="Kamleshbhai ni jama (payment) note karo — App 4 ma auto">
               💰 જમા નોંધો
+            </button>
+          `;
+        }
+        // 1-click Payment History + PDF button (always available for dispute-free records)
+        if (!_isJw) {
+          actionCol += `
+            <button type="button" onclick="openPayHistory2(${l.id})" class="p-1 px-2 rounded bg-amber-900/70 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/50 transition text-[10px] font-sans font-bold" title="આ લોટની સંપૂર્ણ પેમેન્ટ હિસ્ટ્રી & PDF">
+              📜 હિસ્ટ્રી
             </button>
           `;
         }
@@ -3086,6 +3095,93 @@
       window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
   </script>
+  <!-- 1-CLICK LOT PAYMENT HISTORY + PDF MODAL (APP 2 - SHAILESH) -->
+  <div id="modalPayHist2" onclick="if(event.target===this) document.getElementById('modalPayHist2').classList.add('hidden')" class="hidden fixed inset-0 z-[65] bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-900 border border-amber-500/50 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-950 border-b border-slate-800">
+        <div>
+          <h3 id="ph2Title" class="text-sm sm:text-base font-black text-amber-300">📜 લોટ પેમેન્ટ હિસ્ટ્રી</h3>
+          <p id="ph2Sub" class="text-[11px] text-slate-400">-</p>
+        </div>
+        <div class="flex items-center gap-1.5 pr-20 sm:pr-24">
+          <a id="ph2PdfBtn" href="#" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">📄 PDF / Print</a>
+          <button type="button" onclick="sharePayHistWa2()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">📲 WhatsApp</button>
+          <button type="button" onclick="document.getElementById('modalPayHist2').classList.add('hidden')" class="px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold">✕ બંધ</button>
+        </div>
+      </div>
+      <div id="ph2Kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-slate-950/60 border-b border-slate-800 text-xs"></div>
+      <div class="overflow-y-auto overflow-x-auto flex-1 p-3 space-y-3">
+        <div>
+          <h4 class="text-xs font-bold text-amber-300 mb-1">🪨 રફ / ઘાટ સેલરને આપેલ પેમેન્ટ</h4>
+          <table class="w-full text-left text-xs border-collapse">
+            <thead><tr class="text-slate-300 bg-slate-950 border-b border-slate-700"><th class="px-2 py-1.5">#</th><th class="px-2 py-1.5">તારીખ</th><th class="px-2 py-1.5 text-right">રકમ (₹)</th><th class="px-2 py-1.5">સ્થળ</th><th class="px-2 py-1.5">નોંધ</th></tr></thead>
+            <tbody id="ph2Body"></tbody>
+          </table>
+        </div>
+        <div id="ph2KamWrap" class="hidden">
+          <h4 id="ph2KamHdr" class="text-xs font-bold text-cyan-300 mb-1">💎 કમલેશભાઈ તરફથી મળેલ પેમેન્ટ</h4>
+          <table class="w-full text-left text-xs border-collapse">
+            <thead><tr class="text-slate-300 bg-slate-950 border-b border-slate-700"><th class="px-2 py-1.5">#</th><th class="px-2 py-1.5">તારીખ</th><th class="px-2 py-1.5 text-right">રકમ (₹)</th><th class="px-2 py-1.5">સ્થળ</th><th class="px-2 py-1.5">નોંધ</th></tr></thead>
+            <tbody id="ph2KamBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    let _ph2Last = null;
+    async function openPayHistory2(lotId) {
+      document.getElementById('modalPayHist2').classList.remove('hidden');
+      document.getElementById('ph2Body').innerHTML = '<tr><td colspan="5" class="text-center py-6 text-slate-400">⏳ હિસ્ટ્રી લોડ થાય છે...</td></tr>';
+      document.getElementById('ph2KamWrap').classList.add('hidden');
+      try {
+        const d = await (await fetch(`/api/payment_history/app2_rough/${lotId}`)).json();
+        _ph2Last = d;
+        const h = d.header || {};
+        document.getElementById('ph2Title').innerText = `📜 ${h.lot_no || ''} — પેમેન્ટ હિસ્ટ્રી`;
+        document.getElementById('ph2Sub').innerText = `${h.party_name || '-'} • તારીખ: ${h.date || '-'} • ${Number(h.carats||0).toFixed(2)} ct`;
+        document.getElementById('ph2PdfBtn').href = d.pdf_url || '#';
+        document.getElementById('ph2Kpis').innerHTML = `
+          <div class="p-2 rounded-xl bg-blue-950/40 border border-blue-500/30"><span class="text-[10px] text-blue-300 font-bold block">કુલ રફ બિલ</span><span class="text-sm font-black text-white">₹${Number(h.total_amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</span></div>
+          <div class="p-2 rounded-xl bg-emerald-950/40 border border-emerald-500/30"><span class="text-[10px] text-emerald-300 font-bold block">ચૂકવેલ</span><span class="text-sm font-black text-emerald-300">₹${Number(h.paid_amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</span></div>
+          <div class="p-2 rounded-xl bg-amber-950/40 border border-amber-500/40"><span class="text-[10px] text-amber-300 font-bold block">બાકી</span><span class="text-sm font-black text-amber-300">₹${Number(h.balance_amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</span></div>
+          <div class="p-2 rounded-xl bg-slate-900 border border-slate-700"><span class="text-[10px] text-slate-400 font-bold block">કુલ હપ્તા</span><span class="text-sm font-black text-white">${(d.payments||[]).length}</span></div>`;
+        const pays = d.payments || [];
+        document.getElementById('ph2Body').innerHTML = pays.length ? pays.map((p, i) => `
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
+            <td class="px-2 py-1.5 font-bold text-slate-400">${i+1}</td>
+            <td class="px-2 py-1.5 whitespace-nowrap font-mono">${p.date_disp||p.date}</td>
+            <td class="px-2 py-1.5 text-right whitespace-nowrap font-black text-emerald-300">₹${Number(p.amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td>
+            <td class="px-2 py-1.5 whitespace-nowrap text-cyan-300">${p.location||'-'}</td>
+            <td class="px-2 py-1.5 text-slate-300">${p.notes||'-'}</td>
+          </tr>`).join('') : '<tr><td colspan="5" class="text-center py-6 text-slate-500">હજુ સુધી સેલરને કોઈ પેમેન્ટ આપ્યું નથી.</td></tr>';
+        const kr = d.kamlesh_receipts || [];
+        if (kr.length || h.kamlesh_total) {
+          document.getElementById('ph2KamWrap').classList.remove('hidden');
+          document.getElementById('ph2KamHdr').innerText = `💎 કમલેશભાઈ તરફથી મળેલ પેમેન્ટ (કુલ: ₹${Math.round(h.kamlesh_total||0).toLocaleString('en-IN')} | મળેલ: ₹${Math.round(h.kamlesh_paid||0).toLocaleString('en-IN')} | બાકી: ₹${Math.round(h.kamlesh_balance||0).toLocaleString('en-IN')})`;
+          document.getElementById('ph2KamBody').innerHTML = kr.length ? kr.map((p, i) => `
+            <tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
+              <td class="px-2 py-1.5 font-bold text-slate-400">${i+1}</td>
+              <td class="px-2 py-1.5 whitespace-nowrap font-mono">${p.date_disp||p.date}</td>
+              <td class="px-2 py-1.5 text-right whitespace-nowrap font-black text-cyan-300">₹${Number(p.amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td>
+              <td class="px-2 py-1.5 whitespace-nowrap text-slate-300">${p.location||'-'}</td>
+              <td class="px-2 py-1.5 text-slate-300">${p.notes||'-'}</td>
+            </tr>`).join('') : '<tr><td colspan="5" class="text-center py-4 text-slate-500">હજુ સુધી કમલેશભાઈ તરફથી કોઈ પેમેન્ટ મળ્યું નથી.</td></tr>';
+        }
+      } catch (e) {
+        document.getElementById('ph2Body').innerHTML = `<tr><td colspan="5" class="text-center py-6 text-rose-400">Error: ${e.message}</td></tr>`;
+      }
+    }
+    function sharePayHistWa2() {
+      const d = _ph2Last; if (!d) return;
+      const h = d.header || {};
+      const lines = (d.payments || []).map((p, i) => `${i+1}. ${p.date_disp}: ₹${Math.round(p.amount).toLocaleString('en-IN')} (${p.location})`).join('\n') || 'કોઈ પેમેન્ટ નથી';
+      const pdfLink = window.location.origin + (d.pdf_url || '');
+      const msg = `જય શ્રી કૃષ્ણ 🙏\n*KRISHNASHRAY JEWELS (Factory) — લોટ પેમેન્ટ હિસ્ટ્રી*\n\n📦 *Lot:* ${h.lot_no}\n👤 *સેલર:* ${h.party_name}\n💰 *કુલ બિલ:* ₹${Math.round(h.total_amount||0).toLocaleString('en-IN')}\n✅ *ચૂકવેલ:* ₹${Math.round(h.paid_amount||0).toLocaleString('en-IN')}\n🟡 *બાકી:* ₹${Math.round(h.balance_amount||0).toLocaleString('en-IN')}\n\n📋 *હપ્તા:*\n${lines}\n\n📄 *PDF રસીદ:*\n${pdfLink}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+  </script>
+
 <button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
 </body>
 </html>

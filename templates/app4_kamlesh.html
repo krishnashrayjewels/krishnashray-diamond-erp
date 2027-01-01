@@ -2936,6 +2936,7 @@
                   ? `<span class="text-[10px] font-bold text-emerald-400">✓ ઓપનિંગ સ્ટોક</span>`
                   : (!isPurPaid ? `<button onclick="openPayPurchaseModal(${r.id})" class="px-2 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 text-[10px] font-bold transition shadow">💸 પેમેન્ટ</button>` : `<span class="text-[10px] font-bold text-emerald-400">✓ ચૂકવાઈ ગયું</span>`)
                 }
+                <button type="button" onclick="openPayHistory4('app4_purchase', ${r.id})" class="px-2 py-1 rounded bg-amber-600/30 hover:bg-amber-500 text-amber-200 hover:text-white border border-amber-500/50 text-[10px] font-bold transition" title="આ લોટની પેમેન્ટ હિસ્ટ્રી & PDF">📜 હિસ્ટ્રી</button>
                 <a href="/api/app4/purchases/${r.id}/pdf" target="_blank" class="px-2 py-1 rounded bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/50 text-[10px] font-bold transition" title="PDF View Bill">📄 PDF</a>
               </div>
             </td>
@@ -3111,6 +3112,7 @@
                 ` : `
                   <span class="text-emerald-400 text-xs font-semibold mr-1">✓ Paid</span>
                 `}
+                <button type="button" onclick="openPayHistory4('app4_sale', ${s.id})" class="px-2 py-1 rounded bg-amber-600/30 hover:bg-amber-500 text-amber-200 hover:text-white border border-amber-500/50 text-[10px] font-bold transition" title="આ બિલની પેમેન્ટ હિસ્ટ્રી & PDF">📜 હિસ્ટ્રી</button>
                 <a href="/api/app4/sales/${s.id}/pdf" target="_blank" class="px-2 py-1 rounded bg-indigo-600/30 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/50 text-[10px] font-bold transition" title="PDF View Bill">
                   📄 PDF
                 </a>
@@ -4691,6 +4693,69 @@
       </div>
     </div>
   </div>
+
+  <!-- 1-CLICK PARTICULAR ENTRY PAYMENT HISTORY + PDF MODAL (APP 4) -->
+  <div id="modalPayHist4" onclick="if(event.target===this) closeModal('modalPayHist4')" class="hidden fixed inset-0 z-[65] bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-900 border border-amber-500/50 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-950 border-b border-slate-800">
+        <div>
+          <h3 id="ph4Title" class="text-sm sm:text-base font-black text-amber-300">📜 પેમેન્ટ હિસ્ટ્રી</h3>
+          <p id="ph4Sub" class="text-[11px] text-slate-400">-</p>
+        </div>
+        <div class="flex items-center gap-1.5 pr-20 sm:pr-24">
+          <a id="ph4PdfBtn" href="#" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">📄 PDF / Print</a>
+          <button type="button" onclick="sharePayHistWa4()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">📲 WhatsApp</button>
+          <button type="button" onclick="closeModal('modalPayHist4')" class="px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold">✕ બંધ</button>
+        </div>
+      </div>
+      <div id="ph4Kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-slate-950/60 border-b border-slate-800 text-xs"></div>
+      <div class="overflow-y-auto overflow-x-auto flex-1 p-3">
+        <table class="w-full text-left text-xs sheet-table">
+          <thead><tr class="text-slate-300 bg-slate-950 border-b border-slate-700"><th>#</th><th>તારીખ</th><th class="text-right">રકમ (₹)</th><th>સ્થળ / મોડ</th><th>નોંધ</th></tr></thead>
+          <tbody id="ph4Body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script>
+    let _ph4Last = null;
+    async function openPayHistory4(kind, id) {
+      document.getElementById('modalPayHist4').classList.remove('hidden');
+      document.getElementById('ph4Body').innerHTML = '<tr><td colspan="5" class="text-center py-6 text-slate-400">⏳ હિસ્ટ્રી લોડ થાય છે...</td></tr>';
+      try {
+        const d = await (await fetch(`/api/payment_history/${kind}/${id}`)).json();
+        _ph4Last = d;
+        const h = d.header || {};
+        document.getElementById('ph4Title').innerText = `📜 ${h.lot_no || ''} — ${h.title || 'પેમેન્ટ હિસ્ટ્રી'}`;
+        document.getElementById('ph4Sub').innerText = `${h.party_name || '-'} • તારીખ: ${h.date || '-'} • ${Number(h.carats||0).toFixed(2)} ct / ${h.pcs||0} pcs`;
+        document.getElementById('ph4PdfBtn').href = d.pdf_url || '#';
+        document.getElementById('ph4Kpis').innerHTML = `
+          <div class="p-2 rounded-xl bg-blue-950/40 border border-blue-500/30"><span class="text-[10px] text-blue-300 font-bold block">કુલ રકમ</span><span class="text-sm font-black text-white">₹${Number(h.total_amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</span></div>
+          <div class="p-2 rounded-xl bg-emerald-950/40 border border-emerald-500/30"><span class="text-[10px] text-emerald-300 font-bold block">${h.paid_label||'ચૂકવેલ'}</span><span class="text-sm font-black text-emerald-300">₹${Number(h.paid_amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</span></div>
+          <div class="p-2 rounded-xl bg-amber-950/40 border border-amber-500/40"><span class="text-[10px] text-amber-300 font-bold block">બાકી રકમ</span><span class="text-sm font-black text-amber-300">₹${Number(h.balance_amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</span></div>
+          <div class="p-2 rounded-xl bg-slate-900 border border-slate-700"><span class="text-[10px] text-slate-400 font-bold block">કુલ હપ્તા</span><span class="text-sm font-black text-white">${(d.payments||[]).length}</span></div>`;
+        const pays = d.payments || [];
+        document.getElementById('ph4Body').innerHTML = pays.length ? pays.map((p, i) => `
+          <tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
+            <td class="font-bold text-slate-400">${i+1}</td>
+            <td class="whitespace-nowrap font-mono">${p.date_disp||p.date}</td>
+            <td class="text-right whitespace-nowrap font-black text-emerald-300">₹${Number(p.amount||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td>
+            <td class="whitespace-nowrap text-cyan-300">${p.location||'-'}</td>
+            <td class="text-slate-300">${p.notes||'-'}</td>
+          </tr>`).join('') : '<tr><td colspan="5" class="text-center py-8 text-slate-500">હજુ સુધી આ એન્ટ્રી પર કોઈ પેમેન્ટ નોંધાયું નથી.</td></tr>';
+      } catch (e) {
+        document.getElementById('ph4Body').innerHTML = `<tr><td colspan="5" class="text-center py-6 text-rose-400">Error: ${e.message}</td></tr>`;
+      }
+    }
+    function sharePayHistWa4() {
+      const d = _ph4Last; if (!d) return;
+      const h = d.header || {};
+      const lines = (d.payments || []).map((p, i) => `${i+1}. ${p.date_disp}: ₹${Math.round(p.amount).toLocaleString('en-IN')} (${p.location})`).join('\n') || 'કોઈ પેમેન્ટ નથી';
+      const pdfLink = window.location.origin + (d.pdf_url || '');
+      const msg = `જય શ્રી કૃષ્ણ 🙏\n*KRISHNASHRAY JEWELS — પેમેન્ટ હિસ્ટ્રી*\n\n📦 *Lot/Bill:* ${h.lot_no}\n👤 *પાર્ટી:* ${h.party_name}\n💰 *કુલ રકમ:* ₹${Math.round(h.total_amount||0).toLocaleString('en-IN')}\n✅ *${h.paid_label}:* ₹${Math.round(h.paid_amount||0).toLocaleString('en-IN')}\n🟡 *બાકી:* ₹${Math.round(h.balance_amount||0).toLocaleString('en-IN')}\n\n📋 *હપ્તાની વિગત:*\n${lines}\n\n📄 *PDF રસીદ:*\n${pdfLink}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+  </script>
 
   <datalist id="app4PartyDatalist"></datalist>
   <datalist id="app4BrokerDatalist"></datalist>
