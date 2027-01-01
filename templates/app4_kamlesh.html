@@ -77,8 +77,9 @@
         </div>
       </div>
 
-      <!-- Right: Zoom Controls + Add Entry + Close -->
+      <!-- Right: Month Selector + Zoom Controls + Add Entry + Close -->
       <div class="flex flex-wrap items-center gap-1.5">
+        <select onchange="setApp4MonthFromAny(this.value)" class="app4-month-sync bg-slate-900 border border-amber-500/50 text-amber-300 rounded-xl px-2 py-1.5 text-[11px] font-bold" title="મહિનો પસંદ કરો (All Months / Particular Month)"></select>
         <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl overflow-hidden shadow-inner">
           <button type="button" onclick="changeApp4FsZoom(-10)" class="px-2.5 py-1.5 hover:bg-slate-800 text-slate-200 font-black text-sm leading-none transition" title="ઝૂમ આઉટ (નાનું કરો)">−</button>
           <span id="app4FsZoomPct" class="px-1.5 sm:px-2 text-[11px] font-bold text-cyan-300 min-w-[42px] text-center select-none">100%</span>
@@ -352,10 +353,13 @@
           </h2>
           <p class="text-[11px] text-slate-400 mt-0.5">શૈલેષભાઈના App 2 માંથી "Sell" કરેલો માલ ₹૫૦ મજૂરી સાથે આપોઆપ અહીં આવી જાય છે</p>
         </div>
-        <button onclick="openPurchaseModal()" class="px-3.5 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>+ નવી ખરીદી ઉમેરો (Add Purchase)</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <select onchange="setApp4MonthFromAny(this.value)" class="app4-month-sync bg-slate-950 border border-amber-500/50 text-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" title="મહિનો પસંદ કરો"></select>
+          <button onclick="openPurchaseModal()" class="px-3.5 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>+ નવી ખરીદી ઉમેરો (Add Purchase)</span>
+          </button>
+        </div>
       </div>
 
       <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
@@ -409,10 +413,13 @@
           </h2>
           <p class="text-[11px] text-slate-400 mt-0.5">રૂલ: ઓછામાં ઓછા ₹૭૨ લેખે માલ વેચવો • સાદી પાવતી અથવા GST બિલ</p>
         </div>
-        <button onclick="openSellModal()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>+ માલ વેચાણ કરો (Sell Parcel)</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <select onchange="setApp4MonthFromAny(this.value)" class="app4-month-sync bg-slate-950 border border-amber-500/50 text-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" title="મહિનો પસંદ કરો"></select>
+          <button onclick="openSellModal()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>+ માલ વેચાણ કરો (Sell Parcel)</span>
+          </button>
+        </div>
       </div>
 
       <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
@@ -465,10 +472,13 @@
           </h2>
           <p class="text-[11px] text-slate-400 mt-0.5">પાર્ટી પેમેન્ટ, ઉછીના લીધેલા પૈસા અને નવું રોકાણ (Investment)</p>
         </div>
-        <button onclick="openAavakModal()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>+ આવક જમા કરો (Add Aavak)</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <select onchange="setApp4MonthFromAny(this.value)" class="app4-month-sync bg-slate-950 border border-amber-500/50 text-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" title="મહિનો પસંદ કરો"></select>
+          <button onclick="openAavakModal()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>+ આવક જમા કરો (Add Aavak)</span>
+          </button>
+        </div>
       </div>
 
       <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
@@ -515,10 +525,13 @@
           </h2>
           <p class="text-[11px] text-slate-400 mt-0.5">પાર્ટીને ચૂકવણી, ખર્ચો, ઉછીના આપ્યા, અને કમલેશભાઈનો અંગત ઉપાડ</p>
         </div>
-        <button onclick="openJavakModal()" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>+ જાવક ઉધારો (Add Javak)</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <select onchange="setApp4MonthFromAny(this.value)" class="app4-month-sync bg-slate-950 border border-amber-500/50 text-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" title="મહિનો પસંદ કરો"></select>
+          <button onclick="openJavakModal()" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>+ જાવક ઉધારો (Add Javak)</span>
+          </button>
+        </div>
       </div>
 
       <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
@@ -2917,8 +2930,12 @@
       }).join('');
       const totDebit = totPaid;
 
-      const totSoldOrigCt = (app4BalSummary && app4BalSummary.total_ct_sold !== undefined) ? Number(app4BalSummary.total_ct_sold || 0) : Math.max(0, totCt - totRemCt);
-      const totSoldBilledCt = (app4BalSummary && app4BalSummary.total_billed_ct_sold !== undefined) ? Number(app4BalSummary.total_billed_ct_sold || 0) : totSoldOrigCt;
+      const _curSelM = document.getElementById('rolloverMonthSelect') ? document.getElementById('rolloverMonthSelect').value : 'all';
+      const _isSingleM = (_curSelM && _curSelM !== 'all');
+      const mSoldCt = Number(app4SoldSummary.sold_carats || 0);
+      const mSoldNet = Math.round(Number(app4SoldSummary.sold_net_amount || 0));
+      const totSoldOrigCt = _isSingleM ? mSoldCt : ((app4BalSummary && app4BalSummary.total_ct_sold !== undefined) ? Number(app4BalSummary.total_ct_sold || 0) : Math.max(0, totCt - totRemCt));
+      const totSoldBilledCt = _isSingleM ? mSoldCt : ((app4BalSummary && app4BalSummary.total_billed_ct_sold !== undefined) ? Number(app4BalSummary.total_billed_ct_sold || 0) : totSoldOrigCt);
       const totSoldCt = totSoldOrigCt;
       const totSoldPcs = Math.max(0, totPcs - totRemPcs);
       const avgCost50 = totCt > 0 ? Math.round(totSell70 / totCt) : 0;
@@ -2926,11 +2943,12 @@
       const effRemCt = (app4BalSummary && app4BalSummary.stock_balance_ct !== undefined) ? Number(app4BalSummary.stock_balance_ct || 0) : totRemCt;
       const remVal70 = (app4BalSummary && app4BalSummary.balance_stock_value !== undefined) ? Number(app4BalSummary.balance_stock_value || 0) : Math.round(totRemVal70);
       const soldCost50 = Math.max(0, Math.round(totPur50 - remCost50Rounded));
-      const soldVal70 = (app4BalSummary && app4BalSummary.final_sell_amount !== undefined) ? Number(app4BalSummary.final_sell_amount || 0) : Math.max(0, Math.round(totSell70 - totRemVal70));
+      const soldVal70 = _isSingleM ? mSoldNet : ((app4BalSummary && app4BalSummary.final_sell_amount !== undefined) ? Number(app4BalSummary.final_sell_amount || 0) : Math.max(0, Math.round(totSell70 - totRemVal70)));
       const rem50PerCt = effRemCt > 0 ? Math.round(remCost50Rounded / effRemCt) : 0;
       const rem70PerCt = (app4BalSummary && app4BalSummary.stock_value_per_carat !== undefined) ? Number(app4BalSummary.stock_value_per_carat || 0) : (effRemCt > 0 ? Math.round(remVal70 / effRemCt) : 0);
-      const mktAvgSoldCt = (app4BalSummary && app4BalSummary.avg_sell_per_ct) ? Number(app4BalSummary.avg_sell_per_ct) : (totSoldBilledCt > 0 ? Math.round(soldVal70 / totSoldBilledCt) : 0);
-      const mktSoldNet = app4SoldSummary.sold_net_amount || 0;
+      const mktAvgSoldCt = _isSingleM ? (Number(app4SoldSummary.avg_sold_rate_per_ct || 0) || (mSoldCt > 0 ? Math.round(mSoldNet / mSoldCt) : 0)) : ((app4BalSummary && app4BalSummary.avg_sell_per_ct) ? Number(app4BalSummary.avg_sell_per_ct) : (totSoldBilledCt > 0 ? Math.round(soldVal70 / totSoldBilledCt) : 0));
+      const mktSoldNet = mSoldNet;
+      const soldRowLbl = _isSingleM ? `૨. વેચાયેલ માલ (${_curSelM}):` : `૨. વેચાયેલ માલ (Total Sold):`;
 
       tfoot.innerHTML = `
         <tr class="py-2.5 bg-slate-900 border-t-2 border-cyan-500/50">
@@ -2947,7 +2965,7 @@
           <td></td>
         </tr>
         <tr class="py-2 bg-slate-950/90 text-rose-300">
-          <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-semibold">૨. વેચાયેલ માલ (Total Sold):</td>
+          <td colspan="2" class="text-right pr-2 uppercase text-slate-400 font-semibold">${soldRowLbl}</td>
           <td class="font-bold text-rose-400">${totSoldBilledCt.toFixed(2)} ct<span class="block text-[9px] text-slate-400 font-normal">(અસલ: ${totSoldOrigCt.toFixed(2)} ct)</span></td>
           <td class="font-bold text-amber-300 font-sans">વેચાણ: ₹${mktAvgSoldCt.toLocaleString('en-IN')}/ct</td>
           <td class="font-bold text-rose-400">${totSoldPcs > 0 ? totSoldPcs.toLocaleString('en-IN') : '-'}</td>
@@ -3661,10 +3679,17 @@
       } catch(e) { alert('Error: ' + e.message); }
     }
 
+    function setApp4MonthFromAny(val) {
+      const mainSel = document.getElementById('rolloverMonthSelect');
+      if (mainSel) mainSel.value = val;
+      document.querySelectorAll('.app4-month-sync').forEach(el => { el.value = val; });
+      onRolloverMonthChange();
+    }
+
     function syncApp4MonthDropdown() {
       const sel = document.getElementById('rolloverMonthSelect');
       if (!sel) return;
-      const prev = sel.value || 'all';
+      const prev = sel.value || '2027-01';
       const now = new Date();
       const curM = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
       const months = new Set([curM, '2026-11', '2026-12', '2027-01']);
@@ -3672,9 +3697,15 @@
         .forEach(dt => { if (dt && String(dt).length >= 7) months.add(String(dt).slice(0, 7)); });
       const sorted = Array.from(months).sort().reverse();
       const gNames = {'01':'જાન્યુઆરી','02':'ફેબ્રુઆરી','03':'માર્ચ','04':'એપ્રિલ','05':'મે','06':'જૂન','07':'જુલાઈ','08':'ઓગસ્ટ','09':'સપ્ટેમ્બર','10':'ઓક્ટોબર','11':'નવેમ્બર','12':'ડિસેમ્બર'};
-      sel.innerHTML = `<option value="all">બધા મહિના (All Months)</option>` +
+      const optsHtml = `<option value="all">બધા મહિના (All Months)</option>` +
         sorted.map(m => `<option value="${m}">${m} (${gNames[m.slice(5,7)] || m})</option>`).join('');
-      if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+      sel.innerHTML = optsHtml;
+      const chosen = Array.from(sel.options).some(o => o.value === prev) ? prev : curM;
+      sel.value = chosen;
+      document.querySelectorAll('.app4-month-sync').forEach(el => {
+        el.innerHTML = optsHtml;
+        el.value = chosen;
+      });
     }
 
     async function loadMonthlyRollover() {
