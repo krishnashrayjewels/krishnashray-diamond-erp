@@ -10891,6 +10891,17 @@ _AI_STOPWORDS = {
     "kyay", "nathi", "nahi", "aa", "te", "ek", "mate", "sathe", "vagar", "by", "of",
     "for", "the", "and", "or", "how", "much", "give", "take", "get", "owe", "owes",
     "summary", "full", "only", "just", "fakt", "khali", "baju", "upar", "niche", "aapo",
+    "diamond", "diamonds", "hira", "hera", "mal", "maal", "ct", "carat", "carats",
+    "pcs", "piece", "pieces", "nang", "banya", "bany", "banyo", "banyu", "banela",
+    "banelu", "banavyu", "banavya", "ready", "taiyar", "sudhi", "keta", "thai",
+    "thaya", "thay", "thayu", "lot", "lots", "month", "mahina", "mahine", "mahino",
+    "year", "varsh", "date", "tarikh", "tithi", "upto", "till", "from", "pachhi",
+    "pela", "pahela", "aagal", "vache", "darmiyan", "production", "polish", "polished",
+    "january", "february", "march", "april", "may", "june", "july", "august",
+    "september", "october", "november", "december", "jan", "feb", "mar", "apr",
+    "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec", "factory", "inward",
+    "weight", "vajan", "made", "created", "manufactured", "2024", "2025", "2026", "2027",
+    "banava", "hiraa", "હીરા", "બન્યા", "તૈયાર", "સુધી", "કેટા", "ડાયમંડ", "માલ", "નંગ", "કેરેટ",
 }
 
 
@@ -10904,14 +10915,14 @@ def _ai_norm_query_tokens(raw_text: str):
     s_compact = " ".join(s.split())
     toks = []
     for raw_t in s_compact.split():
-        if raw_t in _AI_STOPWORDS:
+        if raw_t in _AI_STOPWORDS or raw_t.isdigit():
             continue
         t = raw_t
         for suf in ("bhai", "ben", "ji"):
             if t.endswith(suf) and len(t) > len(suf) + 2:
                 t = t[:-len(suf)]
                 break
-        if t in _AI_STOPWORDS:
+        if t in _AI_STOPWORDS or t.isdigit():
             continue
         if len(t) >= 2:
             toks.append(t)
@@ -10959,7 +10970,7 @@ def _ai_tok_sim(q_tok: str, c_tok: str) -> float:
 
 def _ai_score_match(s_compact: str, q_toks, cand_name: str, extra_aliases=()) -> float:
     """Return match score > 0 ONLY for genuine entity name matches (prevents false positives)."""
-    if not q_toks:
+    if not s_compact:
         return 0.0
     # Strong phrase aliases first (handles 'd k diamond', 'dk', 'savajibhai', 'shailesh m', etc.)
     padded = f" {s_compact} "
@@ -10975,6 +10986,8 @@ def _ai_score_match(s_compact: str, q_toks, cand_name: str, extra_aliases=()) ->
     if best > 0:
         return best
 
+    if not q_toks:
+        return 0.0
     c_toks = _ai_name_tokens(cand_name)
     if not c_toks:
         return 0.0
@@ -11013,7 +11026,7 @@ def _ai_score_match(s_compact: str, q_toks, cand_name: str, extra_aliases=()) ->
 def _ai_match_specific_entity(conn_q, raw_text: str, low_q: str):
     """Return a clean, exact single-entity (broker/buyer/seller/rojmel) reply with direction correction, or None."""
     s_compact, q_toks = _ai_norm_query_tokens(raw_text)
-    if not q_toks:
+    if not s_compact:
         return None
 
     asked_payable = any(w in low_q for w in (
@@ -11389,6 +11402,184 @@ def _ai_match_specific_entity(conn_q, raw_text: str, low_q: str):
     }}
 
 
+_AI_MONTH_MAP = {
+    "january": 1, "jan": 1, "february": 2, "feb": 2, "march": 3, "mar": 3,
+    "april": 4, "apr": 4, "may": 5, "june": 6, "jun": 6, "july": 7, "jul": 7,
+    "august": 8, "aug": 8, "september": 9, "sept": 9, "sep": 9,
+    "october": 10, "oct": 10, "november": 11, "nov": 11, "december": 12, "dec": 12,
+}
+
+
+def _ai_parse_date_range(raw_text: str):
+    """Extract (start_iso, end_iso, label_guj) from DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, or Month name."""
+    import re as _re
+    import calendar as _cal
+    t = (raw_text or "").strip()
+    low = t.lower()
+    # 1) DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY
+    m = _re.search(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b", t)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if y < 100:
+            y += 2000
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            iso = f"{y:04d}-{mo:02d}-{d:02d}"
+            disp = f"{d:02d}/{mo:02d}/{y:04d}"
+            is_upto = any(w in low for w in ("sudhi", "upto", "till", "before", "pela", "pahela", "સુધી", "પહેલા"))
+            return ("", iso, f"{disp} સુધી") if is_upto else ("", iso, f"{disp} સુધી")
+    # 2) YYYY-MM-DD
+    m2 = _re.search(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b", t)
+    if m2:
+        y, mo, d = int(m2.group(1)), int(m2.group(2)), int(m2.group(3))
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            iso = f"{y:04d}-{mo:02d}-{d:02d}"
+            disp = f"{d:02d}/{mo:02d}/{y:04d}"
+            return "", iso, f"{disp} સુધી"
+    # 3) Month name (optional year)
+    for mname, mno in _AI_MONTH_MAP.items():
+        if _re.search(rf"\b{mname}\b", low):
+            ym = _re.search(r"\b(20\d{2})\b", low)
+            if ym:
+                y = int(ym.group(1))
+            else:
+                now = datetime.now()
+                y = now.year if mno <= now.month else now.year - 1
+            last_d = _cal.monthrange(y, mno)[1]
+            s_iso = f"{y:04d}-{mno:02d}-01"
+            e_iso = f"{y:04d}-{mno:02d}-{last_d:02d}"
+            return s_iso, e_iso, f"{mname.title()} {y}"
+    return None, None, "અત્યાર સુધી"
+
+
+def _ai_production_or_date_query(conn_q, raw_text: str, low_q: str):
+    """Answer production ('ketla diamond banya hata?') and date-cutoff questions cleanly from live DB."""
+    prod_words = (
+        "banya", "bany", "banyo", "banyu", "banela", "banelu", "banavyu", "banavya",
+        "taiyar", "ready", "production", "manufactured", "hira", "hera", "diamond",
+        "બન્યા", "બન્યો", "બનેલા", "તૈયાર", "હીરા", "ડાયમંડ",
+    )
+    sell_words = ("vechyu", "vechya", "vechan", "sell", "sales", "sold", "વેચાણ", "વેચ્યા")
+    s_iso, e_iso, lbl = _ai_parse_date_range(raw_text)
+    has_date = bool(s_iso or e_iso)
+
+    is_prod = any(w in low_q for w in prod_words)
+    is_dated_sell = has_date and any(w in low_q for w in sell_words)
+    if not (is_prod or is_dated_sell):
+        return None
+
+    cur_q = conn_q.cursor()
+    if is_dated_sell and not is_prod:
+        wh = ["COALESCE(lot_type,'own_rough') != 'job_work'", "COALESCE(sale_type,'') != 'job_work_bill'"]
+        prms = []
+        if s_iso:
+            wh.append("COALESCE(date,'') >= ?")
+            prms.append(s_iso)
+        if e_iso:
+            wh.append("COALESCE(date,'') <= ?")
+            prms.append(e_iso)
+        srows = [dict(r) for r in cur_q.execute(
+            f"SELECT date, customer_party, lot_no, carats, billed_carats, pcs, net_in_hand_amount, paid_amount, balance_amount FROM sales_records WHERE {' AND '.join(wh)} ORDER BY date DESC, id DESC",
+            prms,
+        ).fetchall()]
+        tot_ct = sum(float(r.get("carats") or r.get("billed_carats") or 0.0) for r in srows)
+        tot_pcs = sum(int(r.get("pcs") or 0) for r in srows)
+        tot_net = sum(float(r.get("net_in_hand_amount") or 0.0) for r in srows)
+        tot_due = sum(_sale_row_baki(r) for r in srows)
+        lines = [
+            f"📦 <b>કુલ બિલ:</b> {len(srows)} • <b>{tot_ct:.2f} ct</b> ({tot_pcs:,} pcs)",
+            f"💰 <b>કુલ વેચાણ (NET):</b> ₹{tot_net:,.0f} • <b>બાકી:</b> ₹{tot_due:,.0f}",
+        ]
+        if srows:
+            lines.append("━━━━━━━━━━━━━━━")
+            for r in srows[:10]:
+                lines.append(f"• {_kw_fmt_date(r['date'])} | {r['customer_party']} | {r['lot_no'] or '-'} ({r.get('carats') or 0} ct) → ₹{float(r.get('net_in_hand_amount') or 0):,.0f}")
+        month_param = s_iso[:7] if (s_iso and e_iso and s_iso[:7] == e_iso[:7]) else "all"
+        return {"ok": True, "kind": "query", "summary_guj": f"{lbl} કુલ {len(srows)} બિલમાં {tot_ct:.2f} ct (₹{tot_net:,.0f}) વેચાણ થયું છે!", "query": {
+            "title": f"💰 વેચાણ રિપોર્ટ — {lbl}",
+            "lines": lines,
+            "buttons": [{"label": "📄 Sell PDF", "url": f"/api/app4/report/pdf?section=sell&month={month_param}"}],
+        }}
+
+    # Production / Ready diamonds from kv_inventory (exact single source of truth synced with App 2)
+    wh = []
+    prms = []
+    if s_iso:
+        wh.append("COALESCE(inward_date,'') >= ?")
+        prms.append(s_iso)
+    if e_iso:
+        wh.append("COALESCE(inward_date,'') <= ?")
+        prms.append(e_iso)
+    where_sql = ("WHERE " + " AND ".join(wh)) if wh else ""
+    invs = [dict(r) for r in cur_q.execute(
+        f"SELECT id, inward_date, lot_no, party_name, polish_carat, total_pcs, total_cost FROM kv_inventory {where_sql} ORDER BY inward_date ASC, id ASC",
+        prms,
+    ).fetchall()]
+
+    rough_rows, ghat_rows, outside_rows, self_rows = [], [], [], []
+    for r in invs:
+        pn_l = (r.get("party_name") or "").strip().lower()
+        if _kw_is_shailesh_inv(r.get("party_name")):
+            if "ghat" in pn_l:
+                ghat_rows.append(r)
+            else:
+                rough_rows.append(r)
+        elif pn_l == "self stock":
+            self_rows.append(r)
+        else:
+            outside_rows.append(r)
+
+    def _agg(rows):
+        return (
+            len(rows),
+            sum(float(x.get("polish_carat") or 0.0) for x in rows),
+            sum(int(x.get("total_pcs") or 0) for x in rows),
+            sum(float(x.get("total_cost") or 0.0) for x in rows),
+        )
+
+    rc, rct, rpcs, rcost = _agg(rough_rows)
+    gc, gct, gpcs, gcost = _agg(ghat_rows)
+    oc, oct_, opcs, ocost = _agg(outside_rows)
+    sc_, sct, spcs, scost = _agg(self_rows)
+    fac_c, fac_ct, fac_pcs, fac_cost = rc + gc, rct + gct, rpcs + gpcs, rcost + gcost
+    tot_c, tot_ct, tot_pcs, tot_cost = len(invs), rct + gct + oct_ + sct, rpcs + gpcs + opcs + spcs, rcost + gcost + ocost + scost
+
+    # Also check how many factory rough lots are still in process (not yet ready)
+    in_proc_cnt = 0
+    try:
+        in_proc_cnt = int(cur_q.execute("SELECT COUNT(*) FROM rough_lots WHERE status='in_process'").fetchone()[0] or 0)
+    except Exception:
+        in_proc_cnt = 0
+
+    lines = [
+        f"🪨 <b>ફેક્ટરી રફ (Rough):</b> {rc} લોટ • <b>{rct:.2f} ct</b> • {rpcs:,} નંગ (₹{rcost:,.0f})",
+        f"💎 <b>ફેક્ટરી ઘાટ (Ghat):</b> {gc} લોટ • <b>{gct:.2f} ct</b> • {gpcs:,} નંગ (₹{gcost:,.0f})",
+        f"🏭 <b>કુલ ફેક્ટરીમાં તૈયાર (Rough+Ghat):</b> <b>{fac_ct:.2f} ct • {fac_pcs:,} નંગ</b> ({fac_c} લોટ)",
+    ]
+    if oc > 0:
+        lines.append(f"🛒 <b>બહારની ખરીદી:</b> {oc} લોટ • {oct_:.2f} ct • {opcs:,} નંગ (₹{ocost:,.0f})")
+    if sc_ > 0:
+        lines.append(f"📦 <b>SELF STOCK (ઓપનિંગ):</b> {sc_} લોટ • {sct:.2f} ct (₹{scost:,.0f})")
+    lines.append("━━━━━━━━━━━━━━━")
+    lines.append(f"✅ <b>કુલ બધો તૈયાર/આવેલો માલ:</b> {tot_c} લોટ • <b>{tot_ct:.2f} ct</b> • <b>{tot_pcs:,} નંગ</b> (₹{tot_cost:,.0f})")
+    if in_proc_cnt > 0:
+        lines.append(f"⏳ <i>નોંધ: હાલ ફેક્ટરીમાં {in_proc_cnt} લોટ પ્રોસેસમાં (બનવાના બાકી) છે.</i>")
+
+    month_param = s_iso[:7] if (s_iso and e_iso and s_iso[:7] == e_iso[:7]) else "all"
+    return {
+        "ok": True,
+        "kind": "query",
+        "summary_guj": (
+            f"{lbl} ફેક્ટરીમાં કુલ {fac_ct:.2f} ct ({fac_pcs:,} નંગ, {fac_c} લોટ) ડાયમંડ તૈયાર થયા છે! "
+            f"(બહારની ખરીદી & SELF STOCK સહિત કુલ {tot_ct:.2f} ct / {tot_pcs:,} નંગ)"
+        ),
+        "query": {
+            "title": f"💎 તૈયાર ડાયમંડ હિસાબ — {lbl}",
+            "lines": lines,
+            "buttons": [{"label": "📄 Purchase PDF", "url": f"/api/app4/report/pdf?section=purchase&month={month_param}"}],
+        },
+    }
+
+
 @router.post("/api/app4/ai_parse")
 async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(None)):
     """Parses a handwritten chhithi photo and/or desi Gujarati/Hinglish/English note into a structured App 4 preview."""
@@ -11441,8 +11632,8 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             },
         }
 
-    # 1) FAST 0.05s live DB query handler (Ughrani / Shailesh / Rough / Ghat / Party / Stock / Cash / Memo / KYC)
-    is_question_word = ("?" in raw_text) or any(qw in low_q for qw in ("ketala", "ketla", "ketli", "ketlu", "koni", "kayo", "kaya", "કેટલા", "કોની", "કયા"))
+    # 1) FAST 0.05s live DB query handler (Ughrani / Shailesh / Rough / Ghat / Party / Stock / Cash / Memo / KYC / Production)
+    is_question_word = ("?" in raw_text) or any(qw in low_q for qw in ("ketala", "ketla", "ketli", "ketlu", "keta", "koni", "kayo", "kaya", "કેટલા", "કેટા", "કોની", "કયા"))
     is_write_intent = (not is_question_word) and any(w in low_q for w in ("vechyu", "vech ", "kharid", "aavya", "aapya", "jama kar", "banavi de", "banav ", "bill bana", "memo aap", "jangad aap", "વેચ", "ખરીદ", "આવ્યા", "આપ્યા", "બનાવી"))
     is_query = (not raw_bytes) and (not is_write_intent) and (
         is_question_word
@@ -11451,10 +11642,11 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             "koni baki", "koni koni", "ugharani", "ughrani", "baki", "due",
             "devana", "levana", "chukavana", "chukavava", "chukvana", "aapavana",
             "pase thi", "pasethi", "hisab", "dena", "lena",
-            "ketala", "ketla", "ketli", "ketlu",
+            "ketala", "ketla", "ketli", "ketlu", "keta",
+            "banya", "banela", "taiyar", "production", "hira", "hera", "sudhi",
             "batav", "show", "report", "list", "pdf", "gst stock", "stock", "cash", "balance", "kyc",
-            "ઉઘરાણી", "બાકી", "બતાવ", "લિસ્ટ", "સ્ટોક", "કેશ", "શૈલેષ", "ચૂકવ", "કેટલા",
-            "દેવાના", "લેવાના", "હિસાબ", "આપવાના", "પાસેથી",
+            "ઉઘરાણી", "બાકી", "બતાવ", "લિસ્ટ", "સ્ટોક", "કેશ", "શૈલેષ", "ચૂકવ", "કેટલા", "કેટા",
+            "દેવાના", "લેવાના", "હિસાબ", "આપવાના", "પાસેથી", "બન્યા", "હીરા", "તૈયાર",
         ))
     )
     if is_query:
@@ -11473,6 +11665,11 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             if ent_early is not None:
                 conn_q.close()
                 return ent_early
+        # A2) Production / Ready Diamonds & Date-range queries (e.g. "31/12/2026 sudhi ma total keta diamond banya hata ?")
+        prod_res = _ai_production_or_date_query(conn_q, raw_text, low_q)
+        if prod_res is not None:
+            conn_q.close()
+            return prod_res
         if mentions_shailesh_explicit or (wants_payable_generic and ent_early is None):
             invs = [dict(r) for r in cur_q.execute("SELECT id, inward_date, lot_no, party_name, polish_carat, total_cost, paid_amount, balance_amount FROM kv_inventory ORDER BY COALESCE(inward_date,'') ASC, id ASC").fetchall()]
             conn_q.close()
