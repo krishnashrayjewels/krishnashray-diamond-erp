@@ -51,7 +51,8 @@ async def pin_gate_middleware(request: Request, call_next):
     path = request.url.path
     if (
         request.method == "OPTIONS"
-        or path in ("/api/health_version", "/api/pin_unlock", "/favicon.ico")
+        or path in ("/api/health_version", "/api/pin_unlock", "/favicon.ico", "/manifest.json", "/apple-touch-icon.png")
+        or path.startswith("/brand/")
     ):
         return await call_next(request)
     if request.headers.get("x-erp-pin") == ERP_PIN or request.cookies.get(ERP_PIN_COOKIE) == ERP_PIN_TOKEN:
@@ -65,6 +66,33 @@ async def pin_gate_middleware(request: Request, call_next):
     resp = HTMLResponse(ERP_LOCK_PAGE_HTML, status_code=200)
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+# --- Public Brand Assets (Logo / Favicon / Mobile Home Screen PWA Icon — NO secrets!) ---
+_BRAND_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand")
+if os.path.isdir(_BRAND_DIR):
+    app.mount("/brand", StaticFiles(directory=_BRAND_DIR), name="brand")
+
+@app.get("/favicon.ico", include_in_schema=False)
+def _serve_favicon():
+    p = os.path.join(_BRAND_DIR, "favicon.ico")
+    if os.path.exists(p):
+        return FileResponse(p, media_type="image/x-icon")
+    return JSONResponse({}, status_code=404)
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+def _serve_apple_icon():
+    p = os.path.join(_BRAND_DIR, "apple-touch-icon.png")
+    if os.path.exists(p):
+        return FileResponse(p, media_type="image/png")
+    return JSONResponse({}, status_code=404)
+
+@app.get("/manifest.json", include_in_schema=False)
+def _serve_manifest():
+    p = os.path.join(_BRAND_DIR, "manifest.json")
+    if os.path.exists(p):
+        return FileResponse(p, media_type="application/manifest+json")
+    return JSONResponse({}, status_code=404)
 
 @app.post("/api/pin_lock")
 async def pin_lock():
@@ -89,28 +117,34 @@ async def pin_unlock(request: Request):
 ERP_LOCK_PAGE_HTML = """<!doctype html>
 <html lang="gu"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>લોક છે</title>
+<meta name="theme-color" content="#0b1120">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KR Jewels">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<title>Krishnashray Jewels ERP</title>
 <style>
   body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-       background:linear-gradient(160deg,#0f2027,#203a43,#2c5364);font-family:system-ui,sans-serif;}
-  .card{background:#fff;border-radius:18px;padding:34px 30px;width:290px;text-align:center;
-        box-shadow:0 18px 50px rgba(0,0,0,.4);}
-  .lock{font-size:44px}
-  h1{font-size:20px;margin:10px 0 4px;color:#1a2b3c}
-  p{margin:0 0 18px;color:#5a6b7b;font-size:13.5px}
+       background:radial-gradient(circle at top,#162544,#0b1120 65%);font-family:system-ui,sans-serif;}
+  .card{background:#fff;border-radius:20px;padding:30px 28px;width:296px;text-align:center;
+        box-shadow:0 22px 60px rgba(0,0,0,.55);border:2px solid rgba(212,175,55,.45);}
+  .brandlogo{width:96px;height:96px;object-fit:contain;margin:0 auto 6px;display:block}
+  h1{font-size:19px;margin:2px 0 4px;color:#0f2942;letter-spacing:.4px}
+  p{margin:0 0 18px;color:#5a6b7b;font-size:13px}
   input{width:100%;box-sizing:border-box;font-size:26px;letter-spacing:12px;text-align:center;
         padding:12px 8px;border:2px solid #c9d4de;border-radius:12px;outline:none;
         -webkit-text-security:disc;}
-  input:focus{border-color:#2c5364}
-  button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:12px;font-size:17px;
-         color:#fff;background:linear-gradient(135deg,#203a43,#2c5364);cursor:pointer}
+  input:focus{border-color:#b89427}
+  button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:12px;font-size:17px;font-weight:700;
+         color:#fff;background:linear-gradient(135deg,#0f2942,#1e40af);cursor:pointer}
   button:active{transform:scale(.98)}
   #err{color:#c0392b;font-size:13px;min-height:18px;margin-top:10px}
 </style></head><body>
 <div class="card">
-  <div class="lock">&#128274;</div>
-  <h1>એપ લોક છે</h1>
-  <p>આગળ વધવા માટે PIN નાખો</p>
+  <img src="/brand/kr_logo.png" alt="KR Jewels" class="brandlogo">
+  <h1>KRISHNASHRAY JEWELS</h1>
+  <p>આગળ વધવા માટે PIN નાખો &#128274;</p>
   <input id="pin" type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="****">
   <button onclick="go()">ખોલો</button>
   <div id="err"></div>

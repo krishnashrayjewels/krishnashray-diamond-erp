@@ -5594,6 +5594,40 @@ def _app5_sig_html(company):
     return "<div style='height:38px'></div>"
 
 
+_KR_LOGO_B64_CACHE = None
+
+
+def _app5_logo_b64() -> str:
+    global _KR_LOGO_B64_CACHE
+    if _KR_LOGO_B64_CACHE is not None:
+        return _KR_LOGO_B64_CACHE
+    import base64 as _b64, os as _os
+    _p = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "brand", "kr_logo.png")
+    try:
+        if _os.path.exists(_p):
+            with open(_p, "rb") as _f:
+                _KR_LOGO_B64_CACHE = "data:image/png;base64," + _b64.b64encode(_f.read()).decode("ascii")
+                return _KR_LOGO_B64_CACHE
+    except Exception:
+        pass
+    _KR_LOGO_B64_CACHE = ""
+    return ""
+
+
+def _app5_logo_img(height_px: int = 52, dark_bg: bool = False) -> str:
+    src = _app5_logo_b64()
+    if not src:
+        return ""
+    if dark_bg:
+        return (
+            f"<span style='display:inline-flex;align-items:center;justify-content:center;"
+            f"background:#fffdf7;border:1.5px solid #d4af37;border-radius:10px;padding:3px 5px;"
+            f"box-shadow:0 2px 8px rgba(0,0,0,.22);flex:0 0 auto'>"
+            f"<img src='{src}' alt='KR Jewels' style='height:{height_px}px;width:auto;display:block;object-fit:contain'></span>"
+        )
+    return f"<img src='{src}' alt='KR Jewels' style='height:{height_px}px;width:auto;display:block;object-fit:contain;flex:0 0 auto'>"
+
+
 def _app5_print_html(inv, company, copy_type="buyer", all_copies=0):
     inv = dict(inv)
     inv["invoice_date"] = _app5_fmt_date(inv.get("invoice_date"))
@@ -5722,7 +5756,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
             return """
 <div class='doc' style='page-break-after:always'>
 <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:4px'>
-  <div style='width:28%%'></div>
+  <div style='width:28%%'>""" + _app5_logo_img(52) + """</div>
   <div class='c' style='width:44%%'>
     <div class='big' style='font-size:17px'>%s</div>
     <div class='small' style='font-weight:bold'>%s</div>
@@ -5915,7 +5949,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
         body = """
 <div class='c big' style='text-align:center;width:100%%;font-size:18px;margin-bottom:2px'>%s</div>
 <table class='nb'><tr>
-<td style='width:55%%'><div class='big'>%s</div>%s<br>
+<td style='width:55%%'><div style='display:flex;align-items:center;gap:10px;margin-bottom:3px'>%s<div><div class='big'>%s</div><div class='small'>%s</div></div></div>
 %s
 %s</td>
 <td style='width:45%%'>
@@ -5935,7 +5969,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
 <div style='margin-top:5px'><b>Declaration</b><br>%s</div><div style='margin-top:5px' class='small'><b>Terms:</b><br>1. Payment to be made as per agreed terms. Kindly report any discrepancy in this bill within 7 days of receipt.<br>2. Goods once sold will be taken back only with our prior written consent.<br>3. All transactions are subject to Navsari (Gujarat) jurisdiction.</div></td>
 <td style='width:45%%' class='r'>%s</td>
 </tr></table>
-""" % (doc_title_eff, top_name, top_addr, top_contact_html, btm_block_html,
+""" % (doc_title_eff, ("" if (is_purchase or is_imported) else _app5_logo_img(54)), top_name, top_addr, top_contact_html, btm_block_html,
             inv.get("invoice_no") or "", inv.get("invoice_date") or "",
             inv.get("dispatch_doc") or "", inv.get("delivery_note") or "", inv.get("buyer_order") or "", inv.get("other_refs") or "",
             inv.get("dispatched_through") or "", inv.get("destination") or "", inv.get("delivery_terms") or "", inv.get("payment_terms") or "",
@@ -5988,7 +6022,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
         ex_rows += "<tr><th colspan='5' class='r'>Total (FOB)</th><th class='r'>%s ct</th><th></th><th class='r'>%s %s</th><th class='r'>INR %s</th></tr>" % (
             ("%g" % tc), cur_label, _app5_num(taxable), _app5_inr(taxable * fx))
         exp_body = """
-<table class='nb'><tr><td class='c'><div class='big'>EXPORT INVOICE</div></td>
+<table class='nb'><tr><td class='c'><div style='display:flex;align-items:center;justify-content:center;gap:12px'>%s<div class='big'>EXPORT INVOICE</div></div></td>
 <td class='r' style='width:30%%'><div style='border:1px solid #000;padding:6px 10px;font-weight:bold'>%s</div>
 <div class='small' style='margin-top:2px'>(Original for Recipient / Duplicate for Transporter / Triplicate for Supplier)</div></td></tr></table>
 <table class='nb'><tr>
@@ -6011,7 +6045,7 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
 <table class='nb'><tr><td><b>Declaration:</b><br>We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct. The diamonds referred to above are of Indian origin. %s</div></td>
 <td class='r' style='width:35%%'><div style='margin-top:10px'>for <b>%s</b>%s<b>Authorised Signatory</b></div></td>
 </tr></table>
-""" % (copy_label, company["company_name"], company["address"], company.get("iec") or "________", company["gstin"], company.get("pan") or "",
+""" % (_app5_logo_img(50), copy_label, company["company_name"], company["address"], company.get("iec") or "________", company["gstin"], company.get("pan") or "",
             inv.get("consignee_name") or inv.get("buyer_name") or "", inv.get("consignee_address") or inv.get("buyer_address") or "",
             inv.get("invoice_no") or "", inv.get("invoice_date") or "", inv.get("buyer_order") or "", inv.get("other_refs") or "",
             inv.get("port_loading") or "", inv.get("port_discharge") or "", inv.get("final_destination") or "",
@@ -6039,7 +6073,7 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
     pk_rows += ("<tr><th colspan='2' class='r'>Total</th><th class='r'>%g</th><th class='r'>%g</th>"
                 "<th class='r'>%s</th><th class='r'>%s</th></tr>") % (tp, tc, _app5_num(tn), _app5_num(tg))
     pk_body = """
-<table class='nb'><tr><td class='c'><div class='big'>PACKING LIST</div></td></tr></table>
+<table class='nb'><tr><td class='c'><div style='display:flex;align-items:center;justify-content:center;gap:12px'>%s<div class='big'>PACKING LIST</div></div></td></tr></table>
 <table class='nb'><tr>
 <td style='width:50%%'><b>Exporter</b><br><b>%s</b><br>%s</td>
 <td style='width:50%%'><b>Consignee</b><br><b>%s</b><br>%s</td>
@@ -6053,7 +6087,7 @@ IEC : %s &nbsp; GSTIN : %s &nbsp; PAN : %s</td>
 %s</table>
 <table class='nb'><tr><td>E. &amp; O.E. — %s</td>
 <td class='r' style='width:35%%'><div style='margin-top:10px'>for <b>%s</b>%s<b>Authorised Signatory</b></div></td></tr></table>
-""" % (company["company_name"], company["address"],
+""" % (_app5_logo_img(50), company["company_name"], company["address"],
             inv.get("consignee_name") or inv.get("buyer_name") or "", inv.get("consignee_address") or inv.get("buyer_address") or "",
             inv.get("invoice_no") or "", inv.get("invoice_date") or "", inv.get("buyer_order") or "",
             inv.get("port_loading") or "", inv.get("port_discharge") or "", inv.get("final_destination") or "",
@@ -9971,9 +10005,12 @@ function shareWa(){{
 </div>
 <div class="doc">
   <div class="hdr">
-    <div>
-      <h1>💎 {k['trade_name']}</h1>
-      <p>Natural &amp; Lab-Grown Polished Diamonds • Navsari, Gujarat (INDIA)</p>
+    <div style="display:flex;align-items:center;gap:14px">
+      {_app5_logo_img(58, dark_bg=True)}
+      <div>
+        <h1>{k['trade_name']}</h1>
+        <p>Natural &amp; Lab-Grown Polished Diamonds • Navsari, Gujarat (INDIA)</p>
+      </div>
     </div>
     <div class="tag">COMPANY KYC SHEET</div>
   </div>
@@ -10781,7 +10818,7 @@ function shWa(){{window.open('https://wa.me/?text='+encodeURIComponent({json.dum
 </div>
 <div class='doc'>
   <div class='hdr'>
-    <div><h1>💎 KRISHNASHRAY JEWELS — {_html.escape(title)}</h1><div class='sub'>{_html.escape(sub)}</div></div>
+    <div style='display:flex;align-items:center;gap:12px'>{_app5_logo_img(48, dark_bg=True)}<div><h1>KRISHNASHRAY JEWELS — {_html.escape(title)}</h1><div class='sub'>{_html.escape(sub)}</div></div></div>
     <div style='font-size:11px;color:#dbeafe;text-align:right'>Navsari, Gujarat • Mo. 9712991507<br>{gen_on}</div>
   </div>
   <div class='kpis'>{kpi_html}</div>
@@ -12179,7 +12216,7 @@ def get_app5_export_kit(inv_id: int, doc: str = "all"):
 
     def _lh():
         return (
-            f"<div class='lh'><div><h1>💎 {_html.escape(k['trade_name'])}</h1>"
+            f"<div class='lh' style='display:flex;align-items:center;gap:14px'>{_app5_logo_img(60)}<div><h1>{_html.escape(k['trade_name'])}</h1>"
             f"<div class='lha'>{_html.escape(k['address'])}</div>"
             f"<div class='lhm'>GSTIN: <b>{_html.escape(k['gstin'])}</b> | PAN: <b>{_html.escape(k['pan'])}</b> | IEC: <b>{_html.escape(k['iec'])}</b> | Udyam: <b>{_html.escape(k['udyam'])}</b></div>"
             f"<div class='lhm'>Mob: {_html.escape(k['phone'])} | Email: {_html.escape(k['email'])}</div></div></div>"
