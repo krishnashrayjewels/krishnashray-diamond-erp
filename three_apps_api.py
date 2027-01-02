@@ -11658,12 +11658,30 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             },
         }
 
-    # 0b) INSTANT Smart Document Save / Recall & Multi-Day Personal CA Export Assistant!
+    # 0b) INSTANT Smart Document Save / Recall, Morning Brief, Repairing, Lot, Profit, WA Reminder, Rule 55 Challan & Multi-Day Personal CA Export Assistant!
     _ai_memory_ensure_tables()
     if not raw_bytes:
         _doc_save_preview = _ai_try_parse_doc_save(raw_text, low_q)
         if _doc_save_preview is not None:
             return _doc_save_preview
+        _ch_preview = _ai_try_parse_rule55_challan(raw_text, low_q, today_s)
+        if _ch_preview is not None:
+            return _ch_preview
+        _wa_res = _ai_whatsapp_reminder_query(raw_text, low_q)
+        if _wa_res is not None:
+            return _wa_res
+        _mb_res = _ai_morning_brief(raw_text, low_q)
+        if _mb_res is not None:
+            return _mb_res
+        _rep_res = _ai_repairing_query(raw_text, low_q)
+        if _rep_res is not None:
+            return _rep_res
+        _lot_res = _ai_lot_lookup_query(raw_text, low_q)
+        if _lot_res is not None:
+            return _lot_res
+        _prof_res = _ai_profit_query(raw_text, low_q)
+        if _prof_res is not None:
+            return _prof_res
         _exp_res = _ai_handle_export_case_chat(raw_text, low_q)
         if _exp_res is not None:
             return _exp_res
@@ -11874,17 +11892,21 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
                 "Classify into EXACTLY ONE type:\n"
                 "- sell (selling diamonds to a party/broker)\n"
                 "- gst_bill (ONLY when user asks to generate/make a GST Bill or Tax Invoice — e.g. 'gst bill banavi de', 'tax invoice', 'bill bana')\n"
+                "- doc_save (ONLY when photo/text is a statutory or personal ID document to SAVE: LUT ARN, Bank AD Code Letter, GJEPC RCMC, Aadhaar Card, PAN Card, Passport, License)\n"
                 "- purchase (buying diamonds from Shailesh/factory or outside supplier)\n"
                 "- aavak (money received from party/broker, uchhina received, investment)\n"
                 "- javak (money paid out to Shailesh/party, angadiya/parcel kharcho, upad)\n"
                 "- memo (jangad/memo issued on approval to broker/party)\n\n"
                 "Return STRICT JSON ONLY (no markdown):\n"
-                '{"type":"sell|gst_bill|purchase|aavak|javak|memo","date":"YYYY-MM-DD","party_name":"","broker_name":"","lot_no":"PARCEL",'
+                '{"type":"sell|gst_bill|doc_save|purchase|aavak|javak|memo","date":"YYYY-MM-DD","party_name":"","broker_name":"","lot_no":"PARCEL",'
                 '"carats":0.0,"pcs":0,"rate_per_carat":0.0,"less_pct":0.0,"dalali_pct":0.0,"tip_ct":0.0,"terms_days":30,'
                 '"amount":0.0,"category":"Payment|Uchhina|Investment|Payment to Party|Kharcho|Upad",'
                 '"location":"cash_haath|bob_bank|private_bank","notes":"","hsn":"7102 39 00","gst_rate":1.5,'
-                '"buyer_gstin":"","buyer_pan":"","buyer_address":"","buyer_state":"","summary_guj":"Short 1-line Gujarati summary of what you understood"}'
+                '"buyer_gstin":"","buyer_pan":"","buyer_address":"","buyer_state":"",'
+                '"doc_type":"lut|ad_code|rcmc|aadhaar|pan|passport|gst|bank|license|misc","owner_tag":"company|self|pappa|mummy|wife|son|daughter|other",'
+                '"doc_number":"","doc_date":"YYYY-MM-DD","extra_port":"","doc_label":"","summary_guj":"Short 1-line Gujarati summary of what you understood"}'
                 "\nRules:\n"
+                "- If photo is an AD Code Letter / LUT certificate / RCMC / Aadhaar / PAN / Passport, set type='doc_save' and accurately extract doc_number, doc_date, extra_port (port code like INBOM4 for AD code), doc_type, owner_tag.\n"
                 "- If a KYC photo / GST certificate / visiting card / letterhead is attached, extract buyer_gstin (15 chars), buyer_pan (10 chars), buyer_address, buyer_state, and party_name DIRECTLY from the photo!\n"
                 "- Match party/broker spelling to known lists when clear (e.g. 'savjibhai' -> 'Savajibhai Kotadiya', 'dk' -> 'D K Diamond', 'shailesh' -> 'Factory (Shailesh)').\n"
                 "- Direct sale (no broker) => broker_name='', dalali_pct=0.\n"
@@ -11922,6 +11944,29 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
 
     # Normalize & compute safe defaults
     etype = str(parsed.get("type") or "aavak").strip().lower()
+    # If Gemini extracted a statutory/family document from photo (LUT / AD Code / Aadhaar / PAN / Passport)
+    if etype == "doc_save":
+        dt_doc = str(parsed.get("doc_type") or "misc").strip().lower()
+        own_doc = str(parsed.get("owner_tag") or ("company" if dt_doc in ("lut", "ad_code", "rcmc") else "self")).strip().lower()
+        dnum = str(parsed.get("doc_number") or "").strip()
+        ddt = str(parsed.get("doc_date") or "").strip()
+        if ddt and not _re.match(r"^\d{4}-\d{2}-\d{2}$", ddt):
+            ddt = ""
+        dport = str(parsed.get("extra_port") or "").strip()
+        dlbl = str(parsed.get("doc_label") or f"{own_doc.title()} — {_AI_DOC_TYPE_LABELS.get(dt_doc, dt_doc)}").strip()
+        will_sync = dt_doc in ("lut", "ad_code", "rcmc")
+        return {
+            "ok": True,
+            "kind": "doc_save",
+            "model": used_model,
+            "summary_guj": parsed.get("summary_guj") or f"ફોટામાંથી {_AI_DOC_TYPE_LABELS.get(dt_doc, dt_doc)} વાંચી લીધું! ચેક કરીને સેવ કરો.",
+            "doc": {
+                "owner_tag": own_doc, "doc_type": dt_doc, "doc_label": dlbl,
+                "doc_number": dnum, "doc_date": ddt, "valid_upto": "",
+                "extra_port": dport, "notes": raw_text or f"Scanned from {fname}",
+                "sync_to_app5": will_sync,
+            },
+        }
     if etype not in ("sell", "gst_bill", "purchase", "aavak", "javak", "memo"):
         etype = "aavak"
     dt = str(parsed.get("date") or today_s).strip()
@@ -13003,4 +13048,357 @@ def export_case_action(req: ExportCaseActionReq):
             "rcmc_no": (co.get("rcmc_no") or "").strip(),
         },
     }
+
+
+# =====================================================================
+# BONUS AI CHATBOX SUPER-FEATURES:
+# 1) Morning Alert ("aaj nu kaam")
+# 2) Repairing status ("repairing ma ketlo mal baki?")
+# 3) Lot-wise padtar/profit lookup ("LOT-2585")
+# 4) Profit / Nafo-Nuksan ("december ma ketlo nafo thayo?")
+# 5) 1-Click Soft WhatsApp Reminder (ZERO rupees, Mo. 9712991507!)
+# 6) 1-Click Rule 55 Delivery Challan / Jangad Memo PDF card
+# =====================================================================
+
+def _ai_morning_brief(raw_text: str, low_q: str):
+    if not any(w in low_q for w in (
+        "aaj nu kaam", "aaj nu alert", "aaj no report", "aaj shu", "today alert",
+        "today work", "morning", "daily brief", "daily report", "alert", "alerts",
+        "આજનું કામ", "આજનો રિપોર્ટ", "એલર્ટ",
+    )):
+        return None
+    conn = get_db()
+    cur = conn.cursor()
+    today_iso = datetime.now().strftime("%Y-%m-%d")
+
+    # 1) Overdue & Due-today Ughrani
+    urows = [dict(r) for r in cur.execute("""
+        SELECT customer_party, broker_name, lot_no, due_date, balance_amount
+        FROM sales_records
+        WHERE COALESCE(lot_type,'own_rough')!='job_work'
+          AND COALESCE(sale_type,'')!='job_work_bill'
+          AND COALESCE(balance_amount,0) > 1.0
+        ORDER BY COALESCE(due_date, date, '') ASC
+    """).fetchall()]
+    overdue = [r for r in urows if (r.get("due_date") or "") and r["due_date"] < today_iso]
+    due_today = [r for r in urows if (r.get("due_date") or "") == today_iso]
+    od_sum = sum(float(r["balance_amount"] or 0) for r in overdue)
+    tot_due = sum(float(r["balance_amount"] or 0) for r in urows)
+
+    # 2) Active Memos (flag 5+ days old)
+    mrows = [dict(r) for r in cur.execute("SELECT memo_no, date, broker_name, party_name, lot_no, carats FROM jangad_memo WHERE status='active' ORDER BY date ASC").fetchall()]
+    old_memos = []
+    for m in mrows:
+        try:
+            d0 = datetime.strptime((m.get("date") or "")[:10], "%Y-%m-%d")
+            age = (datetime.now() - d0).days
+            if age >= 5:
+                old_memos.append((age, m))
+        except Exception:
+            pass
+
+    # 3) Pending Repairing jobs
+    rep_rows = []
+    try:
+        rep_rows = [dict(r) for r in cur.execute("SELECT rep_no, lot_no, sent_carats, pending_carats, status FROM repairing_jobs WHERE COALESCE(status,'') NOT IN ('returned','closed','completed') AND COALESCE(pending_carats, sent_carats, 0) > 0.01").fetchall()]
+    except Exception:
+        rep_rows = []
+    rep_ct = sum(float(r.get("pending_carats") if r.get("pending_carats") is not None else (r.get("sent_carats") or 0)) for r in rep_rows)
+
+    # 4) Active Export Cases
+    exp_cases = [dict(r) for r in cur.execute("SELECT case_title, country, current_step FROM export_cases WHERE status='active' ORDER BY updated_at DESC").fetchall()]
+
+    # 5) Shailesh Rough+Ghat payable
+    invs = [dict(r) for r in cur.execute("SELECT party_name, balance_amount, total_cost, paid_amount FROM kv_inventory").fetchall()]
+    sh_bal = sum(max(0.0, float(r["balance_amount"] if r["balance_amount"] is not None else (float(r["total_cost"] or 0) - float(r["paid_amount"] or 0)))) for r in invs if _kw_is_shailesh_inv(r.get("party_name")))
+    conn.close()
+
+    gst_warn = ""
+    try:
+        sp = get_app5_gst_stock_position()
+        if float(sp.get("balance_ct") or 0) < 0:
+            gst_warn = f"⚠️ <b>GST સ્ટોક ખૂટે છે:</b> {sp['balance_ct']:.2f} ct (₹{sp['balance_value']:,.0f}) — GST ખરીદી ઉમેરવી જરૂરી!"
+        else:
+            gst_warn = f"✅ <b>GST સ્ટોક:</b> {sp['balance_ct']:.2f} ct (સુરક્ષિત)"
+    except Exception:
+        pass
+
+    lines = [
+        f"🔴 <b>ઓવરડ્યૂ ઉઘરાણી:</b> {len(overdue)} બિલ — <b>₹{od_sum:,.0f}</b> (કુલ બાકી ₹{tot_due:,.0f})",
+        f"🟡 <b>આજે પાકતા બિલ:</b> {len(due_today)} બિલ",
+        f"🤝 <b>ચાલુ મેમો:</b> {len(mrows)} (જેમાંથી <b>{len(old_memos)}</b> મેમો 5+ દિવસથી બહાર!)",
+        f"🔧 <b>રિપેરિંગમાં બાકી:</b> {len(rep_rows)} જોબ • <b>{rep_ct:.2f} ct</b>",
+        f"🏭 <b>શૈલેષભાઈ ચૂકવવાના બાકી:</b> ₹{sh_bal:,.0f}",
+    ]
+    if gst_warn:
+        lines.append(gst_warn)
+    if exp_cases:
+        lines.append(f"🌍 <b>ચાલુ Export Case:</b> {len(exp_cases)} ({', '.join(c['country'] + ' Step ' + str(c['current_step']) for c in exp_cases[:3])})")
+    if overdue:
+        lines.append("━━━━━━━━━━━━━━━")
+        lines.append("<b>સૌથી જૂના ઓવરડ્યૂ બિલ (ટોપ 4):</b>")
+        for r in overdue[:4]:
+            lines.append(f"• <b>{r['customer_party']}</b> ({r['broker_name'] or 'Direct'}) | Due {_kw_fmt_date(r['due_date'])} → <b>₹{float(r['balance_amount'] or 0):,.0f}</b>")
+
+    return {
+        "ok": True, "kind": "query",
+        "summary_guj": f"☀️ શુભ સવાર દોસ્ત! આજે {len(overdue)} ઓવરડ્યૂ બિલ (₹{od_sum:,.0f}), {len(old_memos)} જૂના મેમો & {len(rep_rows)} રિપેરિંગ જોબ ધ્યાનમાં લેવાના છે!",
+        "query": {
+            "title": f"☀️ આજનું કામ & એલર્ટ ({_kw_fmt_date(today_iso)})",
+            "lines": lines,
+            "buttons": [
+                {"label": "📄 ઉઘરાણી PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=date"},
+                {"label": "📄 Memo PDF", "url": "/api/app4/report/pdf?section=memo"},
+                {"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"},
+            ],
+        },
+    }
+
+
+def _ai_repairing_query(raw_text: str, low_q: str):
+    if not any(w in low_q for w in ("repair", "repar", "રિપેર", "રિપેરીંગ")):
+        return None
+    if any(w in low_q for w in ("aapyu", "return", "jama kar")):
+        return None
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT rep_no, sent_date, lot_no, sent_pcs, sent_carats, return_carats, pending_carats, pending_pcs, repair_labour_amount, status FROM repairing_jobs ORDER BY sent_date DESC, id DESC").fetchall()]
+    conn.close()
+    open_r = [r for r in rows if (r.get("status") or "").lower() not in ("returned", "closed", "completed") and float(r.get("pending_carats") if r.get("pending_carats") is not None else (r.get("sent_carats") or 0)) > 0.01]
+    tot_sent = sum(float(r.get("sent_carats") or 0) for r in open_r)
+    tot_ret = sum(float(r.get("return_carats") or 0) for r in open_r)
+    tot_pend = sum(float(r.get("pending_carats") if r.get("pending_carats") is not None else (r.get("sent_carats") or 0)) for r in open_r)
+    tot_lab = sum(float(r.get("repair_labour_amount") or 0) for r in rows)
+    lines = [
+        f"📤 <b>ખુલ્લા જોબ:</b> {len(open_r)} (કુલ {len(rows)} જોબમાંથી)",
+        f"⚖️ <b>આપેલા:</b> {tot_sent:.2f} ct • <b>પાછા આવેલા:</b> {tot_ret:.2f} ct • <b>બાકી: {tot_pend:.2f} ct</b>",
+        f"💰 <b>કુલ રિપેરિંગ મજૂરી (બધા જોબ):</b> ₹{tot_lab:,.0f}",
+    ]
+    if open_r:
+        lines.append("━━━━━━━━━━━━━━━")
+        for r in open_r[:10]:
+            p_ct = float(r.get("pending_carats") if r.get("pending_carats") is not None else (r.get("sent_carats") or 0))
+            lines.append(f"• {r['rep_no']} | {_kw_fmt_date(r['sent_date'])} | {r['lot_no'] or '-'} → બાકી <b>{p_ct:.2f} ct</b> ({r.get('pending_pcs') or r.get('sent_pcs') or 0} pcs)")
+    else:
+        lines.append("🎉 અત્યારે કોઈ રિપેરિંગ બાકી નથી!")
+    return {
+        "ok": True, "kind": "query",
+        "summary_guj": f"રિપેરિંગમાં હાલ {len(open_r)} જોબમાં {tot_pend:.2f} ct બાકી છે!" if open_r else "રિપેરિંગમાં અત્યારે કંઈ જ બાકી નથી ✅",
+        "query": {"title": "🔧 રિપેરિંગ હિસાબ (Repairing Jobs)", "lines": lines, "buttons": []},
+    }
+
+
+def _ai_lot_lookup_query(raw_text: str, low_q: str):
+    import re as _re
+    m = _re.search(r"\b(lot[\s-]?\d+[a-z0-9]*)\b", raw_text, _re.I)
+    if not m:
+        return None
+    lot_raw = m.group(1).upper().replace(" ", "-")
+    lot_digits = _re.sub(r"[^0-9]", "", lot_raw)
+    conn = get_db()
+    cur = conn.cursor()
+    invs = [dict(r) for r in cur.execute("SELECT * FROM kv_inventory WHERE UPPER(COALESCE(lot_no,'')) LIKE ? OR UPPER(COALESCE(lot_no,'')) LIKE ?", (f"%{lot_raw}%", f"%{lot_digits}%")).fetchall()] if lot_digits else []
+    rlots = [dict(r) for r in cur.execute("SELECT * FROM rough_lots WHERE UPPER(COALESCE(lot_no,'')) LIKE ? OR UPPER(COALESCE(lot_no,'')) LIKE ?", (f"%{lot_raw}%", f"%{lot_digits}%")).fetchall()] if lot_digits else []
+    sales = [dict(r) for r in cur.execute("SELECT * FROM sales_records WHERE UPPER(COALESCE(lot_no,'')) LIKE ? OR UPPER(COALESCE(lot_no,'')) LIKE ?", (f"%{lot_raw}%", f"%{lot_digits}%")).fetchall()] if lot_digits else []
+    conn.close()
+    if not (invs or rlots or sales):
+        return {"ok": True, "kind": "query", "summary_guj": f"લોટ '{lot_raw}' ડેટાબેઝમાં મળ્યો નથી.", "query": {"title": f"🔎 {lot_raw}", "lines": ["કોઈ Purchase / Rough / Sell રેકોર્ડ નથી."], "buttons": []}}
+
+    lines = []
+    for r in rlots[:3]:
+        lines.append(f"🪨 <b>Rough (App 2):</b> {r['lot_no']} | {_kw_fmt_date(r['date'])} | {r['rough_carat']} ct rough → તૈયાર {r['actual_polish_carat']} ct ({r['actual_pcs']} pcs) | Status: {r['status']}")
+    for r in invs[:3]:
+        ct = float(r.get("polish_carat") or 0)
+        cost = float(r.get("total_cost") or 0)
+        rate = (cost / ct) if ct > 0 else 0
+        lines.append(f"🛒 <b>Purchase (App 4):</b> {r['lot_no']} | {r['party_name']} | {ct:.2f} ct ({r['total_pcs']} pcs) | કુલ ₹{cost:,.0f} | <b>પડતર ₹{rate:,.0f}/ct</b> | બાકી ₹{float(r.get('balance_amount') or 0):,.0f}")
+    for r in sales[:5]:
+        net = float(r.get("net_in_hand_amount") or r.get("grand_total") or 0)
+        lines.append(f"💰 <b>Sell:</b> {_kw_fmt_date(r['date'])} | {r['customer_party']} | {r['carats']} ct → ₹{net:,.0f} (બાકી ₹{float(r.get('balance_amount') or 0):,.0f})")
+    return {
+        "ok": True, "kind": "query",
+        "summary_guj": f"આ રહી {lot_raw} ની સંપૂર્ણ વિગત (Rough + પડતર + વેચાણ):",
+        "query": {"title": f"🔎 લોટ ડિટેઈલ — {lot_raw}", "lines": lines, "buttons": [{"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"}]},
+    }
+
+
+def _ai_profit_query(raw_text: str, low_q: str):
+    if not any(w in low_q for w in ("nafo", "nafa", "profit", "nuksan", "loss", "margin", "નફો", "નુકસાન", "માર્જિન")):
+        return None
+    s_iso, e_iso, lbl = _ai_parse_date_range(raw_text)
+    conn = get_db()
+    cur = conn.cursor()
+    # Build weighted avg purchase rate/ct + exact per-inventory rate/ct
+    invs = [dict(r) for r in cur.execute("SELECT id, lot_no, polish_carat, total_cost FROM kv_inventory").fetchall()]
+    inv_rate = {}
+    tot_inv_ct = 0.0
+    tot_inv_cost = 0.0
+    for r in invs:
+        ct = float(r.get("polish_carat") or 0)
+        cost = float(r.get("total_cost") or 0)
+        if ct > 0 and cost > 0:
+            inv_rate[r["id"]] = cost / ct
+            tot_inv_ct += ct
+            tot_inv_cost += cost
+    avg_cost_ct = (tot_inv_cost / tot_inv_ct) if tot_inv_ct > 0 else 0.0
+
+    wh = ["COALESCE(lot_type,'own_rough')!='job_work'", "COALESCE(sale_type,'')!='job_work_bill'"]
+    prms = []
+    if s_iso:
+        wh.append("COALESCE(date,'') >= ?")
+        prms.append(s_iso)
+    if e_iso:
+        wh.append("COALESCE(date,'') <= ?")
+        prms.append(e_iso)
+    sales = [dict(r) for r in cur.execute(f"SELECT date, customer_party, lot_no, inventory_id, carats, billed_carats, net_in_hand_amount, grand_total, profit_loss FROM sales_records WHERE {' AND '.join(wh)} ORDER BY date DESC", prms).fetchall()]
+    conn.close()
+
+    tot_rev = 0.0
+    tot_cost = 0.0
+    tot_ct = 0.0
+    per_sale = []
+    for r in sales:
+        ct = float(r.get("carats") or r.get("billed_carats") or 0)
+        rev = float(r.get("net_in_hand_amount") or r.get("grand_total") or 0)
+        rcost_ct = inv_rate.get(r.get("inventory_id"), avg_cost_ct)
+        est_cost = ct * rcost_ct
+        prof = rev - est_cost
+        tot_rev += rev
+        tot_cost += est_cost
+        tot_ct += ct
+        per_sale.append((prof, r, rev, est_cost))
+    net_prof = tot_rev - tot_cost
+    margin = (net_prof / tot_rev * 100.0) if tot_rev > 0 else 0.0
+    per_sale.sort(key=lambda x: x[0], reverse=True)
+    lines = [
+        f"💰 <b>કુલ વેચાણ (NET):</b> ₹{tot_rev:,.0f} ({len(sales)} બિલ • {tot_ct:.2f} ct)",
+        f"🛒 <b>અંદાજિત પડતર (Cost @ avg ₹{avg_cost_ct:,.0f}/ct):</b> ₹{tot_cost:,.0f}",
+        f"{'🟢' if net_prof >= 0 else '🔴'} <b>ચોખ્ખો અંદાજિત નફો: ₹{net_prof:,.0f}</b> ({margin:.1f}% માર્જિન)",
+    ]
+    if per_sale:
+        lines.append("━━━━━━━━━━━━━━━")
+        lines.append("<b>ટોપ 3 નફાવાળા બિલ:</b>")
+        for prof, r, rev, ec in per_sale[:3]:
+            lines.append(f"• {r['customer_party']} | {r['lot_no'] or '-'} ({r['carats']} ct) → <b>{'+' if prof>=0 else ''}₹{prof:,.0f}</b>")
+        if len(per_sale) > 3 and per_sale[-1][0] < 0:
+            lines.append("<b>ઓછું માર્જિન / નુકસાન:</b>")
+            for prof, r, rev, ec in per_sale[-2:]:
+                if prof < 0:
+                    lines.append(f"• ⚠️ {r['customer_party']} | {r['lot_no'] or '-'} → <b>₹{prof:,.0f}</b>")
+    return {
+        "ok": True, "kind": "query",
+        "summary_guj": f"{lbl} અંદાજિત ચોખ્ખો નફો: {'+' if net_prof>=0 else ''}₹{net_prof:,.0f} ({margin:.1f}% માર્જિન)!",
+        "query": {"title": f"📈 નફો-નુકસાન અંદાજ — {lbl}", "lines": lines, "buttons": [{"label": "📄 Sell PDF", "url": "/api/app4/report/pdf?section=sell&month=all"}]},
+    }
+
+
+def _ai_whatsapp_reminder_query(raw_text: str, low_q: str):
+    if not any(w in low_q for w in ("reminder", "whatsapp", "msg", "message", "mokal", "ફોલોઅપ", "રિમાઇન્ડર", "મેસેજ")):
+        return None
+    if any(w in low_q for w in ("canada", "dubai", "usa", "hong kong", "order", "export")):
+        return None
+    import urllib.parse as _up
+    conn = get_db()
+    # Find target party/broker using our existing exact entity matcher!
+    rows = [dict(r) for r in conn.execute("""
+        SELECT customer_party, broker_name, customer_mobile, broker_mobile, lot_no, carats, billed_carats, due_date, balance_amount
+        FROM sales_records
+        WHERE COALESCE(lot_type,'own_rough')!='job_work'
+          AND COALESCE(sale_type,'')!='job_work_bill'
+          AND COALESCE(balance_amount,0) > 1.0
+        ORDER BY COALESCE(due_date, date, '') ASC
+    """).fetchall()]
+    conn.close()
+    s_compact, q_toks = _ai_norm_query_tokens(raw_text)
+    target_rows = []
+    for r in rows:
+        cp = (r.get("customer_party") or "").strip()
+        bn = (r.get("broker_name") or "").strip()
+        if _ai_score_match(s_compact, q_toks, cp, ("dk", "d k") if "d k" in cp.lower() else ()) > 0 or (bn and bn != "-" and _ai_score_match(s_compact, q_toks, bn, ("savajibhai", "savjibhai", "savaji", "savji") if "savj" in bn.lower() else ()) > 0):
+            target_rows.append(r)
+    if not target_rows:
+        return None
+    first = target_rows[0]
+    disp = first.get("broker_name") if (first.get("broker_name") and first["broker_name"] != "-" and any(k in low_q for k in ("savj", "savaj", "lunghiya", "kishor", "rawal", "kalsari", "rajani", "anil nvs", "vipul", "shailesh m"))) else first["customer_party"]
+    tot_ct = sum(float(r.get("billed_carats") or r.get("carats") or 0) for r in target_rows)
+    parties_s = ", ".join(sorted({(r["customer_party"] or "").strip() for r in target_rows}))
+    is_kanpur = "kanpur" in parties_s.lower() or "amit" in parties_s.lower() and "verma" in parties_s.lower()
+    # STRICT USER RULE: Soft follow-up ONLY — ZERO rupee figures, Mo. 9712991507!
+    if is_kanpur:
+        msg = (
+            f"Namaste {disp} ji 🙏\n"
+            f"Jo {tot_ct:.2f} ct parcel ({parties_s}) ka kam tha uska kuch update hua hai kya?\n"
+            f"Jab free ho tab ek bar call kar lijiyega.\n"
+            f"— Kamlesh Dobariya (Krishnashray Jewels)\nMo. 9712991507"
+        )
+    else:
+        msg = (
+            f"જય શ્રી કૃષ્ણ {disp} 🙏\n"
+            f"જે {tot_ct:.2f} ct પાર્સલ ({parties_s}) નું કામ હતું એનું કંઈ થયું તો છે ને?\n"
+            f"ફ્રી થઈને મને એકવાર કોલ કરજો ને!\n"
+            f"— કમલેશ ડોબરીયા (Krishnashray Jewels)\nMo. 9712991507"
+        )
+    phone_raw = (first.get("broker_mobile") if disp == first.get("broker_name") else first.get("customer_mobile")) or ""
+    digits = "".join(ch for ch in str(phone_raw) if ch.isdigit())
+    if len(digits) == 10:
+        digits = "91" + digits
+    wa_url = f"https://wa.me/{digits}?text={_up.quote(msg)}" if digits else f"https://wa.me/?text={_up.quote(msg)}"
+    return {
+        "ok": True, "kind": "query",
+        "summary_guj": f"{disp} માટે સોફ્ટ ફોલોઅપ WhatsApp મેસેજ રેડી છે (રકમ વગર, Mo. 9712991507)!",
+        "query": {
+            "title": f"📲 WhatsApp Reminder — {disp} ({tot_ct:.2f} ct)",
+            "lines": [line for line in msg.split("\n")],
+            "buttons": [{"label": "📲 WhatsApp પર મોકલો", "url": wa_url}],
+        },
+    }
+
+
+def _ai_try_parse_rule55_challan(raw_text: str, low_q: str, today_s: str):
+    if not any(w in low_q for w in ("challan", "rule 55", "rule55", "ચલણ")):
+        return None
+    import re as _re
+    ct_m = _re.search(r"(\d+(?:\.\d+)?)\s*(?:ct|carat|carats|કેરેટ)", low_q)
+    carats = float(ct_m.group(1)) if ct_m else 0.0
+    rt_m = _re.search(r"(?:@|bhav|rate)\s*(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?)", low_q)
+    if not rt_m:
+        rt_m = _re.search(r"(\d{3,6})\s*(?:na\s*bhav|bhav|rate)", low_q)
+    rate = float(rt_m.group(1)) if rt_m else 0.0
+    is_cvd = any(w in low_q for w in ("cvd", "hpht", "lab"))
+    dest = ""
+    for city in ("delhi", "pune", "mumbai", "ahmedabad", "surat", "jaipur", "hyderabad", "kolkata", "bangalore"):
+        if city in low_q:
+            dest = city.title()
+            break
+    # Try matching known party KYC
+    party = ""
+    b_gstin = ""
+    b_addr = ""
+    c2 = get_db()
+    for prow in c2.execute("SELECT name, gstin, address FROM parties").fetchall():
+        nm = (prow[0] or "").strip()
+        if nm and nm.lower() in low_q:
+            party = nm
+            b_gstin = (prow[1] or "").strip()
+            b_addr = (prow[2] or "").strip()
+            break
+    c2.close()
+    return {
+        "ok": True,
+        "kind": "rule55_challan",
+        "summary_guj": "📦 Rule 55 Delivery Challan / Jangad Memo બનાવવા તૈયાર છે — વિગત ચેક કરીને 1-ક્લિકમાં PDF મેળવો!",
+        "challan": {
+            "date": today_s,
+            "buyer_name": party,
+            "buyer_address": b_addr,
+            "buyer_gstin": b_gstin,
+            "destination": dest,
+            "dispatched_through": "",
+            "carats": carats,
+            "rate": rate,
+            "hsn": "7104 91 00" if is_cvd else "7102 39 00",
+            "desc": "CVD / HPHT LAB GROWN POLISHED DIAMONDS" if is_cvd else "NATURAL ROUND POLISHED DIAMONDS",
+            "payment_terms": "Sent on Approval / Viewing (Sale or Return Basis)",
+        },
+    }
+
 

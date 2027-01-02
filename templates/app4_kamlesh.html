@@ -5269,7 +5269,10 @@
           <h3 class="text-sm sm:text-base font-black text-white truncate">🤖 AI એન્ટ્રી બોક્સ (ફોટો &amp; દેશી ભાષા)</h3>
           <p class="text-[10px] text-violet-300">ચિઠ્ઠી/રસીદનો ફોટો અપલોડ કરો અથવા દેશી ભાષામાં લખો — ચેક કરીને 1-ક્લિકમાં સેવ!</p>
         </div>
-        <button type="button" onclick="closeModal('modalAiChat4')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold">✕ બંધ</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="aiClearChatHist()" title="ચેટ સાફ કરો" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">🗑</button>
+          <button type="button" onclick="closeModal('modalAiChat4')" class="px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold">✕ બંધ</button>
+        </div>
       </div>
 
       <!-- Chat Feed -->
@@ -5278,6 +5281,9 @@
           <div class="font-bold text-violet-300">જય શ્રી કૃષ્ણ કમલેશભાઈ! 🙏</div>
           <div>તમે અહીં <b>ચિઠ્ઠી/પાર્સલ/બિલ/KYC નો ફોટો</b> અપલોડ કરો અથવા સાદી દેશી ભાષામાં લખો — હું તરત ઓળખીને પ્રિવ્યૂ બનાવી દઈશ, તમે <b>✅ હા, સેવ કરો</b> દબાવશો ત્યારે જ એન્ટ્રી પડશે!</div>
           <div class="flex flex-wrap gap-1.5 pt-1">
+            <button type="button" onclick="aiFillExample('aaj nu kaam shu che?')" class="px-2 py-1 rounded-lg bg-amber-950/80 border border-amber-400/60 text-amber-200 text-[10px] font-bold">☀️ આજનું કામ</button>
+            <button type="button" onclick="aiFillExample('repairing ma ketlo mal baki che?')" class="px-2 py-1 rounded-lg bg-orange-950/80 border border-orange-400/60 text-orange-200 text-[10px] font-bold">🔧 રિપેરિંગ</button>
+            <button type="button" onclick="aiFillExample('december ma ketlo nafo thayo?')" class="px-2 py-1 rounded-lg bg-emerald-950/80 border border-emerald-400/60 text-emerald-200 text-[10px] font-bold">📈 નફો</button>
             <button type="button" onclick="aiFillExample('10 carat no order aavyo che canada vali party no')" class="px-2 py-1 rounded-lg bg-indigo-950/80 border border-indigo-400/60 text-indigo-200 text-[10px] font-bold">🌍 Canada Export CA</button>
             <button type="button" onclick="aiFillExample('saved docs batav')" class="px-2 py-1 rounded-lg bg-fuchsia-950/70 border border-fuchsia-400/50 text-fuchsia-200 text-[10px] font-bold">🗂️ મારા ડોક્યુમેન્ટ્સ</button>
             <button type="button" onclick="aiFillExample('shaileshbhai ne rough vala ne ketala chukavana che?')" class="px-2 py-1 rounded-lg bg-teal-950/70 border border-teal-500/50 text-teal-200 text-[10px] font-bold">🏭 શૈલેષ બાકી?</button>
@@ -5307,7 +5313,8 @@
           📷
           <input type="file" id="aiPhotoInput" accept="image/*,.pdf" onchange="aiOnPhotoPick(event)" class="hidden">
         </label>
-        <input type="text" id="aiTextInput" placeholder="દેશી ભાષામાં લખો... (દા.ત. rameshbhai 2 ct 18000 vechyu)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 focus:border-violet-400 rounded-xl px-3 py-2.5 text-xs text-white outline-none">
+        <button type="button" id="aiMicBtn" onclick="aiToggleVoice()" class="shrink-0 px-2.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs font-bold" title="બોલીને લખો (Gujarati / Hindi Voice)">🎙️</button>
+        <input type="text" id="aiTextInput" placeholder="બોલો અથવા દેશી ભાષામાં લખો..." class="flex-1 min-w-0 bg-slate-900 border border-slate-700 focus:border-violet-400 rounded-xl px-3 py-2.5 text-xs text-white outline-none">
         <button type="submit" id="aiSendBtn" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 text-white text-xs font-black shadow">🚀 સમજો</button>
       </form>
     </div>
@@ -5316,9 +5323,83 @@
   <script>
     let _aiPickedFile = null;
     let _aiCardSeq = 0;
+    let _aiVoiceRec = null;
+    let _aiHistLoaded = false;
+    const _AI_HIST_KEY = 'kj_ai_chat_hist_v1';
+
+    function _aiSaveHist() {
+      try {
+        const feed = document.getElementById('aiChatFeed4');
+        if (!feed) return;
+        const nodes = Array.from(feed.children).slice(1); // skip welcome card
+        const keep = nodes.slice(-20).map(n => n.outerHTML);
+        localStorage.setItem(_AI_HIST_KEY, JSON.stringify(keep));
+      } catch (e) {}
+    }
+    function _aiLoadHist() {
+      if (_aiHistLoaded) return;
+      _aiHistLoaded = true;
+      try {
+        const feed = document.getElementById('aiChatFeed4');
+        const arr = JSON.parse(localStorage.getItem(_AI_HIST_KEY) || '[]');
+        if (Array.isArray(arr) && arr.length) {
+          arr.forEach(h => {
+            const d = document.createElement('div');
+            d.innerHTML = h;
+            if (d.firstElementChild) feed.appendChild(d.firstElementChild);
+          });
+          setTimeout(_aiScrollBottom, 50);
+        }
+      } catch (e) {}
+    }
+    function aiClearChatHist() {
+      try { localStorage.removeItem(_AI_HIST_KEY); } catch (e) {}
+      const feed = document.getElementById('aiChatFeed4');
+      if (feed) {
+        while (feed.children.length > 1) feed.removeChild(feed.lastChild);
+      }
+    }
+    function aiToggleVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('aiMicBtn');
+      const inp = document.getElementById('aiTextInput');
+      if (!SR) {
+        alert('તમારા બ્રાઉઝરમાં Voice Typing સપોર્ટ નથી. Google Chrome વાપરો!');
+        return;
+      }
+      if (_aiVoiceRec) {
+        try { _aiVoiceRec.stop(); } catch (e) {}
+        _aiVoiceRec = null;
+        if (btn) btn.classList.remove('bg-rose-700', 'text-white', 'animate-pulse');
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'gu-IN';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      _aiVoiceRec = rec;
+      if (btn) btn.classList.add('bg-rose-700', 'text-white', 'animate-pulse');
+      rec.onresult = (ev) => {
+        const heard = (ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '';
+        if (heard && inp) {
+          inp.value = (inp.value ? inp.value + ' ' : '') + heard;
+          inp.focus();
+        }
+      };
+      rec.onerror = () => {
+        if (btn) btn.classList.remove('bg-rose-700', 'text-white', 'animate-pulse');
+        _aiVoiceRec = null;
+      };
+      rec.onend = () => {
+        if (btn) btn.classList.remove('bg-rose-700', 'text-white', 'animate-pulse');
+        _aiVoiceRec = null;
+      };
+      try { rec.start(); } catch (e) { _aiVoiceRec = null; }
+    }
 
     function openAiChatModal4() {
       document.getElementById('modalAiChat4').classList.remove('hidden');
+      _aiLoadHist();
       setTimeout(() => { const el = document.getElementById('aiTextInput'); if (el) el.focus(); }, 80);
     }
     function aiFillExample(txt) {
@@ -5405,17 +5486,26 @@
         }
         if (d.kind === 'query' && d.query) {
           _aiAppendQueryCard(d.query, d.summary_guj);
+          _aiSaveHist();
           return;
         }
         if (d.kind === 'doc_save' && d.doc) {
           _aiAppendDocSaveCard(d.doc, d.summary_guj);
+          _aiSaveHist();
+          return;
+        }
+        if (d.kind === 'rule55_challan' && d.challan) {
+          _aiAppendRule55Card(d.challan, d.summary_guj);
+          _aiSaveHist();
           return;
         }
         if (d.kind === 'export_wizard' && d.export_case) {
           _aiAppendExportWizardCard(d.export_case, d.summary_guj, d.readiness || {}, d.history || []);
+          _aiSaveHist();
           return;
         }
         _aiAppendConfirmCard(d.entry, d.summary_guj, d.model);
+        _aiSaveHist();
       } catch (err) {
         loadB.textContent = (err.name === 'AbortError')
           ? '⚠️ AI જવાબ મોડો પડ્યો (22 સેકન્ડ). ફરી એકવાર મોકલો!'
@@ -5441,6 +5531,90 @@
       `;
       document.getElementById('aiChatFeed4').appendChild(wrap);
       _aiScrollBottom();
+    }
+
+    function _aiAppendRule55Card(ch, summary) {
+      const id = 'air55_' + (++_aiCardSeq);
+      const wrap = document.createElement('div');
+      wrap.id = id;
+      wrap.className = 'bg-slate-950 border border-teal-500/60 rounded-2xl p-3 space-y-2.5 shadow-lg';
+      wrap.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-bold text-teal-300 text-xs">📦 ${escHtml(summary || 'Rule 55 Delivery Challan')}</div>
+            <div class="text-[9.5px] text-slate-400">E-Way Bill Exempt (CGST Rule 138(14)) • Stamp + Blue Sign સાથે PDF બનશે!</div>
+          </div>
+          <button type="button" onclick="document.getElementById('${id}').remove()" class="text-slate-400 hover:text-rose-300 text-xs font-bold">✕</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
+          <div class="col-span-2"><label class="text-slate-400 block text-[9.5px]">પાર્ટી / બ્રોકર નામ</label><input data-f="buyer_name" value="${escHtml(ch.buyer_name||'')}" placeholder="Party Name" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">તારીખ</label><input data-f="date" type="date" value="${escHtml(ch.date||'')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+          <div class="col-span-2"><label class="text-slate-400 block text-[9.5px]">Address</label><input data-f="buyer_address" value="${escHtml(ch.buyer_address||'')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">શહેર (Destination)</label><input data-f="destination" value="${escHtml(ch.destination||'')}" placeholder="Delhi / Pune" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">કેરેટ (ct)</label><input data-f="carats" type="number" step="0.01" value="${ch.carats||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">ભાવ / ct (₹)</label><input data-f="rate" type="number" step="0.01" value="${ch.rate||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">આંગડિયા / દલાલ</label><input data-f="dispatched_through" value="${escHtml(ch.dispatched_through||'')}" placeholder="P M Angadiya" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+          <input data-f="hsn" type="hidden" value="${escHtml(ch.hsn||'7102 39 00')}">
+          <input data-f="desc" type="hidden" value="${escHtml(ch.desc||'NATURAL ROUND POLISHED DIAMONDS')}">
+          <input data-f="buyer_gstin" type="hidden" value="${escHtml(ch.buyer_gstin||'')}">
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="aiCreateRule55Challan('${id}')" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 text-white font-black text-xs shadow">📦 Rule 55 Challan PDF બનાવો!</button>
+          <button type="button" onclick="document.getElementById('${id}').remove()" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">રદ</button>
+        </div>
+        <div data-msg class="text-[11px]"></div>
+      `;
+      document.getElementById('aiChatFeed4').appendChild(wrap);
+      _aiScrollBottom();
+    }
+
+    async function aiCreateRule55Challan(cardId) {
+      const box = document.getElementById(cardId);
+      if (!box) return;
+      const g = (f) => { const el = box.querySelector(`[data-f="${f}"]`); return el ? el.value : ''; };
+      const msgEl = box.querySelector('[data-msg]');
+      const ct = parseFloat(g('carats')) || 0;
+      const rt = parseFloat(g('rate')) || 0;
+      if (!g('buyer_name').trim() || ct <= 0) {
+        msgEl.innerHTML = '<span class="text-rose-400">⚠️ પાર્ટીનું નામ અને કેરેટ જરૂરી છે!</span>';
+        return;
+      }
+      const amt = Math.round(ct * rt * 100) / 100;
+      msgEl.innerHTML = '<span class="text-amber-300">⏳ Rule 55 Challan PDF બની રહ્યું છે...</span>';
+      try {
+        const res = await fetch('/api/app5/invoices', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({
+            invoice_type: 'challan', bill_direction: 'sell', invoice_no: '',
+            invoice_date: g('date') || new Date().toISOString().split('T')[0], copy_type: 'consignee',
+            buyer_name: g('buyer_name').trim(), buyer_address: g('buyer_address').trim(),
+            buyer_gstin: g('buyer_gstin').trim(), buyer_state: g('destination').trim(),
+            destination: g('destination').trim(), dispatched_through: g('dispatched_through').trim(),
+            payment_terms: 'Sent on Approval / Viewing (Sale or Return Basis)',
+            currency: 'INR', exchange_rate: 1.0, cgst_pct: 0, sgst_pct: 0, igst_pct: 0,
+            items: [{desc: g('desc'), hsn: g('hsn'), qty: 0, carats: ct, rate: rt, per: 'CTS', less_pct: 0, amount: amt}],
+            notes: 'Created via App 4 AI Entry Box', user_name: 'Kamlesh Dobariya',
+          }),
+        });
+        const d = await res.json();
+        if (!res.ok) { msgEl.innerHTML = `<span class="text-rose-400">⚠️ ${escHtml(d.detail || 'Error')}</span>`; return; }
+        const inv = d.invoice || d || {};
+        const pdfUrl = `/api/app5/invoices/${inv.id}/print`;
+        const waUrl = 'https://wa.me/?text=' + encodeURIComponent(`*KRISHNASHRAY JEWELS — RULE 55 CHALLAN*\nNo: ${inv.invoice_no || ''}\nParty: ${inv.buyer_name || ''}\nWeight: ${ct} ct\n\n📄 PDF:\n${window.location.origin}${pdfUrl}`);
+        box.className = 'bg-teal-950/40 border border-teal-500/60 rounded-2xl p-3 space-y-2 shadow-lg';
+        box.innerHTML = `
+          <div class="text-teal-300 font-black text-xs">✅ Rule 55 Challan #${escHtml(inv.invoice_no || '')} તૈયાર છે!</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="${pdfUrl}" target="_blank" class="flex-1 text-center py-2 px-3 rounded-xl bg-teal-600 text-white font-bold text-xs">📄 PDF ખોલો / Print</a>
+            <a href="${waUrl}" target="_blank" class="flex-1 text-center py-2 px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs">📲 WhatsApp Share</a>
+          </div>
+          <iframe src="${pdfUrl}" class="w-full h-56 rounded-xl border border-slate-700 bg-white"></iframe>
+        `;
+        _aiSaveHist();
+        _aiScrollBottom();
+      } catch (err) {
+        msgEl.innerHTML = `<span class="text-rose-400">⚠️ ${escHtml(err.message)}</span>`;
+      }
     }
 
     function _aiAppendDocSaveCard(doc, summary) {
