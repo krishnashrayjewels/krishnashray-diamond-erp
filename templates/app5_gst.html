@@ -1073,8 +1073,25 @@ async function syncDriveBillsNow(){
     if(d.status === "no_credentials"){
       log.innerHTML = "⚠️ સર્વર પર Google Drive કી સેટ નથી.";
     } else if(d.status === "ok"){
-      log.innerHTML = "✅ <b>Drive Sync પૂર્ણ!</b> કુલ ફાઈલો: " + (d.checked||0) + " • નવા સેવ થયેલા બિલ: <b>" + (d.new_count||0) + "</b>";
+      let html = "✅ <b>Drive Sync પૂર્ણ!</b> કુલ ફાઈલો: " + (d.checked||0) + " • નવા સેવ થયેલા બિલ: <b>" + (d.new_count||0) + "</b>";
+      if(Array.isArray(d.results) && d.results.length){
+        html += "<div style='margin-top:6px;font-size:11.5px;line-height:1.5;border-top:1px solid #334155;padding-top:5px'>";
+        d.results.forEach(x=>{
+          const ico = x.status==="saved" ? "✅" : (x.status==="skipped" ? "⏭️" : (x.status==="not_a_bill" ? "🚫" : "❌"));
+          const info = x.status==="saved" ? ("Saved #" + (x.invoice_no||"") + " (" + (x.bill_direction||"") + ")")
+                     : x.status==="skipped" ? ("Duplicate skipped — #" + (x.invoice_no||"") + " પહેલેથી છે")
+                     : x.status==="not_a_bill" ? "AI એ આને બિલ નથી માન્યું (not_a_bill)"
+                     : (x.error || x.status);
+          html += "<div>" + ico + " <b>" + (x.file||"file") + "</b> → " + info + "</div>";
+        });
+        html += "</div>";
+      } else if((d.checked||0) > 0 && (d.new_count||0) === 0){
+        html += "<div style='margin-top:4px;font-size:11px;color:#94a3b8'>ℹ️ આ ફોલ્ડરમાં મળેલી બધી ફાઈલો પહેલેથી ચેક થઈ ગઈ છે (જો નવું બિલ અહીં ન હોય તો સાચા <b>Diamond Bills</b> ફોલ્ડરમાં મૂક્યું છે કે નહીં તે ચેક કરો!).</div>";
+      }
+      log.innerHTML = html;
       loadSaved(); prefillInvoiceNo();
+    } else if(d.status === "error"){
+      log.innerHTML = "❌ Drive Sync એરર: " + (d.error||"unknown");
     } else {
       log.innerHTML = "ℹ️ Drive Sync status: " + (d.status||"done");
     }
