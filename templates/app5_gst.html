@@ -339,7 +339,7 @@ function handleSigUpload(ev, kind){
 
 async function loadCompany(){
   const r = await fetch("/api/app5/company"); COMPANY = await r.json();
-  const fields = ["company_name","address","gstin","state_name","state_code","phone","email","iec","lut_no","lut_date","ad_code","ad_port","rcmc_no","bank_name","account_no","ifsc","branch","pan","declaration"];
+  const fields = ["company_name","address","gstin","state_name","state_code","phone","email","iec","lut_no","lut_date","ad_code","ad_port","rcmc_no","upi_id","bank_name","account_no","ifsc","branch","pan","declaration"];
   let h = "";
   fields.forEach(f=>{
     h += '<div class="f"><label>'+f.replace(/_/g," ")+'</label><input id="co_'+f+'" value="'+(COMPANY[f]||"")+'"></div>';
@@ -348,7 +348,7 @@ async function loadCompany(){
 }
 
 async function saveCompany(){
-  const fields = ["company_name","address","gstin","state_name","state_code","phone","email","iec","lut_no","lut_date","ad_code","ad_port","rcmc_no","bank_name","account_no","ifsc","branch","pan","declaration"];
+  const fields = ["company_name","address","gstin","state_name","state_code","phone","email","iec","lut_no","lut_date","ad_code","ad_port","rcmc_no","upi_id","bank_name","account_no","ifsc","branch","pan","declaration"];
   const body = {};
   fields.forEach(f=>{body[f] = F("co_"+f).value});
   if(PENDING_SIG !== null) body.signature_data = PENDING_SIG;

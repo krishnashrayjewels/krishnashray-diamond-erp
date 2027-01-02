@@ -5307,6 +5307,7 @@ APP5_DEFAULT_COMPANY = {
     "ad_code": "",
     "ad_port": "",
     "rcmc_no": "",
+    "upi_id": "",
     "bank_name": "BANK OF BARODA",
     "account_no": "07850200000363",
     "ifsc": "BARB0JALALP",
@@ -5373,6 +5374,8 @@ def _app5_ensure_tables():
             cur.execute("ALTER TABLE app5_company ADD COLUMN ad_port TEXT DEFAULT ''")
         if "rcmc_no" not in ccols:
             cur.execute("ALTER TABLE app5_company ADD COLUMN rcmc_no TEXT DEFAULT ''")
+        if "upi_id" not in ccols:
+            cur.execute("ALTER TABLE app5_company ADD COLUMN upi_id TEXT DEFAULT ''")
     except Exception:
         pass
     cur.execute('''CREATE TABLE IF NOT EXISTS app5_drive_synced (
@@ -5898,7 +5901,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
                          % (tax_rows, tax_words))
         is_purchase = ((inv.get("bill_direction") or "sell").strip().lower() == "purchase")
         notes_low = (inv.get("notes") or "").lower()
-        is_imported = ("imported from drive" in notes_low) or ("imported from upload" in notes_low)
+        is_imported = ("imported from drive" in notes_low) or ("imported from upload" in notes_low) or ("auto-imported" in notes_low) or bool((inv.get("original_file_id") or "").strip())
         if is_purchase:
             doc_title_eff = "PURCHASE INVOICE (INWARD BILL)"
             top_name = inv.get("buyer_name") or "Supplier"
@@ -5935,6 +5938,51 @@ th { background: #efefef; text-align: center; font-size: 11px; }
                 "<b>Company's Bank Details</b><br>Bank Name : %s<br>A/c No. : %s<br>Branch &amp; IFSC Code : %s<br>Branch : %s"
                 % (company["bank_name"], company["account_no"], company["ifsc"], company.get("branch") or "")
             )
+            _upi_vpa = (company.get("upi_id") or "").strip()
+            qr_script_html = ""
+            if (not is_imported) and t == "gst" and _upi_vpa and "@" in _upi_vpa and grand > 0 and cur == "INR":
+                import urllib.parse as _upq
+                _inv_lbl = (inv.get("invoice_no") or "").strip()
+                _upi_uri = (
+                    "upi://pay?pa=%s&pn=%s&am=%.2f&cu=INR&tn=%s"
+                    % (_upq.quote(_upi_vpa, safe="@._-"), _upq.quote(company["company_name"]), grand, _upq.quote("Bill " + _inv_lbl))
+                )
+                _lim_note = "<div style='font-size:8px;color:#b45309;margin-top:1px'>UPI limit ₹1L • NEFT/RTGS for higher</div>" if grand > 100000 else ""
+                bank_block_html = (
+                    "<div style='display:flex;gap:10px;align-items:center;justify-content:space-between'>"
+                    "<div>%s</div>"
+                    "<div style='text-align:center;border:1px solid #cbd5e1;border-radius:4px;padding:3px 4px;background:#fff;flex:0 0 auto'>"
+                    "<div id='upiQrBox' data-uri='%s' style='width:74px;height:74px;margin:0 auto'></div>"
+                    "<div style='font-size:8.5px;font-weight:bold;color:#0f2942;margin-top:2px'>Scan &amp; Pay &#8377;%s</div>%s"
+                    "</div></div>"
+                    % (bank_block_html, _upi_uri.replace("'", "%27"), _app5_inr(grand), _lim_note)
+                )
+                qr_script_html = (
+                    "<script src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'></script>"
+                    "<script>(function(){try{var el=document.getElementById('upiQrBox');if(el&&window.QRCode){"
+                    "new QRCode(el,{text:el.getAttribute('data-uri'),width:74,height:74,correctLevel:QRCode.CorrectLevel.M});"
+                    "}}catch(e){}})();</script>"
+                )
+            else:
+                qr_script_html = ""
+            # Extra legal lines strictly for our own new GST invoices (never old Drive originals or supplier bills!)
+            _terms_extra = ""
+            if (not is_imported) and t == "gst":
+                _hsns_l = [(x.get("hsn") or "").replace(" ", "") for x in items]
+                _is_jw_b = any(h.startswith("9988") for h in _hsns_l)
+                _is_lab_b = any(h.startswith("7104") for h in _hsns_l)
+                if not _is_jw_b:
+                    _terms_extra += (
+                        "<br>4. No E-Way Bill is required as the goods are exempted under Sr. No. 4/5 of Annexure to Rule 138(14) of CGST Rules, 2017."
+                    )
+                    if _is_lab_b:
+                        _terms_extra += (
+                            "<br>5. The diamonds herein invoiced are 100% laboratory-grown (CVD/HPHT) diamonds manufactured/polished in India."
+                        )
+                    else:
+                        _terms_extra += (
+                            "<br>5. The diamonds herein invoiced are exclusively of natural origin, conflict-free (WDC), based on personal knowledge and/or written guarantees provided by the supplier (WFDB guidelines)."
+                        )
             if is_imported:
                 sig_cell_html = (
                     "<div style='margin-top:16px;padding:10px;border:1px dashed #64748b;display:inline-block;text-align:center;font-size:10px;color:#475569'>"
@@ -5966,7 +6014,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
 %s
 <table class='nb'><tr>
 <td style='width:55%%'>%s
-<div style='margin-top:5px'><b>Declaration</b><br>%s</div><div style='margin-top:5px' class='small'><b>Terms:</b><br>1. Payment to be made as per agreed terms. Kindly report any discrepancy in this bill within 7 days of receipt.<br>2. Goods once sold will be taken back only with our prior written consent.<br>3. All transactions are subject to Navsari (Gujarat) jurisdiction.</div></td>
+<div style='margin-top:5px'><b>Declaration</b><br>%s</div><div style='margin-top:5px' class='small'><b>Terms:</b><br>1. Payment to be made as per agreed terms. Kindly report any discrepancy in this bill within 7 days of receipt.<br>2. Goods once sold will be taken back only with our prior written consent.<br>3. All transactions are subject to Navsari (Gujarat) jurisdiction.%s</div></td>
 <td style='width:45%%' class='r'>%s</td>
 </tr></table>
 """ % (doc_title_eff, ("" if (is_purchase or is_imported) else _app5_logo_img(54)), top_name, top_addr, top_contact_html, btm_block_html,
@@ -5976,7 +6024,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
             inv.get("other_refs") or "",
             rows_html, words, tax_block,
             bank_block_html,
-            inv.get("notes") or company.get("declaration") or "", sig_cell_html)
+            inv.get("notes") or company.get("declaration") or "", ("" if is_purchase else _terms_extra), sig_cell_html)
         body = body.replace("<th>Amount</th>", "<th>Amount" + show_cur + "</th>", 1)
         if not (inv.get("buyer_gstin") or "").strip():
             body = body.replace("GSTIN/UIN : <b></b><br>", "")
@@ -5984,7 +6032,7 @@ th { background: #efefef; text-align: center; font-size: 11px; }
         proforma_note = ""
         if t == "proforma":
             proforma_note = "<div class='c' style='margin-top:4px'>This is a PROFORMA INVOICE and not a tax invoice. Prices valid as per quoted terms.</div>"
-        html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>%s %s</title><style>%s</style></head><body><div class='toolbar'><button onclick='window.print()'>Print</button> <button onclick='downloadPdf()'>Download PDF</button></div><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script><script>function downloadPdf(){try{var el=document.querySelector('.doc');var name=(document.title||'Invoice').replace(/[^\w\-]+/g,'-')+'.pdf';html2pdf().set({margin:[0,10,0,10],filename:name,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(el).save();}catch(e){alert('PDF download nahi hua. Print button dabao aur destination me Save as PDF chuno.');}}</script><div class='doc'>%s%s</div></body></html>" % (title, inv.get("invoice_no") or "", css, body, proforma_note)
+        html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>%s %s</title><style>%s</style></head><body><div class='toolbar'><button onclick='window.print()'>Print</button> <button onclick='downloadPdf()'>Download PDF</button></div><script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script><script>function downloadPdf(){try{var el=document.querySelector('.doc');var name=(document.title||'Invoice').replace(/[^\w\-]+/g,'-')+'.pdf';html2pdf().set({margin:[0,10,0,10],filename:name,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(el).save();}catch(e){alert('PDF download nahi hua. Print button dabao aur destination me Save as PDF chuno.');}}</script><div class='doc'>%s%s</div>%s</body></html>" % (title, inv.get("invoice_no") or "", css, body, proforma_note, ("" if is_purchase else qr_script_html))
         return html
 
     # export / packing
@@ -6112,6 +6160,7 @@ class App5CompanyUpdate(BaseModel):
     ad_code: Optional[str] = None
     ad_port: Optional[str] = None
     rcmc_no: Optional[str] = None
+    upi_id: Optional[str] = None
     bank_name: Optional[str] = None
     account_no: Optional[str] = None
     ifsc: Optional[str] = None
