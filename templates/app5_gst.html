@@ -108,6 +108,11 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
   <div id="challanHelpBar" class="hidden" style="margin-bottom:10px;padding:9px 12px;background:rgba(15,118,110,0.22);border:1px solid #14b8a6;border-radius:8px;font-size:12px;line-height:1.5;color:#ccfbf1">
     ✅ <b>100% Legal Rule 55 Delivery Challan / Jangad Memo:</b> Natural (`HSN 7102`) અને CVD (`HSN 7104`) હીરા <b>CGST Rule 138(14)</b> મુજબ આખા દેશમાં (દિલ્હી/પુણે/અમદાવાદ) <b>E-Way Bill માંથી Exempt</b> છે. પાર્સલ સાથે આંગડિયામાં <b>Duplicate Copy (પ્રિન્ટ)</b> મૂકો અને પાર્ટીને <b>WhatsApp PDF</b> મોકલી દો!
   </div>
+  <div id="exportHelpBar" class="hidden" style="margin-bottom:10px;padding:10px 12px;background:rgba(30,58,138,0.28);border:1px solid #38bdf8;border-radius:8px;font-size:12px;line-height:1.55;color:#e0f2fe">
+    🌍 <b>Complete Export Docs Guide (Accountant વગર પણ આખું કામ રેડી!):</b><br>
+    ✅ <b>App 5 ઓટો બનાવે છે:</b> Export Invoice • Packing List • Proforma Invoice • <b>📦 Export Kit (SLI + Non-Conflict/Origin Decl. + FEMA/Value Decl. + CHA/Bank Cover Letter — સ્ટેમ્પ &amp; બ્લૂ સાઇન સાથે!)</b> — નીચે <i>Saved Documents</i> માં <b>📦 Export Kit</b> બટન દબાવો!<br>
+    🏛️ <b>CHA / Airline / Bank પાછા મોકલે છે (કાયદેસર રીતે બહારથી જ બને):</b> Shipping Bill (ICEGATE) • Airway Bill (AWB) • e-BRC / FIRC. *(Rough <code>7102 31 00</code> હોય તો GJEPC નો KPC.)*
+  </div>
 
   <div class="grid">
     <div class="f" style="grid-column:1/-1"><label>Mal Type (HSN + GST auto aayega)</label>
@@ -389,6 +394,7 @@ function setDoc(t){
   document.querySelectorAll(".expf").forEach(e=>e.classList.toggle("hidden",!exp));
   document.querySelectorAll(".gstf").forEach(e=>e.classList.toggle("hidden",exp));
   if(F("challanHelpBar")) F("challanHelpBar").classList.toggle("hidden", !ch);
+  if(F("exportHelpBar")) F("exportHelpBar").classList.toggle("hidden", !(t==="export"||t==="packing"||t==="proforma"));
   if(ch){
     F("cgstPct").value = "0"; F("sgstPct").value = "0"; F("igstPct").value = "0";
     if(F("copyType")) F("copyType").value = "consignee";
@@ -748,6 +754,7 @@ async function loadSaved(){
     h += "<tr"+rowStyle+"><td>"+v.id+"</td><td style='white-space:nowrap'>"+typeBadge+"</td><td><b style='color:"+noColor+"'>"+v.invoice_no+"</b></td><td>"+fmtD(v.invoice_date)+"</td><td style='"+(isPur?"color:#f3e8ff;font-weight:700;":"")+"'>"+
       (v.buyer_name||v.consignee_name||"")+"</td><td style='"+(isPur?"color:#e9d5ff;font-weight:700;":"")+"'>"+grand+"</td><td style='white-space:nowrap'>"+
       "<button type='button' onclick='openSavedDoc("+v.id+")' style='padding:4px 10px;margin-right:5px;background:#0ea5e9;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>Open</button>"+
+      ((v.invoice_type==="export"||v.invoice_type==="packing"||v.invoice_type==="proforma") ? "<a target='_blank' href='/api/app5/invoices/"+v.id+"/export_kit' style='padding:4px 8px;margin-right:5px;background:#6d28d9;color:#fff;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;display:inline-block' title='SLI + Non-Conflict/Origin Decl. + FEMA Decl. + CHA Cover Letter PDF'>📦 Export Kit</a>" : "")+
       "<button type='button' onclick='shareSavedDocWa("+v.id+")' style='padding:4px 8px;margin-right:5px;background:#16a34a;color:#fff;border:0;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer'>📲 WA</button>"+
       retBtn+
       (isCh ? "<a target='_blank' href='/api/app5/invoices/"+v.id+"/print?all_copies=1' style='margin-right:6px;color:#5eead4;font-size:11px;font-weight:700'>3 Copies</a>" : "")+

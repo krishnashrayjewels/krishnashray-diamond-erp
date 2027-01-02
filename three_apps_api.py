@@ -11190,3 +11190,236 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         else f"મેં આને {type_guj} તરીકે સમજ્યું છે — નીચેની વિગત ચેક કરી '✅ હા, સેવ કરો' દબાવો!"
     )
     return {"ok": True, "model": used_model, "summary_guj": summary, "entry": entry, "note": ("Offline parser used" if used_model == "offline-rule" and ai_err else "")}
+
+
+# ==========================================
+# APP 5: 1-CLICK COMPLETE EXPORT DOCUMENTATION KIT (FOR EXPORTERS WITHOUT AN ACCOUNTANT!)
+# Generates: (1) SLI  (2) Diamond Non-Conflict & Natural/Lab-Grown Decl.
+#            (3) Export Value / FEMA / LUT Self-Declaration  (4) CHA / Bank Cover Letter
+# All auto-filled from the saved invoice + verified Company KYC + Stamp & Blue Pen Signature!
+# ==========================================
+@router.get("/api/app5/invoices/{inv_id}/export_kit")
+def get_app5_export_kit(inv_id: int, doc: str = "all"):
+    import html as _html
+    from fastapi.responses import HTMLResponse
+
+    conn = get_db()
+    conn.row_factory = sqlite3.Row
+    inv_row = conn.execute("SELECT * FROM app5_invoices WHERE id = ?", (inv_id,)).fetchone()
+    conn.close()
+    if not inv_row:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    inv = dict(inv_row)
+    co = _app5_company_row()
+    k = dict(APP5_KYC_VERIFIED)
+    for src_k, dst_k in [
+        ("company_name", "trade_name"), ("address", "address"), ("gstin", "gstin"),
+        ("pan", "pan"), ("email", "email"), ("bank_name", "bank_name"),
+        ("account_no", "account_no"), ("ifsc", "ifsc"), ("branch", "branch"),
+        ("phone", "phone"), ("iec", "iec"),
+    ]:
+        if (co.get(src_k) or "").strip():
+            k[dst_k] = co[src_k].strip()
+
+    try:
+        items = json.loads(inv.get("items_json") or "[]")
+    except Exception:
+        items = []
+    try:
+        totals = json.loads(inv.get("totals_json") or "{}")
+    except Exception:
+        totals = {}
+
+    inv_no = inv.get("invoice_no") or f"INV-{inv_id}"
+    inv_date = _kw_fmt_date(inv.get("invoice_date"))
+    consignee = (inv.get("consignee_name") or inv.get("buyer_name") or "-").strip()
+    cons_addr = (inv.get("consignee_address") or inv.get("buyer_address") or "-").strip()
+    curr = (inv.get("currency") or "USD").upper()
+    fx = float(inv.get("exchange_rate") or 1.0)
+    grand = float(totals.get("grand") or totals.get("taxable") or 0.0)
+    grand_inr = round(grand * fx, 2) if curr != "INR" else round(grand, 2)
+    port_load = (inv.get("port_loading") or "Surat / Mumbai / Ahmedabad Airport").strip()
+    port_dis = (inv.get("port_discharge") or "-").strip()
+    final_dest = (inv.get("final_destination") or inv.get("destination") or port_dis).strip()
+    terms_del = (inv.get("delivery_terms") or "CIF / FOB").strip()
+    terms_pay = (inv.get("payment_terms") or "DA / Advance").strip()
+    marks = (inv.get("marks_pkg") or "AS PER INVOICE").strip()
+    pkgs = (inv.get("no_kind_pkg") or "1 SEALED PARCEL").strip()
+    lut_no = (co.get("lut_no") or "").strip()
+    lut_used = bool(inv.get("lut_used"))
+    tot_ct = round(sum(float(it.get("carats") or 0.0) for it in items), 2)
+    tot_pcs = sum(int(it.get("qty") or it.get("pcs") or 0) for it in items)
+    hsns = sorted({(it.get("hsn") or "7102 39 00").strip() for it in items if (it.get("hsn") or "").strip()}) or ["7102 39 00"]
+    hsn_str = ", ".join(hsns)
+    is_lab = any(h.replace(" ", "").startswith("7104") for h in hsns)
+    is_rough = any(h.replace(" ", "").startswith("710231") for h in hsns)
+    goods_label = "LAB-GROWN (CVD / HPHT) CUT & POLISHED DIAMONDS" if is_lab else ("ROUGH NATURAL DIAMONDS" if is_rough else "NATURAL CUT & POLISHED DIAMONDS")
+    sig_html = _app5_sig_html(co)
+    today_s = datetime.now().strftime("%d/%m/%Y")
+
+    def _sig_footer():
+        return (
+            f"<div class='sigrow'>"
+            f"<div class='place'><b>Place:</b> Navsari, Gujarat<br><b>Date:</b> {inv_date or today_s}</div>"
+            f"<div class='sig'>{sig_html}<div class='sfor'>For, {_html.escape(k['trade_name'])}</div>"
+            f"<div class='ssub'>{_html.escape(k['legal_name'])} • Proprietor</div></div></div>"
+        )
+
+    def _lh():
+        return (
+            f"<div class='lh'><div><h1>💎 {_html.escape(k['trade_name'])}</h1>"
+            f"<div class='lha'>{_html.escape(k['address'])}</div>"
+            f"<div class='lhm'>GSTIN: <b>{_html.escape(k['gstin'])}</b> | PAN: <b>{_html.escape(k['pan'])}</b> | IEC: <b>{_html.escape(k['iec'])}</b> | Udyam: <b>{_html.escape(k['udyam'])}</b></div>"
+            f"<div class='lhm'>Mob: {_html.escape(k['phone'])} | Email: {_html.escape(k['email'])}</div></div></div>"
+        )
+
+    # Doc 1: Shipper's Letter of Instruction (SLI)
+    p_sli = (
+        f"<section class='page'>{_lh()}"
+        f"<div class='ptitle'>SHIPPER'S LETTER OF INSTRUCTION (SLI)</div>"
+        f"<p class='sm'>To: Customs House Agent (CHA) / Freight Forwarder / Precious Cargo Courier (Brink's / Malca-Amit / BVC / Sequel / FedEx)</p>"
+        f"<table class='kv'>"
+        f"<tr><td class='l'>Exporter Name &amp; IEC</td><td><b>{_html.escape(k['trade_name'])}</b> — IEC: <b>{_html.escape(k['iec'])}</b></td></tr>"
+        f"<tr><td class='l'>GSTIN / PAN</td><td>{_html.escape(k['gstin'])} / {_html.escape(k['pan'])}</td></tr>"
+        f"<tr><td class='l'>AD Code Bank</td><td>{_html.escape(k['bank_name'])}, {_html.escape(k['branch'])} — A/c: {_html.escape(k['account_no'])} | IFSC: {_html.escape(k['ifsc'])}</td></tr>"
+        f"<tr><td class='l'>Invoice No. &amp; Date</td><td><b>{_html.escape(inv_no)}</b> dated <b>{inv_date}</b></td></tr>"
+        f"<tr><td class='l'>Consignee / Buyer</td><td><b>{_html.escape(consignee)}</b><br>{_html.escape(cons_addr)}</td></tr>"
+        f"<tr><td class='l'>Description of Goods</td><td><b>{goods_label}</b></td></tr>"
+        f"<tr><td class='l'>HSN / RITC Code</td><td><b>{_html.escape(hsn_str)}</b></td></tr>"
+        f"<tr><td class='l'>Total Weight &amp; Pcs</td><td><b>{tot_ct:.2f} CTS</b>" + (f" / {tot_pcs:,} PCS" if tot_pcs else "") + f"</td></tr>"
+        f"<tr><td class='l'>Invoice Value</td><td><b>{curr} {grand:,.2f}</b>" + (f" (≈ INR {grand_inr:,.2f} @ {fx})" if curr != "INR" else "") + f"</td></tr>"
+        f"<tr><td class='l'>Incoterms &amp; Payment</td><td>{_html.escape(terms_del)} | {_html.escape(terms_pay)}</td></tr>"
+        f"<tr><td class='l'>Port of Loading</td><td>{_html.escape(port_load)}</td></tr>"
+        f"<tr><td class='l'>Port of Discharge / Final Dest.</td><td>{_html.escape(port_dis)} / {_html.escape(final_dest)}</td></tr>"
+        f"<tr><td class='l'>Packages &amp; Marks</td><td>{_html.escape(pkgs)} | Marks: {_html.escape(marks)}</td></tr>"
+        f"<tr><td class='l'>Export Scheme / GST Status</td><td>" + (f"Export under LUT (Zero-Rated)" + (f" — LUT No: {_html.escape(lut_no)}" if lut_no else "") if lut_used else "Export with IGST / As per Invoice") + f"</td></tr>"
+        f"</table>"
+        f"<p class='body'>Please arrange customs clearance, filing of Shipping Bill on ICEGATE, Airway Bill (AWB), and dispatch of the above precious consignment as per our instructions. Kindly forward the final Shipping Bill, LEO copy, and Airway Bill (AWB) copy to our email <b>{_html.escape(k['email'])}</b> for bank realization (e-BRC / EDPMS).</p>"
+        f"{_sig_footer()}</section>"
+    )
+
+    # Doc 2: Diamond Non-Conflict (WDC / KPCS) & Natural vs Lab-Grown Origin Declaration
+    origin_clause = (
+        "We hereby declare that the diamonds covered by this invoice are <b>100% LABORATORY-GROWN (SYNTHETIC / CVD / HPHT) DIAMONDS</b> falling under <b>HSN 7104</b>, manufactured/polished in India. They are NOT mined natural diamonds, and Kimberley Process Certificate (KPC) is not applicable."
+        if is_lab else
+        (
+            "We hereby declare that the rough natural diamonds covered by this invoice fall under <b>HSN 7102 31 00</b> and require a valid Kimberley Process Certificate (KPC) issued by GJEPC prior to export/import."
+            if is_rough else
+            "The diamonds herein invoiced have been purchased from legitimate sources not involved in funding conflict, in compliance with United Nations Resolutions and corresponding national laws. The seller hereby guarantees that these diamonds are <b>conflict-free</b> and confirms as well that the diamonds herein invoiced are exclusively of <b>NATURAL ORIGIN (HSN 7102)</b> — not synthetic or lab-grown — based on personal knowledge and/or written guarantees provided by the supplier of these diamonds."
+        )
+    )
+    p_nonkpc = (
+        f"<section class='page'>{_lh()}"
+        f"<div class='ptitle'>DIAMOND NON-CONFLICT &amp; ORIGIN DECLARATION</div>"
+        f"<table class='kv'>"
+        f"<tr><td class='l'>Invoice No. &amp; Date</td><td><b>{_html.escape(inv_no)}</b> dated <b>{inv_date}</b></td></tr>"
+        f"<tr><td class='l'>Consignee / Buyer</td><td><b>{_html.escape(consignee)}</b><br>{_html.escape(cons_addr)}</td></tr>"
+        f"<tr><td class='l'>Goods &amp; HSN</td><td><b>{goods_label}</b> (HSN: {_html.escape(hsn_str)})</td></tr>"
+        f"<tr><td class='l'>Total Carats / Value</td><td><b>{tot_ct:.2f} CTS</b> | <b>{curr} {grand:,.2f}</b></td></tr>"
+        f"<tr><td class='l'>Country of Origin</td><td><b>INDIA</b> (Cut &amp; Polished in Gujarat, India)</td></tr>"
+        f"</table>"
+        f"<p class='body' style='margin-top:16px'><b>1. World Diamond Council (WDC) / Conflict-Free Warranty:</b><br>{origin_clause}</p>"
+        f"<p class='body'><b>2. OFAC / Sanctions Compliance:</b><br>We further certify that these diamonds are not mined, processed, or sourced from any sanctioned entity or prohibited origin, and comply with applicable international trade and AML/KYC regulations.</p>"
+        f"<p class='body'><b>3. No Hazardous / Dual-Use Material:</b><br>The consignment contains exclusively precious gemstones/diamonds packed securely for air transit and contains no dangerous, restricted, or prohibited goods.</p>"
+        f"{_sig_footer()}</section>"
+    )
+
+    # Doc 3: Export Value, FEMA & GST/LUT Self-Declaration
+    p_val = (
+        f"<section class='page'>{_lh()}"
+        f"<div class='ptitle'>EXPORT VALUE, FEMA &amp; SELF-DECLARATION</div>"
+        f"<table class='kv'>"
+        f"<tr><td class='l'>Exporter / IEC / GSTIN</td><td><b>{_html.escape(k['trade_name'])}</b> | IEC: {_html.escape(k['iec'])} | GSTIN: {_html.escape(k['gstin'])}</td></tr>"
+        f"<tr><td class='l'>Invoice No. &amp; Date</td><td><b>{_html.escape(inv_no)}</b> dated <b>{inv_date}</b></td></tr>"
+        f"<tr><td class='l'>Consignee</td><td><b>{_html.escape(consignee)}</b> ({_html.escape(final_dest)})</td></tr>"
+        f"<tr><td class='l'>Declared FOB / Invoice Value</td><td><b>{curr} {grand:,.2f}</b>" + (f" (≈ INR {grand_inr:,.2f})" if curr != "INR" else "") + f"</td></tr>"
+        f"<tr><td class='l'>AD Bank (Realization A/c)</td><td>{_html.escape(k['bank_name'])}, {_html.escape(k['branch'])} | A/c: {_html.escape(k['account_no'])} | IFSC: {_html.escape(k['ifsc'])}</td></tr>"
+        f"</table>"
+        f"<p class='body' style='margin-top:14px'>I, <b>{_html.escape(k['legal_name'])}</b>, Proprietor of <b>{_html.escape(k['trade_name'])}</b>, hereby solemnly declare that:</p>"
+        f"<ol class='olist'>"
+        f"<li>The value declared in Export Invoice No. <b>{_html.escape(inv_no)}</b> dated <b>{inv_date}</b> is the true and correct transaction value contracted between the seller and the buyer, with no undeclared commission or rebate.</li>"
+        f"<li>We undertake to realize the full export proceeds through our Authorised Dealer Bank (<b>{_html.escape(k['bank_name'])}</b>) within the period prescribed under the Foreign Exchange Management Act (FEMA), 1999 and RBI Master Directions.</li>"
+        f"<li>" + (f"Supply is made <b>without payment of IGST under Letter of Undertaking (LUT)</b>" + (f" No. <b>{_html.escape(lut_no)}</b>." if lut_no else " (as applicable under Section 16 of IGST Act).") if lut_used else "Applicable IGST / GST treatment is strictly as stated on the Tax/Export Invoice.") + f"</li>"
+        f"<li>No undue CENVAT / Duty Drawback / RoDTEP benefit is being claimed on the goods described herein except as legally eligible and declared in the Shipping Bill.</li>"
+        f"<li>The particulars given above are true, complete, and correct to the best of my knowledge and belief.</li>"
+        f"</ol>"
+        f"{_sig_footer()}</section>"
+    )
+
+    # Doc 4: CHA / Bank Cover Letter
+    p_cov = (
+        f"<section class='page'>{_lh()}"
+        f"<div class='ptitle'>COVER LETTER — EXPORT CONSIGNMENT &amp; BANK SUBMISSION</div>"
+        f"<p class='body'><b>To,</b><br>The Customs House Agent (CHA) / The Manager — Foreign Exchange Dept.<br>{_html.escape(k['bank_name'])}, {_html.escape(k['branch'])}</p>"
+        f"<p class='body'><b>Subject:</b> Submission of Export Documents for Invoice No. <b>{_html.escape(inv_no)}</b> dated <b>{inv_date}</b> ({curr} {grand:,.2f} • {tot_ct:.2f} CTS)</p>"
+        f"<p class='body'>Dear Sir / Madam,<br>We are submitting herewith the following duly signed &amp; stamped documents for customs clearance / EDPMS &amp; bank realization regarding our export consignment to <b>{_html.escape(consignee)}</b> ({_html.escape(final_dest)}):</p>"
+        f"<table class='kv'>"
+        f"<tr><td class='l'>1. Commercial / Export Invoice</td><td>No. {_html.escape(inv_no)} dated {inv_date} — {curr} {grand:,.2f}</td></tr>"
+        f"<tr><td class='l'>2. Packing List</td><td>{pkgs} • {tot_ct:.2f} CTS • HSN {_html.escape(hsn_str)}</td></tr>"
+        f"<tr><td class='l'>3. Shipper's Letter of Instruction (SLI)</td><td>Enclosed (Signed &amp; Stamped)</td></tr>"
+        f"<tr><td class='l'>4. Non-Conflict &amp; Origin Declaration</td><td>Enclosed (WDC / Natural-vs-Lab-Grown)</td></tr>"
+        f"<tr><td class='l'>5. Export Value &amp; FEMA Declaration</td><td>Enclosed (Signed &amp; Stamped)</td></tr>"
+        f"<tr><td class='l'>6. Company KYC Sheet</td><td>GSTIN / PAN / IEC / Udyam / BoB A/c Details</td></tr>"
+        f"</table>"
+        f"<p class='body' style='margin-top:12px'><b>Note:</b> Kindly share back the <b>(a) Shipping Bill (LEO Copy)</b>, <b>(b) Airway Bill (AWB)</b>, and <b>(c) e-BRC / Bank FIRC</b> on completion so our records remain 100% complete.</p>"
+        f"{_sig_footer()}</section>"
+    )
+
+    doc_map = {"sli": p_sli, "non_kpc": p_nonkpc, "value_decl": p_val, "cover": p_cov}
+    dkey = (doc or "all").strip().lower()
+    content_html = "".join(doc_map.values()) if dkey == "all" else doc_map.get(dkey, p_sli)
+    wa_txt = f"*KRISHNASHRAY JEWELS — EXPORT KIT*\nInvoice: {inv_no} ({inv_date})\nBuyer: {consignee}\nWeight: {tot_ct:.2f} ct | Value: {curr} {grand:,.2f}\n\n📄 Export Kit PDF:\n"
+    fname = f"Export_Kit_{inv_no.replace('/','-')}.pdf"
+    base_url = f"/api/app5/invoices/{inv_id}/export_kit"
+
+    html_out = f"""<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes'>
+<title>Export Kit — {_html.escape(inv_no)}</title>
+<style>
+  @page {{ size: A4 portrait; margin: 10mm; }}
+  body {{ font-family:'Segoe UI',Arial,sans-serif; background:#e2e8f0; margin:0; padding:12px; color:#0f172a; }}
+  .bar {{ max-width:800px; margin:0 auto 12px; display:flex; gap:6px; flex-wrap:wrap; justify-content:space-between; align-items:center; }}
+  .bar a,.bar button {{ padding:7px 11px; border:0; border-radius:7px; font-weight:700; font-size:12px; cursor:pointer; text-decoration:none; color:#fff; background:#334155; }}
+  .bar a.on {{ background:#1e40af; }}
+  .page {{ max-width:800px; margin:0 auto 16px; background:#fff; border:1.5px solid #0f2942; border-radius:6px; padding:22px 26px; box-sizing:border-box; page-break-after:always; box-shadow:0 4px 18px rgba(0,0,0,.12); }}
+  .page:last-of-type {{ page-break-after:auto; }}
+  .lh {{ border-bottom:2.5px solid #0f2942; padding-bottom:10px; margin-bottom:14px; }}
+  .lh h1 {{ margin:0; font-size:21px; color:#0f2942; letter-spacing:.5px; }}
+  .lha {{ font-size:11.5px; color:#334155; margin-top:2px; }}
+  .lhm {{ font-size:11px; color:#475569; margin-top:2px; }}
+  .ptitle {{ background:#0f2942; color:#fff; text-align:center; font-weight:800; font-size:13.5px; padding:7px 10px; border-radius:4px; letter-spacing:.6px; margin-bottom:12px; }}
+  .sm {{ font-size:11.5px; color:#475569; margin:0 0 10px; }}
+  table.kv {{ width:100%; border-collapse:collapse; font-size:12px; margin-bottom:10px; }}
+  table.kv td {{ border:1px solid #cbd5e1; padding:6px 9px; vertical-align:top; }}
+  table.kv td.l {{ width:34%; background:#f1f5f9; font-weight:700; color:#1e293b; }}
+  p.body {{ font-size:12.5px; line-height:1.6; color:#0f172a; margin:10px 0; }}
+  ol.olist {{ font-size:12px; line-height:1.65; padding-left:20px; color:#0f172a; }}
+  .sigrow {{ display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; padding-top:12px; border-top:1px dashed #94a3b8; gap:12px; }}
+  .place {{ font-size:11.5px; color:#334155; line-height:1.6; }}
+  .sig {{ text-align:center; min-width:210px; }}
+  .sfor {{ font-size:12px; font-weight:900; color:#0f2942; border-top:1px solid #94a3b8; padding-top:4px; margin-top:2px; }}
+  .ssub {{ font-size:10.5px; color:#475569; }}
+  @media print {{ body {{ background:#fff; padding:0; }} .bar {{ display:none !important; }} .page {{ box-shadow:none; margin:0; border:1px solid #0f2942; border-radius:0; }} }}
+</style>
+<script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script>
+<script>
+function dlPdf(){{try{{html2pdf().set({{margin:[4,4,4,4],filename:'{_html.escape(fname)}',image:{{type:'jpeg',quality:0.97}},html2canvas:{{scale:2,useCORS:true}},jsPDF:{{unit:'mm',format:'a4',orientation:'portrait'}},pagebreak:{{mode:['css','legacy']}}}}).from(document.getElementById('kitWrap')).save();}}catch(e){{window.print();}}}}
+function shWa(){{window.open('https://wa.me/?text='+encodeURIComponent({json.dumps(wa_txt)}+window.location.href),'_blank');}}
+</script></head><body>
+<div class='bar'>
+  <div style='display:flex;gap:5px;flex-wrap:wrap'>
+    <a href='{base_url}?doc=all' class='{"on" if dkey=="all" else ""}'>બધા 4 (Kit)</a>
+    <a href='{base_url}?doc=sli' class='{"on" if dkey=="sli" else ""}'>SLI</a>
+    <a href='{base_url}?doc=non_kpc' class='{"on" if dkey=="non_kpc" else ""}'>Origin Decl.</a>
+    <a href='{base_url}?doc=value_decl' class='{"on" if dkey=="value_decl" else ""}'>FEMA Decl.</a>
+    <a href='{base_url}?doc=cover' class='{"on" if dkey=="cover" else ""}'>Cover Letter</a>
+  </div>
+  <div style='display:flex;gap:5px;flex-wrap:wrap'>
+    <button onclick='window.print()' style='background:#1e3a8a'>🖨 Print</button>
+    <button onclick='dlPdf()' style='background:#0f766e'>⬇ PDF</button>
+    <button onclick='shWa()' style='background:#16a34a'>📲 WhatsApp</button>
+  </div>
+</div>
+<div id='kitWrap'>{content_html}</div>
+</body></html>"""
+    return HTMLResponse(html_out)
