@@ -5276,8 +5276,9 @@
       <div id="aiChatFeed4" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
         <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3 text-slate-300 space-y-2">
           <div class="font-bold text-violet-300">જય શ્રી કૃષ્ણ કમલેશભાઈ! 🙏</div>
-          <div>તમે અહીં **ચિઠ્ઠી/પાર્સલ/બિલનો ફોટો** અપલોડ કરો અથવા સાદી દેશી ભાષામાં લખો — હું તરત ઓળખીને પ્રિવ્યૂ બનાવી દઈશ, તમે **`✅ હા, સેવ કરો`** દબાવશો ત્યારે જ એન્ટ્રી પડશે!</div>
+          <div>તમે અહીં <b>ચિઠ્ઠી/પાર્સલ/બિલ/KYC નો ફોટો</b> અપલોડ કરો અથવા સાદી દેશી ભાષામાં લખો — હું તરત ઓળખીને પ્રિવ્યૂ બનાવી દઈશ, તમે <b>✅ હા, સેવ કરો</b> દબાવશો ત્યારે જ એન્ટ્રી પડશે!</div>
           <div class="flex flex-wrap gap-1.5 pt-1">
+            <button type="button" onclick="aiFillExample('shaileshbhai ne rough vala ne ketala chukavana che?')" class="px-2 py-1 rounded-lg bg-teal-950/70 border border-teal-500/50 text-teal-200 text-[10px] font-bold">🏭 શૈલેષ બાકી?</button>
             <button type="button" onclick="aiFillExample('ugharani koni koni baki che pdf')" class="px-2 py-1 rounded-lg bg-rose-950/70 border border-rose-500/50 text-rose-200 text-[10px] font-bold">⏰ ઉઘરાણી બાકી PDF?</button>
             <button type="button" onclick="aiFillExample('d k diamond ne 10 carat 25000 na bhav no gst bill banavi de')" class="px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/50 text-amber-200 text-[10px] font-bold">🧾 GST બિલ ઉદા.</button>
             <button type="button" onclick="aiFillExample('savjibhai na rameshbhai 2.50 ct 18500 na bhav thi vechyu 1% dalali 30 divas')" class="px-2 py-1 rounded-lg bg-blue-950/70 border border-blue-500/40 text-blue-200 text-[10px] font-bold">વેચાણ ઉદા.</button>
@@ -5374,7 +5375,22 @@
       aiClearPhoto();
 
       try {
-        const res = await fetch('/api/app4/ai_parse', { method: 'POST', body: fd });
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), 22000);
+        const res = await fetch('/api/app4/ai_parse', { method: 'POST', body: fd, signal: ctrl.signal });
+        clearTimeout(tm);
+        const ctype = (res.headers.get('content-type') || '');
+        if (!ctype.includes('application/json')) {
+          loadB.remove();
+          const eb = document.createElement('div');
+          eb.className = 'max-w-[92%] bg-rose-950/60 border border-rose-500/50 rounded-2xl px-3 py-2 text-rose-200';
+          eb.textContent = res.status === 401
+            ? '⚠️ એપ લોક થઈ ગઈ છે — પેજ રિફ્રેશ (F5) કરીને PIN નાખો!'
+            : '⚠️ સર્વર અત્યારે રીસ્ટાર્ટ થઈ રહ્યું છે અથવા વ્યસ્ત છે — 5 સેકન્ડ પછી ફરી પ્રયત્ન કરો!';
+          feed.appendChild(eb);
+          _aiScrollBottom();
+          return;
+        }
         const d = await res.json();
         loadB.remove();
         if (!res.ok || !d.ok) {
@@ -5391,7 +5407,9 @@
         }
         _aiAppendConfirmCard(d.entry, d.summary_guj, d.model);
       } catch (err) {
-        loadB.textContent = '⚠️ Error: ' + err.message;
+        loadB.textContent = (err.name === 'AbortError')
+          ? '⚠️ AI જવાબ મોડો પડ્યો (22 સેકન્ડ). ફરી એકવાર મોકલો!'
+          : ('⚠️ Error: ' + err.message);
       } finally {
         btn.disabled = false;
         _aiScrollBottom();

@@ -10880,20 +10880,99 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
     if not raw_text and not raw_bytes:
         raise HTTPException(status_code=400, detail="ફોટો અપલોડ કરો અથવા દેશી ભાષામાં કંઈક લખો!")
 
-    # Fast live query detection (no Gemini wait needed for instant reports / PDFs!)
+    # 0) INSTANT 0.01s greeting handler (never waste Gemini call on greetings!)
     low_q = raw_text.lower()
-    is_query = (not raw_bytes) and any(kw in low_q for kw in (
-        "koni baki", "koni koni", "ugharani", "ughrani", "baki list", "baki che", "due list",
-        "kevi baki", "ketala baki", "ketli baki", "batav", "show", "report", "list aapo", "list aap",
-        "gst stock", "stock ketlo", "cash ketlu", "balance ketlu", "kyc pdf", "kyc mokal",
-        "ઉઘરાણી", "બાકી", "બતાવ", "લિસ્ટ", "સ્ટોક", "કેશ",
-    )) and not any(w in low_q for w in ("vechyu", "vech", "kharid", "aavya", "aapya", "jama kar", "banavi de", "banav", "bill bana", "વેચ", "ખરીદ", "આવ્યા", "આપ્યા", "બનાવી"))
+    clean_alpha = "".join(ch for ch in low_q if ch.isalnum() or ch == " ").strip()
+    if (not raw_bytes) and clean_alpha in (
+        "jay shree krushn", "jay shree krishna", "jai shree krishna", "jai shree krushn",
+        "jsk", "hi", "hello", "hey", "namaste", "gm", "good morning", "good evening",
+        "ok", "thanks", "thank you", "aabhar", "majama", "kem cho", "kem chho",
+    ):
+        return {
+            "ok": True, "kind": "query",
+            "summary_guj": "જય શ્રી કૃષ્ણ કમલેશભાઈ! 🙏 કહો, આજે શું કામ કરવું છે?",
+            "query": {
+                "title": "🤖 તૈયાર છું! સીધું પૂછો અથવા ફોટો મૂકો:",
+                "lines": [
+                    "• <b>શૈલેષભાઈને કેટલા ચૂકવવાના?</b> (રફ + ઘાટ અલગ બતાવીશ)",
+                    "• <b>ઉઘરાણી કોની બાકી છે?</b> (Date / Broker / Party PDF)",
+                    "• <b>કોઈ પણ પાર્ટી/દલાલનું નામ લખો</b> (દા.ત. savajibhai / d k diamond / manishbhai)",
+                    "• <b>ચિઠ્ઠી/KYC નો ફોટો મૂકો</b> → વેચાણ/ખરીદી/આવક/જાવક/મેમો/GST બિલ!",
+                ],
+                "buttons": [
+                    {"label": "📄 ઉઘરાણી PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=date"},
+                    {"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"},
+                    {"label": "📄 Sell PDF", "url": "/api/app4/report/pdf?section=sell&month=all"},
+                ],
+            },
+        }
+
+    # 1) FAST 0.05s live DB query handler (Ughrani / Shailesh / Rough / Ghat / Party / Stock / Cash / Memo / KYC)
+    is_question_word = ("?" in raw_text) or any(qw in low_q for qw in ("ketala", "ketla", "ketli", "ketlu", "koni", "kayo", "kaya", "કેટલા", "કોની", "કયા"))
+    is_write_intent = (not is_question_word) and any(w in low_q for w in ("vechyu", "vech ", "kharid", "aavya", "aapya", "jama kar", "banavi de", "banav ", "bill bana", "memo aap", "jangad aap", "વેચ", "ખરીદ", "આવ્યા", "આપ્યા", "બનાવી"))
+    is_query = (not raw_bytes) and (not is_write_intent) and (
+        is_question_word
+        or any(kw in low_q for kw in (
+            "shailesh", "factory", "rough", "ghat", "manish",
+            "koni baki", "koni koni", "ugharani", "ughrani", "baki", "due",
+            "chukavana", "chukavava", "aapavana", "ketala", "ketla", "ketli", "ketlu",
+            "batav", "show", "report", "list", "gst stock", "stock", "cash", "balance", "kyc",
+            "ઉઘરાણી", "બાકી", "બતાવ", "લિસ્ટ", "સ્ટોક", "કેશ", "શૈલેષ", "ચૂકવ", "કેટલા",
+        ))
+    )
     if is_query:
         conn_q = get_db()
         _run_once_fix_dk_hpht_28_dalali_0(conn_q)
         _run_once_fix_mahesh_27_dalali_0(conn_q)
         _run_once_link_dk_36151_aavak_to_sale_28(conn_q)
         cur_q = conn_q.cursor()
+        # A) Shailesh / Factory / Rough / Ghat payable!
+        if any(w in low_q for w in ("shailesh", "factory", "rough", "ghat", "chukavana", "chukavava", "aapavana", "શૈલેષ", "રફ", "ઘાટ", "ચૂકવ")):
+            invs = [dict(r) for r in cur_q.execute("SELECT id, inward_date, lot_no, party_name, polish_carat, total_cost, paid_amount, balance_amount FROM kv_inventory ORDER BY COALESCE(inward_date,'') ASC, id ASC").fetchall()]
+            conn_q.close()
+            sh = [r for r in invs if _kw_is_shailesh_inv(r.get("party_name"))]
+            rough_rows = [r for r in sh if "ghat" not in (r.get("party_name") or "").lower()]
+            ghat_rows = [r for r in sh if "ghat" in (r.get("party_name") or "").lower()]
+            r_bal = sum(max(0.0, float(r.get("balance_amount") if r.get("balance_amount") is not None else (float(r.get("total_cost") or 0) - float(r.get("paid_amount") or 0)))) for r in rough_rows)
+            g_bal = sum(max(0.0, float(r.get("balance_amount") if r.get("balance_amount") is not None else (float(r.get("total_cost") or 0) - float(r.get("paid_amount") or 0)))) for r in ghat_rows)
+            r_tot = sum(float(r.get("total_cost") or 0) for r in rough_rows)
+            g_tot = sum(float(r.get("total_cost") or 0) for r in ghat_rows)
+            r_paid = sum(float(r.get("paid_amount") or 0) for r in rough_rows)
+            g_paid = sum(float(r.get("paid_amount") or 0) for r in ghat_rows)
+            open_sh = [r for r in sh if float(r.get("balance_amount") or 0) > 1.0]
+            want_rough_only = ("rough" in low_q or "રફ" in low_q) and ("ghat" not in low_q and "ઘાટ" not in low_q)
+            want_ghat_only = ("ghat" in low_q or "ઘાટ" in low_q) and ("rough" not in low_q and "રફ" not in low_q)
+            lines = [
+                f"🪨 <b>રફ (Rough):</b> કુલ ₹{r_tot:,.0f} • ચૂકવેલ ₹{r_paid:,.0f} → <b>બાકી ₹{r_bal:,.0f}</b>",
+                f"💎 <b>ઘાટ (Ghat):</b> કુલ ₹{g_tot:,.0f} • ચૂકવેલ ₹{g_paid:,.0f} → <b>બાકી ₹{g_bal:,.0f}</b>",
+                f"━━━━━━━━━━━━━━━",
+                f"🏭 <b>કુલ શૈલેષભાઈ બાકી: ₹{(r_bal + g_bal):,.0f}</b> ({len(open_sh)} ખુલ્લા લોટ)",
+            ]
+            show_open = [r for r in open_sh if (not want_rough_only or "ghat" not in (r.get("party_name") or "").lower()) and (not want_ghat_only or "ghat" in (r.get("party_name") or "").lower())]
+            for r in show_open[:10]:
+                tag = "GHAT" if "ghat" in (r.get("party_name") or "").lower() else "ROUGH"
+                lines.append(f"• {_kw_fmt_date(r.get('inward_date'))} | {r.get('lot_no')} [{tag}] → <b>₹{float(r.get('balance_amount') or 0):,.0f}</b>")
+            if want_rough_only:
+                sum_msg = f"શૈલેષભાઈને રફના ₹{r_bal:,.0f} ચૂકવવાના બાકી છે! (ઘાટના ₹{g_bal:,.0f}, કુલ ₹{(r_bal+g_bal):,.0f})"
+            elif want_ghat_only:
+                sum_msg = f"શૈલેષભાઈને ઘાટના ₹{g_bal:,.0f} ચૂકવવાના બાકી છે! (રફના ₹{r_bal:,.0f}, કુલ ₹{(r_bal+g_bal):,.0f})"
+            else:
+                sum_msg = f"શૈલેષભાઈને કુલ ₹{(r_bal+g_bal):,.0f} ચૂકવવાના બાકી છે! (રફ ₹{r_bal:,.0f} + ઘાટ ₹{g_bal:,.0f})"
+            return {"ok": True, "kind": "query", "summary_guj": sum_msg, "query": {
+                "title": "🏭 શૈલેષભાઈ (Factory) — ચૂકવવાનો હિસાબ",
+                "lines": lines,
+                "buttons": [{"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"}],
+            }}
+        # B) Manishbhai direct ledger quick answer!
+        if "manish" in low_q or "મનીષ" in low_q:
+            mrows = [dict(r) for r in cur_q.execute("SELECT date, type, category, amount, notes FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND LOWER(TRIM(party_name))='manishbhai' ORDER BY date ASC, id ASC").fetchall()]
+            conn_q.close()
+            paid_m = sum(float(r["amount"] or 0) for r in mrows if (r["type"] or "").lower() != "aavak")
+            return {"ok": True, "kind": "query", "summary_guj": f"મનીષભાઈને અત્યાર સુધી કુલ ₹{paid_m:,.0f} આપ્યા છે!", "query": {
+                "title": "🤝 Manishbhai — આપેલા પૈસા",
+                "lines": [f"• {_kw_fmt_date(r['date'])} → ₹{float(r['amount'] or 0):,.0f} ({r.get('notes') or r.get('category') or ''})" for r in mrows if (r["type"] or "").lower() != "aavak"][-10:],
+                "buttons": [],
+            }}
         if "kyc" in low_q:
             conn_q.close()
             return {"ok": True, "kind": "query", "summary_guj": "આ રહ્યું તમારું Official Company KYC PDF (Stamp + Blue Sign સાથે)!", "query": {
@@ -11001,23 +11080,9 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
     if gkey:
         try:
             import google.generativeai as genai
-            global _CACHED_GEMINI_MODELS
             genai.configure(api_key=gkey)
-            if _CACHED_GEMINI_MODELS is None:
-                cands = []
-                try:
-                    for mm in genai.list_models():
-                        if "generateContent" in (getattr(mm, "supported_generation_methods", None) or []):
-                            n = getattr(mm, "name", "") or ""
-                            if "flash" in n.lower() and "tts" not in n.lower() and "image" not in n.lower():
-                                cands.append(n)
-                except Exception:
-                    pass
-                for fb in ("models/gemini-2.5-flash", "models/gemini-2.5-flash-lite", "models/gemini-2.0-flash"):
-                    if fb not in cands:
-                        cands.append(fb)
-                _CACHED_GEMINI_MODELS = cands[:3]
-
+            # NEVER call slow genai.list_models() here — direct fast models + strict 12s timeout!
+            fast_models = ("models/gemini-2.5-flash-lite", "models/gemini-2.5-flash")
             prompt = (
                 f"You are an expert diamond trading ERP assistant for Kamlesh Dobariya (Krishnashray Jewels, Navsari). "
                 f"Today's date is {today_s}. Read the Gujarati/Hinglish/English desi message and/or handwritten chhithi/receipt photo.\n"
@@ -11049,13 +11114,13 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             if raw_text:
                 prompt += f"\nUSER MESSAGE:\n{raw_text}\n"
 
-            for m_name in _CACHED_GEMINI_MODELS:
+            for m_name in fast_models:
                 try:
                     model = genai.GenerativeModel(m_name)
                     if raw_bytes:
-                        resp = model.generate_content([prompt, {"mime_type": mime, "data": raw_bytes}])
+                        resp = model.generate_content([prompt, {"mime_type": mime, "data": raw_bytes}], request_options={"timeout": 12})
                     else:
-                        resp = model.generate_content(prompt)
+                        resp = model.generate_content(prompt, request_options={"timeout": 10})
                     txt_out = (getattr(resp, "text", "") or "").strip()
                     txt_out = _re.sub(r"^```(?:json)?\s*|\s*```$", "", txt_out, flags=_re.I).strip()
                     jm = _re.search(r"\{.*\}", txt_out, flags=_re.S)
