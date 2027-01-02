@@ -5295,6 +5295,9 @@ APP5_DEFAULT_COMPANY = {
     "iec": "",
     "lut_no": "",
     "lut_date": "",
+    "ad_code": "",
+    "ad_port": "",
+    "rcmc_no": "",
     "bank_name": "BANK OF BARODA",
     "account_no": "07850200000363",
     "ifsc": "BARB0JALALP",
@@ -5355,6 +5358,12 @@ def _app5_ensure_tables():
             cur.execute("ALTER TABLE app5_company ADD COLUMN signature_data TEXT DEFAULT ''")
         if "stamp_data" not in ccols:
             cur.execute("ALTER TABLE app5_company ADD COLUMN stamp_data TEXT DEFAULT ''")
+        if "ad_code" not in ccols:
+            cur.execute("ALTER TABLE app5_company ADD COLUMN ad_code TEXT DEFAULT ''")
+        if "ad_port" not in ccols:
+            cur.execute("ALTER TABLE app5_company ADD COLUMN ad_port TEXT DEFAULT ''")
+        if "rcmc_no" not in ccols:
+            cur.execute("ALTER TABLE app5_company ADD COLUMN rcmc_no TEXT DEFAULT ''")
     except Exception:
         pass
     cur.execute('''CREATE TABLE IF NOT EXISTS app5_drive_synced (
@@ -5937,13 +5946,24 @@ th { background: #efefef; text-align: center; font-size: 11px; }
 
     # export / packing
     if t == "export":
+        _ad_c = (company.get("ad_code") or "").strip()
+        _ad_p = (company.get("ad_port") or "").strip()
+        _rcmc = (company.get("rcmc_no") or "").strip()
+        _meta_extra = ""
+        if _ad_c or _rcmc:
+            _parts = []
+            if _ad_c:
+                _parts.append("<b>AD Code:</b> %s%s" % (_ad_c, (" (%s)" % _ad_p) if _ad_p else ""))
+            if _rcmc:
+                _parts.append("<b>GJEPC RCMC:</b> %s" % _rcmc)
+            _meta_extra = "<br>" + " &nbsp;|&nbsp; ".join(_parts)
         lut_block = ("<table class='nb'><tr><td><b>Declaration (Export under LUT):</b><br>"
                      "We declare that this invoice has been prepared without any deduction on account of IGST under "
-                     "Letter of Undertaking No. %s dated %s. Supply is meant for export under LUT without payment of IGST."
-                     "</td></tr></table>" % (company.get("lut_no") or "________", company.get("lut_date") or "________")
+                     "Letter of Undertaking No. %s dated %s. Supply is meant for export under LUT without payment of IGST.%s"
+                     "</td></tr></table>" % (company.get("lut_no") or "________", company.get("lut_date") or "________", _meta_extra)
                      ) if inv.get("lut_used") else (
-            "<table class='nb'><tr><td><b>IGST @ %s%% :</b> %s %s (INR %s)</td></tr></table>" % (
-                inv.get("igst_pct") or 0, cur_label, _app5_num(tot.get("igst") or 0), _app5_inr((tot.get("igst") or 0) * fx)))
+            "<table class='nb'><tr><td><b>IGST @ %s%% :</b> %s %s (INR %s)%s</td></tr></table>" % (
+                inv.get("igst_pct") or 0, cur_label, _app5_num(tot.get("igst") or 0), _app5_inr((tot.get("igst") or 0) * fx), _meta_extra))
         ex_rows = ""
         tc = 0.0
         for i, it in enumerate(items, 1):
@@ -6046,6 +6066,9 @@ class App5CompanyUpdate(BaseModel):
     iec: Optional[str] = None
     lut_no: Optional[str] = None
     lut_date: Optional[str] = None
+    ad_code: Optional[str] = None
+    ad_port: Optional[str] = None
+    rcmc_no: Optional[str] = None
     bank_name: Optional[str] = None
     account_no: Optional[str] = None
     ifsc: Optional[str] = None
@@ -9954,6 +9977,9 @@ function shareWa(){{
       <tr><td class="lbl">PAN Number</td><td class="val mono">{k['pan']}</td></tr>
       <tr><td class="lbl">IEC Code (Import-Export)</td><td class="val mono">{k['iec']} <span style="font-size:11px;font-weight:500;color:#475569">({k['iec_meta']})</span></td></tr>
       <tr><td class="lbl">Udyam / MSME Registration</td><td class="val mono">{k['udyam']}<br><span style="font-size:11px;font-weight:500;color:#475569">{k['udyam_meta']}</span></td></tr>
+      {f'<tr><td class="lbl">AD Code (Export Bank)</td><td class="val mono">{(co.get("ad_code") or "").strip()}' + (f' <span style="font-size:11px;color:#475569">({(co.get("ad_port") or "").strip()})</span>' if (co.get("ad_port") or "").strip() else '') + '</td></tr>' if (co.get("ad_code") or "").strip() else ''}
+      {f'<tr><td class="lbl">LUT No. (Zero-Rated Export)</td><td class="val mono">{(co.get("lut_no") or "").strip()}' + (f' <span style="font-size:11px;color:#475569">(Date: {(co.get("lut_date") or "").strip()})</span>' if (co.get("lut_date") or "").strip() else '') + '</td></tr>' if (co.get("lut_no") or "").strip() else ''}
+      {f'<tr><td class="lbl">GJEPC RCMC No.</td><td class="val mono">{(co.get("rcmc_no") or "").strip()}</td></tr>' if (co.get("rcmc_no") or "").strip() else ''}
     </table>
   </div>
   <div class="sec">
@@ -11632,6 +11658,19 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             },
         }
 
+    # 0b) INSTANT Smart Document Save / Recall & Multi-Day Personal CA Export Assistant!
+    _ai_memory_ensure_tables()
+    if not raw_bytes:
+        _doc_save_preview = _ai_try_parse_doc_save(raw_text, low_q)
+        if _doc_save_preview is not None:
+            return _doc_save_preview
+        _exp_res = _ai_handle_export_case_chat(raw_text, low_q)
+        if _exp_res is not None:
+            return _exp_res
+        _doc_recall = _ai_try_recall_saved_doc(raw_text, low_q)
+        if _doc_recall is not None:
+            return _doc_recall
+
     # 1) FAST 0.05s live DB query handler (Ughrani / Shailesh / Rough / Ghat / Party / Stock / Cash / Memo / KYC / Production)
     is_question_word = ("?" in raw_text) or any(qw in low_q for qw in ("ketala", "ketla", "ketli", "ketlu", "keta", "koni", "kayo", "kaya", "કેટલા", "કેટા", "કોની", "કયા"))
     is_write_intent = (not is_question_word) and any(w in low_q for w in ("vechyu", "vech ", "kharid", "aavya", "aapya", "jama kar", "banavi de", "banav ", "bill bana", "memo aap", "jangad aap", "વેચ", "ખરીદ", "આવ્યા", "આપ્યા", "બનાવી"))
@@ -12054,6 +12093,10 @@ def get_app5_export_kit(inv_id: int, doc: str = "all"):
     marks = (inv.get("marks_pkg") or "AS PER INVOICE").strip()
     pkgs = (inv.get("no_kind_pkg") or "1 SEALED PARCEL").strip()
     lut_no = (co.get("lut_no") or "").strip()
+    lut_date = (co.get("lut_date") or "").strip()
+    ad_code = (co.get("ad_code") or "").strip()
+    ad_port = (co.get("ad_port") or "").strip()
+    rcmc_no = (co.get("rcmc_no") or "").strip()
     lut_used = bool(inv.get("lut_used"))
     tot_ct = round(sum(float(it.get("carats") or 0.0) for it in items), 2)
     tot_pcs = sum(int(it.get("qty") or it.get("pcs") or 0) for it in items)
@@ -12089,7 +12132,7 @@ def get_app5_export_kit(inv_id: int, doc: str = "all"):
         f"<table class='kv'>"
         f"<tr><td class='l'>Exporter Name &amp; IEC</td><td><b>{_html.escape(k['trade_name'])}</b> — IEC: <b>{_html.escape(k['iec'])}</b></td></tr>"
         f"<tr><td class='l'>GSTIN / PAN</td><td>{_html.escape(k['gstin'])} / {_html.escape(k['pan'])}</td></tr>"
-        f"<tr><td class='l'>AD Code Bank</td><td>{_html.escape(k['bank_name'])}, {_html.escape(k['branch'])} — A/c: {_html.escape(k['account_no'])} | IFSC: {_html.escape(k['ifsc'])}</td></tr>"
+        f"<tr><td class='l'>AD Code Bank</td><td>{_html.escape(k['bank_name'])}, {_html.escape(k['branch'])} — A/c: {_html.escape(k['account_no'])} | IFSC: {_html.escape(k['ifsc'])}" + (f"<br><b>AD Code: {_html.escape(ad_code)}</b>" + (f" (Port: {_html.escape(ad_port)})" if ad_port else "") if ad_code else "") + (f" | <b>RCMC: {_html.escape(rcmc_no)}</b>" if rcmc_no else "") + f"</td></tr>"
         f"<tr><td class='l'>Invoice No. &amp; Date</td><td><b>{_html.escape(inv_no)}</b> dated <b>{inv_date}</b></td></tr>"
         f"<tr><td class='l'>Consignee / Buyer</td><td><b>{_html.escape(consignee)}</b><br>{_html.escape(cons_addr)}</td></tr>"
         f"<tr><td class='l'>Description of Goods</td><td><b>{goods_label}</b></td></tr>"
@@ -12231,3 +12274,733 @@ function shWa(){{window.open('https://wa.me/?text='+encodeURIComponent({json.dum
 <div id='kitWrap'>{content_html}</div>
 </body></html>"""
     return HTMLResponse(html_out)
+
+
+# =====================================================================
+# AI SMART DOCUMENT MEMORY (AD Code / LUT / RCMC / Business & Family Docs)
+# + MULTI-DAY PERSONAL CA EXPORT CASE ASSISTANT
+# Note: All saved numbers live ONLY in the private server SQLite DB —
+# NEVER committed to the public GitHub repository!
+# =====================================================================
+
+_EXPORT_COUNTRIES = {
+    "canada": ("Canada", "Toronto Airport (YYZ, Canada)", "USD"),
+    "usa": ("USA", "New York JFK / Newark (USA)", "USD"),
+    "america": ("USA", "New York JFK / Newark (USA)", "USD"),
+    "new york": ("USA", "New York JFK (USA)", "USD"),
+    "dubai": ("UAE (Dubai)", "Dubai Airport (DXB, UAE)", "USD"),
+    "uae": ("UAE", "Dubai Airport (DXB, UAE)", "USD"),
+    "hong kong": ("Hong Kong", "Hong Kong Airport (HKG)", "USD"),
+    "hongkong": ("Hong Kong", "Hong Kong Airport (HKG)", "USD"),
+    "hk": ("Hong Kong", "Hong Kong Airport (HKG)", "USD"),
+    "belgium": ("Belgium", "Antwerp / Brussels (Belgium)", "USD"),
+    "antwerp": ("Belgium", "Antwerp / Brussels (Belgium)", "USD"),
+    "israel": ("Israel", "Tel Aviv Airport (TLV, Israel)", "USD"),
+    "uk": ("United Kingdom", "London Heathrow (LHR, UK)", "USD"),
+    "london": ("United Kingdom", "London Heathrow (LHR, UK)", "USD"),
+    "singapore": ("Singapore", "Singapore Airport (SIN)", "USD"),
+    "australia": ("Australia", "Sydney / Melbourne Airport (Australia)", "USD"),
+    "germany": ("Germany", "Frankfurt Airport (FRA, Germany)", "EUR"),
+    "europe": ("Europe", "Frankfurt / Brussels Airport", "EUR"),
+    "thailand": ("Thailand", "Bangkok Airport (BKK, Thailand)", "USD"),
+    "bangkok": ("Thailand", "Bangkok Airport (BKK, Thailand)", "USD"),
+    "japan": ("Japan", "Tokyo Narita (NRT, Japan)", "USD"),
+    "china": ("China", "Shanghai / Hong Kong", "USD"),
+    "કેનેડા": ("Canada", "Toronto Airport (YYZ, Canada)", "USD"),
+    "દુબઈ": ("UAE (Dubai)", "Dubai Airport (DXB, UAE)", "USD"),
+    "અમેરિકા": ("USA", "New York JFK (USA)", "USD"),
+}
+
+_AI_OWNER_MAP = {
+    "pappa": "pappa", "papa": "pappa", "father": "pappa", "dad": "pappa", "પપ્પા": "pappa",
+    "mummy": "mummy", "mom": "mummy", "mother": "mummy", "મમ્મી": "mummy",
+    "wife": "wife", "patni": "wife", "bairo": "wife", "વાઈફ": "wife", "પત્ની": "wife",
+    "son": "son", "dikro": "son", "beta": "son", "દીકરો": "son",
+    "daughter": "daughter", "dikri": "daughter", "beti": "daughter", "દીકરી": "daughter",
+    "company": "company", "firm": "company", "krishnashray": "company", "office": "company", "કંપની": "company",
+    "maro": "self", "maru": "self", "mara": "self", "self": "self", "my": "self", "મારો": "self", "મારું": "self",
+}
+
+_AI_DOC_TYPE_LABELS = {
+    "lut": "LUT (Letter of Undertaking)",
+    "ad_code": "AD Code (Bank Export Code)",
+    "rcmc": "GJEPC RCMC",
+    "aadhaar": "Aadhaar Card",
+    "pan": "PAN Card",
+    "passport": "Passport",
+    "gst": "GSTIN",
+    "bank": "Bank Account",
+    "license": "License / Certificate",
+    "misc": "Other Document",
+}
+
+
+def _ai_memory_ensure_tables():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS ai_memory_docs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_tag TEXT DEFAULT 'company',
+        doc_type TEXT DEFAULT 'misc',
+        doc_label TEXT DEFAULT '',
+        doc_number TEXT DEFAULT '',
+        doc_date TEXT DEFAULT '',
+        valid_upto TEXT DEFAULT '',
+        extra_port TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
+        created_at TEXT,
+        updated_at TEXT
+    )""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS export_cases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        case_title TEXT DEFAULT '',
+        country TEXT DEFAULT '',
+        port_discharge TEXT DEFAULT '',
+        buyer_name TEXT DEFAULT '',
+        buyer_address TEXT DEFAULT '',
+        buyer_tax_id TEXT DEFAULT '',
+        mal_type TEXT DEFAULT 'polish',
+        carats REAL DEFAULT 0,
+        pcs INTEGER DEFAULT 0,
+        currency TEXT DEFAULT 'USD',
+        rate_per_ct REAL DEFAULT 0,
+        exchange_rate REAL DEFAULT 88.0,
+        deal_type TEXT DEFAULT 'sale',
+        courier_cha TEXT DEFAULT 'Malca-Amit / Brink''s / Diamond CHA',
+        marks_pkg TEXT DEFAULT '',
+        no_kind_pkg TEXT DEFAULT '',
+        current_step INTEGER DEFAULT 1,
+        linked_proforma_id INTEGER DEFAULT 0,
+        linked_export_id INTEGER DEFAULT 0,
+        linked_packing_id INTEGER DEFAULT 0,
+        shipping_bill_no TEXT DEFAULT '',
+        awb_no TEXT DEFAULT '',
+        ebrc_no TEXT DEFAULT '',
+        status TEXT DEFAULT 'active',
+        history_json TEXT DEFAULT '[]',
+        notes TEXT DEFAULT '',
+        created_at TEXT,
+        updated_at TEXT
+    )""")
+    conn.commit()
+    conn.close()
+
+
+def _ai_sync_doc_to_company(doc_type: str, doc_number: str, doc_date: str, extra_port: str):
+    """Auto-sync LUT / AD Code / RCMC straight into app5_company so ALL future PDFs auto-fetch them."""
+    dt = (doc_type or "").strip().lower()
+    if dt not in ("lut", "ad_code", "rcmc"):
+        return False
+    _app5_ensure_tables()
+    _app5_company_row()
+    conn = get_db()
+    cur = conn.cursor()
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if dt == "lut":
+        if doc_date:
+            cur.execute("UPDATE app5_company SET lut_no=?, lut_date=?, updated_at=? WHERE id=(SELECT MIN(id) FROM app5_company)", (doc_number, doc_date, now_s))
+        else:
+            cur.execute("UPDATE app5_company SET lut_no=?, updated_at=? WHERE id=(SELECT MIN(id) FROM app5_company)", (doc_number, now_s))
+    elif dt == "ad_code":
+        if extra_port:
+            cur.execute("UPDATE app5_company SET ad_code=?, ad_port=?, updated_at=? WHERE id=(SELECT MIN(id) FROM app5_company)", (doc_number, extra_port, now_s))
+        else:
+            cur.execute("UPDATE app5_company SET ad_code=?, updated_at=? WHERE id=(SELECT MIN(id) FROM app5_company)", (doc_number, now_s))
+    elif dt == "rcmc":
+        cur.execute("UPDATE app5_company SET rcmc_no=?, updated_at=? WHERE id=(SELECT MIN(id) FROM app5_company)", (doc_number, now_s))
+    conn.commit()
+    conn.close()
+    return True
+
+
+def _ai_try_parse_doc_save(raw_text: str, low_q: str):
+    """Detect user saying 'maro AD code ... save kari le' / 'LUT ... save kar' / 'pappa no aadhaar ... save kar'."""
+    import re as _re
+    if any(w in low_q for w in ("saved ", "batav", "show", "list", "ketla", "?", "બતાવ", "લિસ્ટ")):
+        return None
+    save_verbs = ("save kar", "save", "yaad rakh", "sachav", "store", "set kar", "update kar", "સેવ", "સાચવ", "યાદ રાખ")
+    if not any(_re.search(rf"\b{_re.escape(sv)}\b", low_q) if sv.isascii() else (sv in low_q) for sv in save_verbs):
+        return None
+    if any(w in low_q for w in ("sell", "vech", "purchase", "kharid", "aavak", "javak", "memo")):
+        return None
+
+    doc_type = ""
+    if "ad code" in low_q or "ad_code" in low_q or "adcode" in low_q:
+        doc_type = "ad_code"
+    elif "lut" in low_q:
+        doc_type = "lut"
+    elif "rcmc" in low_q or "gjepc" in low_q:
+        doc_type = "rcmc"
+    elif "aadhaar" in low_q or "aadhar" in low_q or "adhar" in low_q or "આધાર" in low_q:
+        doc_type = "aadhaar"
+    elif _re.search(r"\bpan\b", low_q) or "પાન" in low_q:
+        doc_type = "pan"
+    elif "passport" in low_q or "પાસપોર્ટ" in low_q:
+        doc_type = "passport"
+    elif "gst" in low_q:
+        doc_type = "gst"
+    elif "license" in low_q or "licence" in low_q or "cert" in low_q:
+        doc_type = "license"
+    elif any(k in low_q for k in ("pappa", "papa", "mummy", "mom", "wife", "son", "daughter", "dikro", "dikri", "પપ્પા", "મમ્મી", "વાઈફ", "પત્ની", "દીકરો", "દીકરી", "doc", "document")):
+        doc_type = "misc"
+    if not doc_type:
+        return None
+
+    owner = "company" if doc_type in ("lut", "ad_code", "rcmc", "gst") else "self"
+    for kw, tg in _AI_OWNER_MAP.items():
+        if kw in low_q and not (doc_type in ("lut", "ad_code", "rcmc") and tg == "self"):
+            owner = tg
+            break
+
+    # Extract number cleanly
+    doc_no = ""
+    if doc_type == "aadhaar":
+        m = _re.search(r"\b(\d{4}[\s-]?\d{4}[\s-]?\d{4})\b", raw_text)
+        if m:
+            doc_no = m.group(1).strip()
+    elif doc_type == "pan":
+        m = _re.search(r"\b([A-Za-z]{5}\d{4}[A-Za-z])\b", raw_text)
+        if m:
+            doc_no = m.group(1).upper()
+    elif doc_type == "passport":
+        m = _re.search(r"\b([A-Za-z]\d{7})\b", raw_text)
+        if m:
+            doc_no = m.group(1).upper()
+    elif doc_type == "lut":
+        m = _re.search(r"\b([A-Za-z]{2}\d{10,16}[A-Za-z0-9]*)\b", raw_text)
+        if m:
+            doc_no = m.group(1).upper()
+    elif doc_type == "ad_code":
+        m = _re.search(r"\b(\d{6,14}[A-Za-z0-9-]*)\b", raw_text)
+        if m:
+            doc_no = m.group(1).strip()
+    if not doc_no:
+        m = _re.search(r"\b([A-Za-z0-9/-]{5,26})\b", raw_text)
+        candidates = [x for x in _re.findall(r"[A-Za-z0-9/-]{5,26}", raw_text) if any(ch.isdigit() for ch in x)]
+        # Skip dates like 01/04/2026
+        candidates = [x for x in candidates if not _re.match(r"^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$", x)]
+        if candidates:
+            doc_no = candidates[0].upper()
+
+    # Extract optional date
+    doc_date = ""
+    dm = _re.search(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b", raw_text)
+    if dm:
+        dd, mm, yy = int(dm.group(1)), int(dm.group(2)), int(dm.group(3))
+        if yy < 100:
+            yy += 2000
+        if 1 <= mm <= 12 and 1 <= dd <= 31:
+            doc_date = f"{yy:04d}-{mm:02d}-{dd:02d}"
+
+    extra_port = ""
+    if doc_type == "ad_code":
+        pm = _re.search(r"port\s*[:=-]?\s*([A-Za-z0-9-]+)", raw_text, _re.I)
+        if pm:
+            extra_port = pm.group(1).strip(" ,.")
+
+    label = f"{owner.title()} — {_AI_DOC_TYPE_LABELS.get(doc_type, doc_type)}"
+    will_sync = doc_type in ("lut", "ad_code", "rcmc")
+    return {
+        "ok": True,
+        "kind": "doc_save",
+        "summary_guj": (
+            f"આ {_AI_DOC_TYPE_LABELS.get(doc_type, doc_type)} સેવ કરવા માટે તૈયાર છે"
+            + (" (App 5 બિલ & Export Kit માં આપોઆપ auto-fetch થશે!)" if will_sync else " (તમારા પ્રાઈવેટ સર્વર DB માં સચવાશે!)")
+        ),
+        "doc": {
+            "owner_tag": owner,
+            "doc_type": doc_type,
+            "doc_label": label,
+            "doc_number": doc_no,
+            "doc_date": doc_date,
+            "valid_upto": "",
+            "extra_port": extra_port,
+            "notes": raw_text,
+            "sync_to_app5": will_sync,
+        },
+    }
+
+
+def _ai_try_recall_saved_doc(raw_text: str, low_q: str):
+    """Instantly recall saved LUT / AD Code / RCMC / Family & Business docs."""
+    doc_kws = (
+        "ad code", "ad_code", "adcode", "lut", "rcmc", "aadhaar", "aadhar", "adhar",
+        "passport", "saved doc", "saved docs", "mara doc", "badha doc", "badha document",
+        "pappa", "papa", "mummy", "mom", "wife", "daughter", "son", "dikro", "dikri",
+        "આધાર", "પાસપોર્ટ", "પપ્પા", "મમ્મી", "વાઈફ", "પત્ની", "દીકરો", "દીકરી", "ડોક્યુમેન્ટ",
+    )
+    if not any(kw in low_q for kw in doc_kws):
+        return None
+    if any(w in low_q for w in ("export case", "canada", "dubai", "hong kong", "usa")):
+        return None
+
+    co = _app5_company_row()
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM ai_memory_docs ORDER BY updated_at DESC, id DESC").fetchall()]
+    conn.close()
+
+    # Filter if asking for specific owner or doc_type
+    want_owner = None
+    for kw, tg in _AI_OWNER_MAP.items():
+        if kw in low_q and tg not in ("self",):
+            want_owner = tg
+            break
+    want_type = None
+    for tk, keys in [
+        ("ad_code", ("ad code", "ad_code", "adcode")),
+        ("lut", ("lut",)),
+        ("rcmc", ("rcmc",)),
+        ("aadhaar", ("aadhaar", "aadhar", "adhar", "આધાર")),
+        ("passport", ("passport", "પાસપોર્ટ")),
+        ("pan", (" pan", "pan ", "પાન")),
+    ]:
+        if any(k in low_q for k in keys):
+            want_type = tk
+            break
+
+    matched = rows
+    if want_owner:
+        matched = [r for r in matched if (r.get("owner_tag") or "").lower() == want_owner]
+    if want_type:
+        matched = [r for r in matched if (r.get("doc_type") or "").lower() == want_type]
+
+    lines = []
+    if want_type in (None, "lut") and not want_owner:
+        ln = (co.get("lut_no") or "").strip()
+        ld = (co.get("lut_date") or "").strip()
+        lines.append(f"📄 <b>LUT (App 5):</b> {('<b>' + ln + '</b>' + (f' (Date: {ld})' if ld else '')) if ln else '⚠️ હજુ સેવ નથી — લખો: \"maro LUT ... save kar\"'}")
+    if want_type in (None, "ad_code") and not want_owner:
+        ac = (co.get("ad_code") or "").strip()
+        ap = (co.get("ad_port") or "").strip()
+        lines.append(f"🏦 <b>AD Code (App 5):</b> {('<b>' + ac + '</b>' + (f' (Port: {ap})' if ap else '')) if ac else '⚠️ હજુ સેવ નથી — લખો: \"maro AD code ... save kar\"'}")
+    if want_type in (None, "rcmc") and not want_owner:
+        rc = (co.get("rcmc_no") or "").strip()
+        lines.append(f"💎 <b>GJEPC RCMC (App 5):</b> {('<b>' + rc + '</b>') if rc else '⚠️ હજુ સેવ નથી'}")
+    if want_type is None and not want_owner:
+        lines.append(f"🏢 <b>GSTIN:</b> {co.get('gstin')} | <b>PAN:</b> {co.get('pan')} | <b>IEC:</b> {co.get('iec') or '5212015359'}")
+
+    if matched:
+        if lines:
+            lines.append("━━━━━━━━━━━━━━━")
+        for r in matched[:15]:
+            dt_lbl = _AI_DOC_TYPE_LABELS.get(r.get("doc_type"), r.get("doc_type"))
+            extra = f" | Date: {_kw_fmt_date(r['doc_date'])}" if r.get("doc_date") else ""
+            if r.get("extra_port"):
+                extra += f" | Port: {r['extra_port']}"
+            lines.append(f"• <b>{(r.get('owner_tag') or '').title()}</b> — {dt_lbl}: <b>{r.get('doc_number') or '-'}</b>{extra}")
+    elif not lines:
+        lines.append("હજુ આ નામનું કોઈ ડોક્યુમેન્ટ સેવ નથી. લખો: દા.ત. <i>\"pappa no aadhaar 1234 5678 9012 save kari le\"</i>")
+
+    return {
+        "ok": True,
+        "kind": "query",
+        "summary_guj": f"આ રહ્યા તમારા સાચવેલા ડોક્યુમેન્ટ્સ ({len(matched)} કસ્ટમ એન્ટ્રી):",
+        "query": {
+            "title": "🗂️ સાચવેલા ડોક્યુમેન્ટ્સ (Auto-Fetch Memory)",
+            "lines": lines,
+            "buttons": [{"label": "🪪 Company KYC PDF", "url": "/api/app5/kyc/pdf"}],
+        },
+    }
+
+
+def _ai_handle_export_case_chat(raw_text: str, low_q: str):
+    """Multi-day Stateful Personal CA Export Case Assistant!"""
+    import re as _re
+    matched_country = None
+    for kw, info in _EXPORT_COUNTRIES.items():
+        if kw in low_q:
+            matched_country = info
+            break
+
+    is_status_q = any(w in low_q for w in (
+        "kale aapne", "kale shu", "export status", "export case", "export aagal",
+        "next step", "baki che doc", "kayu bill", "malca", "brink", "bvc", "ferrari",
+        "shipping bill", "awb", "ebrc", "e-brc", "firc", "export guide", "aagal vadharo",
+        "કાલે શું", "આગળ", "એક્સપોર્ટ સ્ટેટસ", "કયું બિલ",
+    ))
+    is_new_order = bool(matched_country) and any(w in low_q for w in (
+        "order", "export", "sample", "mokal", "bhej", "party", "buyer", "ct", "carat", "new", "start",
+        "ઓર્ડર", "મોકલ", "એક્સપોર્ટ", "સેમ્પલ",
+    ))
+    if not (is_status_q or is_new_order):
+        return None
+
+    conn = get_db()
+    co = _app5_company_row()
+    # Find latest active case (matching country if specified)
+    cases = [dict(r) for r in conn.execute("SELECT * FROM export_cases WHERE status='active' ORDER BY updated_at DESC, id DESC").fetchall()]
+    active_case = None
+    if matched_country:
+        for c in cases:
+            if (c.get("country") or "").lower() == matched_country[0].lower():
+                active_case = c
+                break
+    if active_case is None and cases and is_status_q:
+        active_case = cases[0]
+
+    # Parse any new details supplied right inside this message
+    ct_m = _re.search(r"(\d+(?:\.\d+)?)\s*(?:ct|carat|carats|કેરેટ)", low_q)
+    parsed_ct = float(ct_m.group(1)) if ct_m else 0.0
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    if active_case is None and (matched_country or "export" in low_q):
+        country, port_dis, curr = matched_country or ("Foreign Country", "Destination Airport", "USD")
+        deal_t = "free_sample" if "free" in low_q else ("consignment" if any(w in low_q for w in ("consign", "approval", "memo", "return")) else ("paid_sample" if "sample" in low_q else "sale"))
+        title = f"{country} — {parsed_ct:.2f} ct Export" if parsed_ct > 0 else f"{country} Export"
+        hist = [{"at": now_s, "msg": f"કેસ ચાલુ કર્યો: {title}"}]
+        cur = conn.cursor()
+        cur.execute("""INSERT INTO export_cases
+            (case_title, country, port_discharge, currency, carats, deal_type, current_step, history_json, status, notes, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,1,?,'active',?,?,?)""",
+            (title, country, port_dis, curr, parsed_ct, deal_t, json.dumps(hist, ensure_ascii=False), raw_text, now_s, now_s))
+        cid = cur.lastrowid
+        conn.commit()
+        active_case = dict(cur.execute("SELECT * FROM export_cases WHERE id=?", (cid,)).fetchone())
+    conn.close()
+
+    if active_case is None:
+        return None
+
+    # Update carats if user mentioned a number and case had 0
+    if parsed_ct > 0 and float(active_case.get("carats") or 0) <= 0:
+        conn = get_db()
+        conn.execute("UPDATE export_cases SET carats=?, updated_at=? WHERE id=?", (parsed_ct, now_s, active_case["id"]))
+        conn.commit()
+        active_case = dict(conn.execute("SELECT * FROM export_cases WHERE id=?", (active_case["id"],)).fetchone())
+        conn.close()
+
+    # Check if user reports courier/AWB/Shipping Bill/e-BRC progress
+    step_now = int(active_case.get("current_step") or 1)
+    if any(w in low_q for w in ("ebrc", "e-brc", "firc", "paisa aavya", "payment aavya")):
+        step_hint = "પૈસા Bank of Baroda માં આવી ગયા! હવે FIRC/e-BRC નંબર નીચે નાખીને કેસ Close કરો!"
+    elif any(w in low_q for w in ("shipping bill", "awb", "airway", "malca", "brink", "bvc", "cha")):
+        step_hint = "સરસ બોસ! CHA / Malca-Amit પાસેથી મળેલ **Shipping Bill No.** અને **AWB No.** નીચે નાખીને સેવ કરો — પછી બાયરને ટ્રેકિંગ & PDF મોકલી દેજો!"
+    elif step_now == 1:
+        step_hint = "બાયરની 4 વિગત નીચે ભરો → 1 ક્લિકમાં **Proforma Invoice** બની જશે!"
+    elif step_now == 2:
+        step_hint = "Proforma રેડી છે! બાયર મંજૂરી આપે એટલે **Export Invoice + Packing List + Export Kit (4 PDF)** બનાવો!"
+    elif step_now == 3:
+        step_hint = "તમારા બધા ડોક્યુમેન્ટ્સ રેડી છે! હવે આ **4 PDF Malca-Amit / Brink's / CHA** ને મોકલી દો — એમનો જવાબ/Shipping Bill આવે ત્યારે અહીં લખજો!"
+    elif step_now == 4:
+        step_hint = "પાર્સલ રવાના થયું! Bank of Baroda માં USD આવે એટલે **FIRC / e-BRC** નોંધીને કેસ Close કરો!"
+    else:
+        step_hint = "આ એક્સપોર્ટ કેસ પૂરો (Closed) થઈ ગયો છે! 🎉"
+
+    lut_ok = bool((co.get("lut_no") or "").strip())
+    ad_ok = bool((co.get("ad_code") or "").strip())
+    hist = []
+    try:
+        hist = json.loads(active_case.get("history_json") or "[]")
+    except Exception:
+        hist = []
+
+    return {
+        "ok": True,
+        "kind": "export_wizard",
+        "summary_guj": (
+            f"બોસ, તમારો {active_case['country']} ({float(active_case.get('carats') or 0):.2f} ct) એક્સપોર્ટ કેસ ચાલુ છે (Step {step_now}/4) — "
+            f"{step_hint}"
+        ),
+        "export_case": active_case,
+        "history": hist[-6:],
+        "readiness": {
+            "gstin_ok": True,
+            "iec_ok": True,
+            "bank_ok": True,
+            "lut_ok": lut_ok,
+            "lut_no": (co.get("lut_no") or "").strip(),
+            "ad_ok": ad_ok,
+            "ad_code": (co.get("ad_code") or "").strip(),
+            "rcmc_no": (co.get("rcmc_no") or "").strip(),
+        },
+    }
+
+
+class AiDocSaveReq(BaseModel):
+    owner_tag: Optional[str] = "company"
+    doc_type: Optional[str] = "misc"
+    doc_label: Optional[str] = ""
+    doc_number: str
+    doc_date: Optional[str] = ""
+    valid_upto: Optional[str] = ""
+    extra_port: Optional[str] = ""
+    notes: Optional[str] = ""
+
+
+@router.get("/api/app4/ai_docs")
+def list_ai_memory_docs(owner: str = "", doc_type: str = ""):
+    _ai_memory_ensure_tables()
+    conn = get_db()
+    wh, prms = [], []
+    if owner.strip():
+        wh.append("LOWER(owner_tag)=?")
+        prms.append(owner.strip().lower())
+    if doc_type.strip():
+        wh.append("LOWER(doc_type)=?")
+        prms.append(doc_type.strip().lower())
+    sql = "SELECT * FROM ai_memory_docs" + ((" WHERE " + " AND ".join(wh)) if wh else "") + " ORDER BY updated_at DESC, id DESC"
+    rows = [dict(r) for r in conn.execute(sql, prms).fetchall()]
+    conn.close()
+    co = _app5_company_row()
+    return {
+        "docs": rows,
+        "company_export_meta": {
+            "lut_no": (co.get("lut_no") or "").strip(),
+            "lut_date": (co.get("lut_date") or "").strip(),
+            "ad_code": (co.get("ad_code") or "").strip(),
+            "ad_port": (co.get("ad_port") or "").strip(),
+            "rcmc_no": (co.get("rcmc_no") or "").strip(),
+        },
+    }
+
+
+@router.post("/api/app4/ai_docs/save")
+def save_ai_memory_doc(req: AiDocSaveReq):
+    _ai_memory_ensure_tables()
+    num = (req.doc_number or "").strip()
+    if not num:
+        raise HTTPException(status_code=400, detail="ડોક્યુમેન્ટ નંબર જરૂરી છે!")
+    owner = (req.owner_tag or "company").strip().lower()
+    dtype = (req.doc_type or "misc").strip().lower()
+    lbl = (req.doc_label or "").strip() or f"{owner.title()} — {_AI_DOC_TYPE_LABELS.get(dtype, dtype)}"
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    conn = get_db()
+    cur = conn.cursor()
+    # Upsert if same (owner_tag, doc_type) exists for unique company codes like lut/ad_code/rcmc
+    existing = None
+    if dtype in ("lut", "ad_code", "rcmc"):
+        existing = cur.execute("SELECT id FROM ai_memory_docs WHERE LOWER(doc_type)=? LIMIT 1", (dtype,)).fetchone()
+    if existing:
+        cur.execute("""UPDATE ai_memory_docs
+            SET owner_tag=?, doc_label=?, doc_number=?, doc_date=?, valid_upto=?, extra_port=?, notes=?, updated_at=?
+            WHERE id=?""",
+            (owner, lbl, num, req.doc_date or "", req.valid_upto or "", req.extra_port or "", req.notes or "", now_s, existing["id"]))
+        did = existing["id"]
+    else:
+        cur.execute("""INSERT INTO ai_memory_docs
+            (owner_tag, doc_type, doc_label, doc_number, doc_date, valid_upto, extra_port, notes, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (owner, dtype, lbl, num, req.doc_date or "", req.valid_upto or "", req.extra_port or "", req.notes or "", now_s, now_s))
+        did = cur.lastrowid
+    conn.commit()
+    conn.close()
+
+    synced = _ai_sync_doc_to_company(dtype, num, (req.doc_date or "").strip(), (req.extra_port or "").strip())
+    log_audit("Kamlesh Dobariya", "SAVE", "ai_memory_doc", str(did), f"Saved {dtype} for {owner} (synced_app5={synced})")
+    return {"ok": True, "id": did, "synced_to_app5": synced, "message": "સેવ થઈ ગયું!" + (" App 5 માં પણ ઓટો-અપડેટ થઈ ગયું ✅" if synced else "")}
+
+
+@router.delete("/api/app4/ai_docs/{doc_id}")
+def delete_ai_memory_doc(doc_id: int):
+    _ai_memory_ensure_tables()
+    conn = get_db()
+    conn.execute("DELETE FROM ai_memory_docs WHERE id=?", (doc_id,))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+
+class ExportCaseActionReq(BaseModel):
+    case_id: Optional[int] = None
+    action: str = "save"  # save | make_proforma | make_export_docs | save_shipping | close_case
+    country: Optional[str] = ""
+    port_discharge: Optional[str] = ""
+    buyer_name: Optional[str] = ""
+    buyer_address: Optional[str] = ""
+    buyer_tax_id: Optional[str] = ""
+    mal_type: Optional[str] = "polish"
+    carats: Optional[float] = 0.0
+    pcs: Optional[int] = 0
+    currency: Optional[str] = "USD"
+    rate_per_ct: Optional[float] = 0.0
+    exchange_rate: Optional[float] = 88.0
+    deal_type: Optional[str] = "sale"
+    courier_cha: Optional[str] = "Malca-Amit / Brink's / Diamond CHA"
+    marks_pkg: Optional[str] = ""
+    no_kind_pkg: Optional[str] = ""
+    shipping_bill_no: Optional[str] = ""
+    awb_no: Optional[str] = ""
+    ebrc_no: Optional[str] = ""
+    notes: Optional[str] = ""
+
+
+@router.get("/api/app4/export_cases")
+def list_export_cases(status: str = ""):
+    _ai_memory_ensure_tables()
+    conn = get_db()
+    if status.strip():
+        rows = [dict(r) for r in conn.execute("SELECT * FROM export_cases WHERE status=? ORDER BY updated_at DESC, id DESC", (status.strip(),)).fetchall()]
+    else:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM export_cases ORDER BY updated_at DESC, id DESC").fetchall()]
+    conn.close()
+    return {"cases": rows}
+
+
+@router.post("/api/app4/export_cases/action")
+def export_case_action(req: ExportCaseActionReq):
+    """Creates/updates an Export Case AND generates real App 5 Proforma / Export Invoice / Packing List in 1 click!"""
+    _ai_memory_ensure_tables()
+    _app5_ensure_tables()
+    co = _app5_company_row()
+    conn = get_db()
+    cur = conn.cursor()
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    today_s = datetime.now().strftime("%Y-%m-%d")
+
+    if req.case_id:
+        row = cur.execute("SELECT * FROM export_cases WHERE id=?", (req.case_id,)).fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Export case મળ્યો નથી!")
+        c = dict(row)
+    else:
+        hist0 = [{"at": now_s, "msg": f"નવો કેસ: {req.country or 'Foreign'} ({req.carats or 0} ct)"}]
+        cur.execute("""INSERT INTO export_cases
+            (case_title, country, port_discharge, buyer_name, buyer_address, buyer_tax_id, mal_type, carats, pcs,
+             currency, rate_per_ct, exchange_rate, deal_type, courier_cha, marks_pkg, no_kind_pkg,
+             current_step, history_json, status, notes, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,'active',?,?,?)""",
+            (f"{req.country or 'Foreign'} — {req.carats or 0:.2f} ct", req.country or "", req.port_discharge or "",
+             req.buyer_name or "", req.buyer_address or "", req.buyer_tax_id or "", req.mal_type or "polish",
+             float(req.carats or 0), int(req.pcs or 0), (req.currency or "USD").upper(),
+             float(req.rate_per_ct or 0), float(req.exchange_rate or 88.0), req.deal_type or "sale",
+             req.courier_cha or "Malca-Amit", req.marks_pkg or "", req.no_kind_pkg or "",
+             json.dumps(hist0, ensure_ascii=False), req.notes or "", now_s, now_s))
+        conn.commit()
+        c = dict(cur.execute("SELECT * FROM export_cases WHERE id=?", (cur.lastrowid,)).fetchone())
+
+    # Merge incoming fields
+    for f in ("country", "port_discharge", "buyer_name", "buyer_address", "buyer_tax_id", "mal_type",
+              "currency", "deal_type", "courier_cha", "marks_pkg", "no_kind_pkg",
+              "shipping_bill_no", "awb_no", "ebrc_no", "notes"):
+        val = getattr(req, f)
+        if val is not None and str(val).strip() != "":
+            c[f] = str(val).strip()
+    if req.carats and float(req.carats) > 0:
+        c["carats"] = float(req.carats)
+    if req.pcs and int(req.pcs) > 0:
+        c["pcs"] = int(req.pcs)
+    if req.rate_per_ct and float(req.rate_per_ct) > 0:
+        c["rate_per_ct"] = float(req.rate_per_ct)
+    if req.exchange_rate and float(req.exchange_rate) > 0:
+        c["exchange_rate"] = float(req.exchange_rate)
+    c["case_title"] = f"{c.get('country') or 'Foreign'} — {float(c.get('carats') or 0):.2f} ct ({c.get('buyer_name') or 'Buyer'})"
+
+    try:
+        hist = json.loads(c.get("history_json") or "[]")
+    except Exception:
+        hist = []
+
+    def _mal_meta(mt):
+        mt = (mt or "polish").lower()
+        if mt == "cvd":
+            return "CVD / HPHT LAB GROWN POLISHED DIAMONDS", "7104 91 00"
+        if mt == "rough":
+            return "NATURAL ROUGH DIAMONDS", "7102 31 00"
+        return "NATURAL CUT & POLISHED DIAMONDS", "7102 39 00"
+
+    def _pay_terms(dt):
+        if dt == "free_sample":
+            return "Sample of No Commercial Value — Value for Customs Purpose Only"
+        if dt == "consignment":
+            return "Sent on Consignment / Approval (Returnable)"
+        if dt == "paid_sample":
+            return "Paid Sample — 100% Advance / Wire Transfer"
+        return "Against Export Invoice / Wire Transfer (FEMA Compliant)"
+
+    def _create_app5_doc(inv_type: str):
+        desc, hsn = _mal_meta(c.get("mal_type"))
+        ct = float(c.get("carats") or 0.0)
+        rt = float(c.get("rate_per_ct") or 0.0)
+        amt = round(ct * rt, 2)
+        fx = float(c.get("exchange_rate") or 88.0)
+        lut_used = 1
+        prefix = APP5_NO_PREFIX.get(inv_type, "EXP/26-27/")
+        cnt = int(cur.execute("SELECT COUNT(*) FROM app5_invoices WHERE invoice_type=?", (inv_type,)).fetchone()[0] or 0)
+        inv_no = f"{prefix}{cnt + 1:03d}"
+        marks = c.get("marks_pkg") or f"KJ/{(c.get('country') or 'EXP')[:3].upper()}/{c['id']:02d}"
+        pkgs = c.get("no_kind_pkg") or f"1 Sealed Box | Net Wt: {ct*0.2:.2f}g"
+        items = [{"desc": desc, "hsn": hsn, "qty": int(c.get("pcs") or 0), "carats": ct, "rate": rt, "per": "CTS", "less_pct": 0.0, "amount": amt}]
+        totals = {"taxable": amt, "cgst": 0.0, "sgst": 0.0, "igst": 0.0, "total_tax": 0.0, "grand": amt}
+        extra_note = f"Export Case #{c['id']} | Deal: {c.get('deal_type')} | Buyer Tax ID: {c.get('buyer_tax_id') or '-'}"
+        if (co.get("ad_code") or "").strip():
+            extra_note += f" | AD Code: {co['ad_code'].strip()}"
+        if (co.get("lut_no") or "").strip():
+            extra_note += f" | LUT: {co['lut_no'].strip()}"
+        cur.execute("""INSERT INTO app5_invoices
+            (invoice_type, invoice_no, invoice_date, copy_type, buyer_name, buyer_address, buyer_gstin, buyer_state,
+             consignee_name, consignee_address, currency, exchange_rate, port_loading, port_discharge, final_destination,
+             delivery_terms, payment_terms, country_origin, marks_pkg, no_kind_pkg, lut_used,
+             igst_pct, cgst_pct, sgst_pct, items_json, totals_json, notes, created_by, created_at, bill_direction)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,0,0,?,?,?,'Kamlesh Dobariya',?,'sell')""",
+            (inv_type, inv_no, today_s, "customs" if inv_type != "proforma" else "buyer",
+             c.get("buyer_name") or "", c.get("buyer_address") or "", c.get("buyer_tax_id") or "", c.get("country") or "",
+             c.get("buyer_name") or "", c.get("buyer_address") or "", c.get("currency") or "USD", fx,
+             "Mumbai / Surat Airport (India)", c.get("port_discharge") or c.get("country") or "",
+             c.get("country") or "", "CIF / Door-to-Door", _pay_terms(c.get("deal_type")), "INDIA",
+             marks, pkgs, lut_used, json.dumps(items), json.dumps(totals), extra_note, now_s))
+        return cur.lastrowid, inv_no
+
+    created_msg = ""
+    act = (req.action or "save").strip().lower()
+    if act == "make_proforma":
+        if not c.get("buyer_name") or float(c.get("carats") or 0) <= 0 or float(c.get("rate_per_ct") or 0) <= 0:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Proforma બનાવવા બાયરનું નામ, કેરેટ અને ભાવ (USD/ct) જરૂરી છે!")
+        pid, pno = _create_app5_doc("proforma")
+        c["linked_proforma_id"] = pid
+        c["current_step"] = max(int(c.get("current_step") or 1), 2)
+        hist.append({"at": now_s, "msg": f"Proforma Invoice ({pno}) બનાવ્યું!"})
+        created_msg = f"Proforma Invoice ({pno}) બની ગયું છે! બાયરને WhatsApp કરીને મંજૂરી લો."
+    elif act == "make_export_docs":
+        if not c.get("buyer_name") or float(c.get("carats") or 0) <= 0 or float(c.get("rate_per_ct") or 0) <= 0:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Export Invoice બનાવવા બાયરનું નામ, કેરેટ અને ભાવ (USD/ct) જરૂરી છે!")
+        eid, eno = _create_app5_doc("export")
+        pkid, pkno = _create_app5_doc("packing")
+        c["linked_export_id"] = eid
+        c["linked_packing_id"] = pkid
+        c["current_step"] = max(int(c.get("current_step") or 1), 3)
+        hist.append({"at": now_s, "msg": f"Export Invoice ({eno}) + Packing List ({pkno}) + Export Kit (4 PDF) તૈયાર!"})
+        created_msg = f"Export Invoice ({eno}) + Packing List ({pkno}) + 📦 Export Kit તૈયાર છે! હવે {c.get('courier_cha')} ને મોકલી દો."
+    elif act == "save_shipping":
+        c["current_step"] = max(int(c.get("current_step") or 1), 4)
+        hist.append({"at": now_s, "msg": f"Shipping Bill: {c.get('shipping_bill_no') or '-'} | AWB: {c.get('awb_no') or '-'}"})
+        created_msg = "Shipping Bill & AWB નોંધાઈ ગયા! હવે Bank of Baroda માં USD આવે એટલે FIRC/e-BRC નોંધીને કેસ Close કરો."
+    elif act == "close_case":
+        c["current_step"] = 5
+        c["status"] = "closed"
+        hist.append({"at": now_s, "msg": f"કેસ બંધ! e-BRC/FIRC: {c.get('ebrc_no') or 'DONE'}"})
+        created_msg = "🎉 અભિનંદન બોસ! આ એક્સપોર્ટ કેસ 100% પૂરો (Closed) થઈ ગયો છે!"
+    else:
+        hist.append({"at": now_s, "msg": "કેસની વિગત અપડેટ કરી."})
+        created_msg = "કેસની વિગત સેવ થઈ ગઈ!"
+
+    cur.execute("""UPDATE export_cases SET
+        case_title=?, country=?, port_discharge=?, buyer_name=?, buyer_address=?, buyer_tax_id=?,
+        mal_type=?, carats=?, pcs=?, currency=?, rate_per_ct=?, exchange_rate=?, deal_type=?,
+        courier_cha=?, marks_pkg=?, no_kind_pkg=?, current_step=?, linked_proforma_id=?,
+        linked_export_id=?, linked_packing_id=?, shipping_bill_no=?, awb_no=?, ebrc_no=?,
+        status=?, history_json=?, notes=?, updated_at=? WHERE id=?""",
+        (c["case_title"], c["country"], c["port_discharge"], c["buyer_name"], c["buyer_address"], c["buyer_tax_id"],
+         c["mal_type"], c["carats"], c["pcs"], c["currency"], c["rate_per_ct"], c["exchange_rate"], c["deal_type"],
+         c["courier_cha"], c["marks_pkg"], c["no_kind_pkg"], c["current_step"], c["linked_proforma_id"],
+         c["linked_export_id"], c["linked_packing_id"], c["shipping_bill_no"], c["awb_no"], c["ebrc_no"],
+         c["status"], json.dumps(hist, ensure_ascii=False), c["notes"], now_s, c["id"]))
+    conn.commit()
+    updated = dict(cur.execute("SELECT * FROM export_cases WHERE id=?", (c["id"],)).fetchone())
+    conn.close()
+    return {
+        "ok": True,
+        "message": created_msg,
+        "export_case": updated,
+        "history": hist[-6:],
+        "readiness": {
+            "gstin_ok": True, "iec_ok": True, "bank_ok": True,
+            "lut_ok": bool((co.get("lut_no") or "").strip()), "lut_no": (co.get("lut_no") or "").strip(),
+            "ad_ok": bool((co.get("ad_code") or "").strip()), "ad_code": (co.get("ad_code") or "").strip(),
+            "rcmc_no": (co.get("rcmc_no") or "").strip(),
+        },
+    }
+
