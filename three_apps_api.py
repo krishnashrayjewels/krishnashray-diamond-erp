@@ -12183,11 +12183,13 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
                 '{"type":"sell|gst_bill|doc_save|purchase|aavak|javak|memo","date":"YYYY-MM-DD","party_name":"","broker_name":"","lot_no":"PARCEL",'
                 '"carats":0.0,"pcs":0,"rate_per_carat":0.0,"less_pct":0.0,"dalali_pct":0.0,"tip_ct":0.0,"terms_days":30,'
                 '"amount":0.0,"category":"Payment|Uchhina|Investment|Payment to Party|Kharcho|Upad",'
-                '"location":"cash_haath|bob_bank|private_bank","notes":"","hsn":"7102 39 00","gst_rate":1.5,'
+                '"location":"cash_haath|bob_bank|private_bank","notes":"","hsn":"7102 39 00","gst_rate":1.5,"per":"CTS|NOS","period":"",'
                 '"buyer_gstin":"","buyer_pan":"","buyer_address":"","buyer_state":"",'
                 '"doc_type":"lut|ad_code|rcmc|aadhaar|pan|passport|gst|bank|license|misc","owner_tag":"company|self|pappa|mummy|wife|son|daughter|other",'
                 '"doc_number":"","doc_date":"YYYY-MM-DD","extra_port":"","doc_label":"","summary_guj":"Short 1-line Gujarati summary of what you understood"}'
                 "\nRules:\n"
+                "- IMPORTANT: A photo may be rotated 90 degrees sideways — read it carefully regardless of orientation!\n"
+                "- If user asks for 'job work'/'majuri'/'karigar' OR photo is a 'Kariger Wise Receipt Report' / wage slip (e.g. Parmes Diamond Manufacturing LLP): set type='gst_bill', hsn='9988', per='NOS', gst_rate=1.5, pcs=Rcv Pcs (or Pcs), carats=Rcv Carats (or Carats), amount=Wage Amt (total wage in INR), rate_per_carat=(Wage Amt / pcs if pcs>0), period='DD/MM/YYYY To DD/MM/YYYY' (from 'From ... To ...' header), and party_name=company name on the slip header (NOT Krishnashray Jewels, because Krishnashray Jewels is OUR company!).\n"
                 "- If photo is an AD Code Letter / LUT certificate / RCMC / Aadhaar / PAN / Passport, set type='doc_save' and accurately extract doc_number, doc_date, extra_port (port code like INBOM4 for AD code), doc_type, owner_tag.\n"
                 "- If a KYC photo / GST certificate / visiting card / letterhead is attached, extract buyer_gstin (15 chars), buyer_pan (10 chars), buyer_address, buyer_state, and party_name DIRECTLY from the photo!\n"
                 "- Match party/broker spelling to known lists when clear (e.g. 'savjibhai' -> 'Savajibhai Kotadiya', 'dk' -> 'D K Diamond', 'shailesh' -> 'Factory (Shailesh)').\n"
@@ -12294,8 +12296,22 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         b_addr = (kinfo.get("address") or parsed.get("buyer_address") or "").strip()
         b_pan = (gstin[2:12] if len(gstin) == 15 else (kinfo.get("pan_no") or parsed.get("buyer_pan") or "")).strip().upper()
         st_lbl, is_inter = _gst_state_from_gstin(gstin, (kinfo.get("state") or parsed.get("buyer_state") or ""))
-        low_all = raw_text.lower()
-        if "cvd" in low_all or "hpht" in low_all or "lab" in low_all:
+        low_all = (raw_text + " " + str(parsed.get("notes") or "") + " " + str(parsed.get("hsn") or "") + " " + str(parsed.get("per") or "")).lower()
+        is_jobwork = any(w in low_all for w in ("job work", "jobwork", "kariger", "karigar", "wage", "majuri", "9988", "nos", "જોબ વર્ક", "મજૂરી"))
+        period_txt = str(parsed.get("period") or "").strip()
+        per_unit = "NOS" if is_jobwork else str(parsed.get("per") or "CTS").strip().upper()
+        if per_unit not in ("NOS", "CTS"):
+            per_unit = "NOS" if is_jobwork else "CTS"
+        if is_jobwork:
+            hsn, g_rate, desc = "9988", 1.5, "DIAMOND JOB WORK"
+            if pcs > 0 and amt > 0 and rate <= 0:
+                rate = round(amt / pcs, 4)
+            elif pcs > 0 and rate > 0 and amt <= 0:
+                amt = round(pcs * rate * (1.0 - abs(less_pct) / 100.0), 2)
+            elif amt > 0 and pcs > 0 and rate > 0 and abs(amt - pcs * rate) > 1.0:
+                # If AI put wage amount in amt and rate_per_carat wrong, prefer Wage Amt / pcs!
+                rate = round(amt / pcs, 4)
+        elif "cvd" in low_all or "hpht" in low_all or "lab" in low_all:
             hsn, g_rate, desc = "7104 91 00", 0.25, "CVD / HPHT LAB GROWN POLISHED DIAMONDS"
         elif "rough" in low_all or "રફ" in low_all:
             hsn, g_rate, desc = "7102 31 00", 0.25, "ROUGH NATURAL DIAMONDS"
@@ -12309,15 +12325,16 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         tax_amt = round(amt * g_rate / 100.0, 2)
         grand = round(amt + tax_amt, 2)
         stock_warn = ""
-        try:
-            sp = get_app5_gst_stock_position()
-            after_ct = round(float(sp.get("balance_ct") or 0) - carats, 2)
-            if after_ct < -0.005:
-                est_rt = sp.get("avg_purchase_rate") or rate
-                need_rs = round(abs(after_ct) * est_rt)
-                stock_warn = f"⚠️ GST સ્ટોક અલર્ટ: આ {carats:.2f} ct પછી GST સ્ટોક {after_ct:.2f} ct થઈ જશે — ઓછામાં ઓછી {abs(after_ct):.2f} ct (~₹{need_rs:,.0f}) GST ખરીદી જરૂરી!"
-        except Exception:
-            pass
+        if not is_jobwork:
+            try:
+                sp = get_app5_gst_stock_position()
+                after_ct = round(float(sp.get("balance_ct") or 0) - carats, 2)
+                if after_ct < -0.005:
+                    est_rt = sp.get("avg_purchase_rate") or rate
+                    need_rs = round(abs(after_ct) * est_rt)
+                    stock_warn = f"⚠️ GST સ્ટોક અલર્ટ: આ {carats:.2f} ct પછી GST સ્ટોક {after_ct:.2f} ct થઈ જશે — ઓછામાં ઓછી {abs(after_ct):.2f} ct (~₹{need_rs:,.0f}) GST ખરીદી જરૂરી!"
+            except Exception:
+                pass
         gst_meta = {
             "buyer_name": party,
             "buyer_gstin": gstin,
@@ -12326,6 +12343,11 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             "buyer_state": st_lbl,
             "is_interstate": is_inter,
             "kyc_found": bool(gstin and b_addr),
+            "is_jobwork": is_jobwork,
+            "per": per_unit,
+            "pcs": pcs,
+            "period": period_txt,
+            "rate": rate,
             "hsn": hsn,
             "desc": desc,
             "gst_rate": g_rate,
