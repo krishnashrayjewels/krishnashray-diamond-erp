@@ -40,6 +40,13 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
 .msg{font-size:12px;color:#fca5a5;margin-top:6px;min-height:16px}
 .ok{color:#34d399}
 .small{font-size:11px;color:#94a3b8}
+@media (max-width:639px){
+  body{overflow-x:hidden;padding:8px}
+  .top{padding-right:86px;flex-wrap:wrap;gap:6px}
+  .card{padding:11px}
+  .grid{grid-template-columns:1fr !important}
+  body:has(#modalKycVault[style*="flex"]) #pinLockBtn, body:has(#billModal[style*="flex"]) #pinLockBtn, body:has(#modalVaultPreview[style*="flex"]) #pinLockBtn{display:none !important}
+}
 </style>
 </head>
 <body>
@@ -1260,6 +1267,6 @@ async function shareVaultDocWa(id){
   }
 }
 </script>
-<button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
+<button id="pinLockBtn" onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
 </body>
 </html>

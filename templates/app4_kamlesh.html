@@ -51,12 +51,25 @@
       padding-right: 108px; /* Keep clear of global fixed red 'લોક કરો' button */
     }
     @media (max-width: 639px) {
+      body { overflow-x: hidden; }
       .app4-fs-active {
         padding-left: 6px !important;
         padding-right: 6px !important;
       }
       #app4FsHeader {
-        padding-right: 98px;
+        padding-right: 96px;
+      }
+      .sheet-table th, .sheet-table td {
+        padding: 6px 8px !important;
+        font-size: 11px !important;
+      }
+      /* Prevent floating Lock button from covering modal Close/PDF/WA buttons on phones */
+      body:has(div[id^="modal"]:not(.hidden)) #pinLockBtn {
+        display: none !important;
+      }
+      div[id^="modal"] > div {
+        max-height: 94dvh !important;
+        border-radius: 14px !important;
       }
     }
   </style>
@@ -86,6 +99,10 @@
           <button type="button" onclick="changeApp4FsZoom(10)" class="px-2.5 py-1.5 hover:bg-slate-800 text-slate-200 font-black text-sm leading-none transition" title="ઝૂમ ઇન (મોટું કરો)">+</button>
           <button type="button" onclick="resetApp4FsZoom()" class="px-2 py-1.5 hover:bg-slate-800 text-slate-400 hover:text-white text-[11px] font-bold border-l border-slate-700 transition" title="100% રીસેટ">⟲</button>
         </div>
+
+        <button type="button" id="app4FsPdfBtn" onclick="openApp4SectionPdf(currentApp4Tab)" class="px-2.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold flex items-center gap-1 shadow transition whitespace-nowrap" title="આખા લિસ્ટનું A4 PDF જુઓ">
+          <span>📄 PDF</span>
+        </button>
 
         <button type="button" id="app4FsAddBtn" onclick="openApp4FsNewEntry()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow transition whitespace-nowrap">
           <span>+ નવી એન્ટ્રી</span>
@@ -355,6 +372,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <select onchange="setApp4MonthFromAny(this.value)" class="app4-month-sync bg-slate-950 border border-amber-500/50 text-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" title="મહિનો પસંદ કરો"></select>
+          <button type="button" onclick="openApp4SectionPdf('purchase')" class="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition whitespace-nowrap" title="ખરીદીનું મોબાઈલ/A4 PDF">📄 PDF</button>
           <button type="button" onclick="openShaileshPayModal()" class="px-3.5 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow whitespace-nowrap" title="એકસાથે રકમ નાખો — જૂના લોટ મુજબ ઓટો Part 1/2/3 નોંધ સાથે ચૂકતે થશે">
             <span>💸 શૈલેષ પેમેન્ટ (Auto)</span>
           </button>
@@ -418,6 +436,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <select onchange="setApp4MonthFromAny(this.value)" class="app4-month-sync bg-slate-950 border border-amber-500/50 text-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" title="મહિનો પસંદ કરો"></select>
+          <button type="button" onclick="openApp4SectionPdf('sell')" class="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition whitespace-nowrap" title="વેચાણનું મોબાઈલ/A4 PDF">📄 PDF</button>
           <button type="button" onclick="openSaleFifoModal()" class="px-3.5 py-1.5 bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow whitespace-nowrap" title="કોઈપણ પાર્ટી કે દલાલની રકમ નાખો — જૂના બિલ મુજબ ઓટો Part 1/2/3 નોંધ સાથે જમા થશે">
             <span>💸 પાર્ટી/દલાલ જમા (Auto)</span>
           </button>
@@ -577,42 +596,49 @@
     <!-- UGHRANI POPUP WINDOW (OPENED FROM TOP KPI) -->
     <!-- ========================================== -->
     <section id="panel-ughrani" class="hidden"></section>
-    <div id="modalUghraniPopup4" onclick="if(event.target===this) closeModal('modalUghraniPopup4')" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-      <div class="glass-card bg-slate-900 border border-amber-500/50 rounded-2xl w-full max-w-6xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 p-4 border-b border-slate-800 bg-slate-950/70">
-          <div>
-            <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
-              <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
-              <span>બજાર ઉઘરાણી બાકી — Date / દલાલ / પાર્ટી વાઇઝ</span>
+    <div id="modalUghraniPopup4" onclick="if(event.target===this) closeModal('modalUghraniPopup4')" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-1.5 sm:p-4">
+      <div class="glass-card bg-slate-900 border border-amber-500/50 rounded-2xl w-full max-w-6xl h-[94dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="flex flex-wrap items-start sm:items-center justify-between gap-2 p-2.5 sm:p-4 border-b border-slate-800 bg-slate-950/70">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-xs sm:text-base font-black text-white flex items-center gap-1.5">
+              <i data-lucide="clock" class="w-4 h-4 text-amber-400 shrink-0"></i>
+              <span class="truncate">બજાર ઉઘરાણી બાકી — Date / દલાલ / પાર્ટી</span>
             </h2>
-            <p class="text-[11px] text-slate-400 mt-0.5">ઓવરડ્યુ અને નજીકના બિલો — અહીંથી સીધા પૈસા જમા કરો અથવા WhatsApp મોકલો</p>
+            <p class="hidden sm:block text-[11px] text-slate-400 mt-0.5">ઓવરડ્યુ અને નજીકના બિલો — અહીંથી સીધા પૈસા જમા કરો અથવા WhatsApp મોકલો</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="openSaleFifoModal()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white text-xs font-bold shadow whitespace-nowrap">💸 પાર્ટી/દલાલ જમા (Auto)</button>
-            <div class="px-3 py-1.5 rounded-xl bg-amber-950/60 border border-amber-500/50 text-xs font-bold text-amber-300">
-              કુલ બાકી: <span id="ughraniPanelTotal" class="font-black text-white">₹0</span>
+          <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end">
+            <div class="px-2.5 py-1 rounded-xl bg-amber-950/60 border border-amber-500/50 text-[11px] sm:text-xs font-bold text-amber-300 whitespace-nowrap">
+              બાકી: <span id="ughraniPanelTotal" class="font-black text-white">₹0</span>
             </div>
-            <button type="button" onclick="loadUghraniDue()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700">🔄</button>
-            <button type="button" onclick="closeModal('modalUghraniPopup4')" class="px-3 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-700 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-bold">✕ બંધ</button>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" onclick="openApp4SectionPdf('ughrani')" class="px-2.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-600 text-white text-[11px] sm:text-xs font-bold whitespace-nowrap" title="ઉઘરાણીનું મોબાઈલ/A4 PDF જુઓ">📄 PDF</button>
+              <button type="button" onclick="openSaleFifoModal()" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white text-[11px] sm:text-xs font-bold shadow whitespace-nowrap">💸 Auto જમા</button>
+              <button type="button" onclick="loadUghraniDue()" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700">🔄</button>
+              <button type="button" onclick="closeModal('modalUghraniPopup4')" class="px-2.5 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-700 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-bold">✕ બંધ</button>
+            </div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-900 border-b border-slate-800 text-xs">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" id="ughModeDate" onclick="setUghraniMode('date')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black transition">📅 Date / Due Wise</button>
-            <button type="button" id="ughModeBroker" onclick="setUghraniMode('broker')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white font-bold border border-slate-700 transition">🤝 દલાલ મુજબ (Broker)</button>
-            <button type="button" id="ughModeParty" onclick="setUghraniMode('party')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white font-bold border border-slate-700 transition">👤 પાર્ટી મુજબ (Party)</button>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 sm:px-4 py-2 bg-slate-900 border-b border-slate-800 text-[11px] sm:text-xs">
+          <div class="flex flex-wrap items-center gap-1 w-full sm:w-auto">
+            <button type="button" id="ughModeDate" onclick="setUghraniMode('date')" class="flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black transition whitespace-nowrap">📅 Date</button>
+            <button type="button" id="ughModeBroker" onclick="setUghraniMode('broker')" class="flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white font-bold border border-slate-700 transition whitespace-nowrap">🤝 દલાલ</button>
+            <button type="button" id="ughModeParty" onclick="setUghraniMode('party')" class="flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white font-bold border border-slate-700 transition whitespace-nowrap">👤 પાર્ટી</button>
           </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <input type="text" id="ughraniSearch4" oninput="renderUghraniPopup4()" placeholder="🔍 પાર્ટી / દલાલ / Lot શોધો..." class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white w-48 sm:w-56">
-            <button type="button" onclick="scrollBox('ughraniModalScroll4', -280)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-[10px] font-bold">◀ ડાબે</button>
-            <button type="button" onclick="scrollBox('ughraniModalScroll4', 280)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-[10px] font-bold">જમણે ▶</button>
+          <div class="flex items-center gap-1.5 w-full sm:w-auto">
+            <input type="text" id="ughraniSearch4" oninput="renderUghraniPopup4()" placeholder="🔍 પાર્ટી / દલાલ / Lot શોધો..." class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white flex-1 sm:w-56">
+            <button type="button" onclick="scrollBox('ughraniModalScroll4', -280)" class="hidden sm:inline-block px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-[10px] font-bold">◀ ડાબે</button>
+            <button type="button" onclick="scrollBox('ughraniModalScroll4', 280)" class="hidden sm:inline-block px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-[10px] font-bold">જમણે ▶</button>
           </div>
         </div>
 
-        <div id="ughraniPartySummary" class="hidden flex flex-wrap gap-1.5 px-4 py-2 bg-slate-950/60 border-b border-slate-800 text-[11px] max-h-24 overflow-y-auto"></div>
+        <div id="ughraniPartySummary" class="hidden flex flex-nowrap sm:flex-wrap gap-1.5 px-2.5 sm:px-4 py-2 bg-slate-950/60 border-b border-slate-800 text-[11px] overflow-x-auto sm:max-h-24 sm:overflow-y-auto"></div>
 
-        <div id="ughraniModalScroll4" class="overflow-x-auto overflow-y-auto flex-1">
+        <!-- Mobile-First Card View (<640px) -->
+        <div id="ughraniMobileCards4" class="sm:hidden overflow-y-auto flex-1 p-2 space-y-2"></div>
+
+        <!-- Desktop Table View (>=640px) -->
+        <div id="ughraniModalScroll4" class="hidden sm:block overflow-x-auto overflow-y-auto flex-1">
           <table class="w-full min-w-[980px] text-left sheet-table">
             <thead>
               <tr class="text-slate-400 border-b border-slate-800 whitespace-nowrap">
@@ -664,7 +690,8 @@
           </h2>
           <p class="text-[11px] text-slate-400 mt-0.5">ગ્રાહક કે દલાલને જોવા આપેલા હીરાનું ટ્રેકિંગ — વેચાય તો ૧-ક્લિકમાં વેચાણ બને અથવા સ્ટોકમાં પરત આવે</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openApp4SectionPdf('memo')" class="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition whitespace-nowrap" title="મેમોનું મોબાઈલ/A4 PDF">📄 PDF</button>
           <button onclick="openIssueMemoModal()" class="px-3.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-lg shadow-purple-950">
             <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
             <span>+ નવો જાંગડ / મેમો આપો (Issue Memo)</span>
@@ -3633,6 +3660,58 @@
       openKhatawahi4('broker::' + s);
     }
 
+    function openApp4SectionPdf(sec) {
+      const s = (sec || currentApp4Tab || 'ughrani').toLowerCase();
+      if (!['ughrani','sell','purchase','memo'].includes(s)) {
+        return openApp4SectionPdf('sell');
+      }
+      const monEl = document.getElementById('rolloverMonthSelect');
+      const mon = monEl ? (monEl.value || 'all') : 'all';
+      const url = `/api/app4/report/pdf?section=${encodeURIComponent(s)}&month=${encodeURIComponent(mon)}&mode=${encodeURIComponent(app4UghraniMode || 'date')}`;
+      window.open(url, '_blank');
+    }
+
+    function _ughraniMobileCardHtml(u, partyMap) {
+      const partyName = (u.party || '').trim();
+      const brokerName = _cleanUghBroker(u.broker_name);
+      const partyLower = partyName.toLowerCase();
+      const isAmit = partyLower.includes('amit') && (partyLower.includes('jain') || partyLower.includes('bhai') || partyLower.includes('kanpur'));
+      const uJson = JSON.stringify(Object.assign({}, u, { broker_name: brokerName })).replace(/'/g, "&apos;");
+      const pAttr = partyName.replace(/"/g, '&quot;');
+      const bAttr = brokerName.replace(/"/g, '&quot;');
+      let badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+      let badgeTxt = `🟢 ${u.days_left} દિવસ બાકી`;
+      if (u.days_left < 0) { badgeCls = 'bg-rose-500/20 text-rose-300 border-rose-500/40'; badgeTxt = `🔴 ${Math.abs(u.days_left)} દિવસ મોડું`; }
+      else if (u.days_left <= 2) { badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40'; badgeTxt = u.days_left === 0 ? '🟠 આજે પાકે!' : `🟠 ${u.days_left} દિવસ`; }
+      const pInfo = partyMap[partyName || 'Unknown'];
+      return `
+        <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2 shadow">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <button type="button" onclick="openPayHist4('app4_sale', ${u.id})" class="text-left font-black text-white text-sm leading-tight hover:text-amber-300">${partyName}</button>
+              <button type="button" data-p="${pAttr}" onclick="_ughOpenPartyKw(this.dataset.p)" class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[9px] border border-slate-700">📒 ખાતું</button>
+              ${u.city ? `<span class="block text-[10px] text-slate-400">${u.city}</span>` : ''}
+              ${(pInfo && pInfo.count > 1) ? `<span class="block text-[10px] text-amber-300/90 font-semibold">કુલ (${pInfo.count} બિલ): ₹${Math.round(pInfo.bal).toLocaleString('en-IN')}</span>` : ''}
+            </div>
+            <div class="text-right shrink-0">
+              <button type="button" onclick="openPayHist4('app4_sale', ${u.id})" class="font-black text-amber-400 text-base leading-none">₹${Number(u.balance || 0).toLocaleString('en-IN')}</button>
+              <span class="block mt-1 px-2 py-0.5 rounded border text-[9px] font-bold ${badgeCls}">${badgeTxt}</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] bg-slate-900/70 rounded-lg p-2 border border-slate-800/80">
+            <div><span class="text-slate-400 block text-[9px]">લોટ & કેરેટ</span><button type="button" onclick="openPayHist4('app4_sale', ${u.id})" class="text-cyan-300 font-mono font-bold">${u.lot_no} (${u.carats || '-'}ct)</button></div>
+            <div><span class="text-slate-400 block text-[9px]">પાકતી તારીખ</span><span class="text-white font-mono font-bold">${fmtD(u.due_date) || '-'}</span></div>
+            <div><span class="text-slate-400 block text-[9px]">દલાલ</span>${brokerName ? `<button type="button" data-b="${bAttr}" onclick="_ughOpenBrokerKw(this.dataset.b)" class="text-orange-300 font-bold text-left">${brokerName} 📒</button>` : '<span class="text-slate-400">ડાયરેક્ટ</span>'}</div>
+            <div><span class="text-slate-400 block text-[9px]">બિલ / જમા</span><span class="text-slate-200">₹${Number(u.total||0).toLocaleString('en-IN')}</span> / <span class="text-emerald-400">₹${Number(u.paid||0).toLocaleString('en-IN')}</span></div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="openPayHist4('app4_sale', ${u.id})" class="px-2.5 py-2 bg-slate-800 text-amber-300 border border-slate-700 rounded-lg text-[11px] font-bold">📜 PDF</button>
+            <button type="button" onclick="openReceiveSaleModal(${u.id})" class="flex-1 py-2 bg-cyan-600/30 text-cyan-200 border border-cyan-500/50 rounded-lg text-[11px] font-bold">💰 જમા કરો</button>
+            <button type="button" onclick='sendSmartReminder(${uJson})' class="flex-1 py-2 ${isAmit ? 'bg-indigo-600/40 text-indigo-200 border-indigo-500/50' : 'bg-emerald-600/35 text-emerald-200 border-emerald-500/50'} border rounded-lg text-[11px] font-bold">💬 WhatsApp</button>
+          </div>
+        </div>`;
+    }
+
     function _ughraniRowHtml(u, partyMap) {
       let badge = '';
       if (u.days_left < 0) {
@@ -3687,6 +3766,7 @@
 
     function renderUghraniPopup4() {
       const tbody = document.getElementById('ughraniTableBody');
+      const mobBox = document.getElementById('ughraniMobileCards4');
       const tfoot = document.getElementById('ughraniTableFoot');
       const partyBox = document.getElementById('ughraniPartySummary');
       const q = (document.getElementById('ughraniSearch4')?.value || '').toLowerCase().trim();
@@ -3698,6 +3778,7 @@
         tbody.innerHTML = app4UghraniList.length
           ? '<tr><td colspan="9" class="text-center py-8 text-slate-400">શોધ મુજબ કોઈ ઉઘરાણી મળી નથી.</td></tr>'
           : '<tr><td colspan="9" class="text-center py-8 text-emerald-400 font-bold">🎉 બધી જ ઉઘરાણી ક્લિયર છે! કોઈ પાર્ટીના પૈસા બાકી નથી.</td></tr>';
+        if (mobBox) mobBox.innerHTML = app4UghraniList.length ? '<div class="text-center py-8 text-slate-400 text-xs">શોધ મુજબ કોઈ ઉઘરાણી મળી નથી.</div>' : '<div class="text-center py-8 text-emerald-400 font-bold text-xs">🎉 બધી જ ઉઘરાણી ક્લિયર છે!</div>';
         if (tfoot) tfoot.innerHTML = '';
         if (partyBox) { partyBox.classList.add('hidden'); partyBox.innerHTML = ''; }
         return;
@@ -3730,6 +3811,7 @@
       if (app4UghraniMode === 'date') {
         const byDue = [...list].sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999));
         tbody.innerHTML = byDue.map(u => _ughraniRowHtml(u, partyMap)).join('');
+        if (mobBox) mobBox.innerHTML = byDue.map(u => _ughraniMobileCardHtml(u, partyMap)).join('');
       } else {
         const grpMap = (app4UghraniMode === 'broker') ? brokerMap : partyMap;
         const grpIcon = (app4UghraniMode === 'broker') ? '🤝' : '👤';
@@ -3740,6 +3822,13 @@
           const inner = [...g.rows].sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999)).map(u => _ughraniRowHtml(u, partyMap)).join('');
           return hdr + inner;
         }).join('');
+        if (mobBox) {
+          mobBox.innerHTML = groups.map(g => {
+            const mh = `<button type="button" data-k="${g.key.replace(/"/g,'&quot;')}" onclick="${fnCall}" class="w-full text-left px-3 py-2 rounded-xl bg-amber-950/60 border border-amber-500/50 text-amber-300 text-xs font-black flex justify-between items-center"><span>${grpIcon} ${g.key} (${g.count}) 📒</span><span class="text-white">₹${Math.round(g.bal).toLocaleString('en-IN')}</span></button>`;
+            const mc = [...g.rows].sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999)).map(u => _ughraniMobileCardHtml(u, partyMap)).join('');
+            return mh + mc;
+          }).join('');
+        }
       }
       if (tfoot) {
         tfoot.innerHTML = `
@@ -4885,7 +4974,7 @@
           <h3 class="text-sm sm:text-base font-black text-amber-300">📒 ૧-ક્લિક ખાતાવહી (Kamlesh Party & Seller Ledger)</h3>
           <p class="text-[11px] text-slate-400">શૈલેષભાઈ, બહારના સેલર, સીધા પેમેન્ટ અથવા વેચાણ પાર્ટી પસંદ કરીને તારીખવાર સંપૂર્ણ હિસાબ + ટોટલ જુઓ</p>
         </div>
-        <div class="flex items-center gap-1.5 pr-20 sm:pr-24">
+        <div class="flex items-center gap-1.5 pr-0 sm:pr-24">
           <button type="button" onclick="printKhatawahi('4')" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">🖨 Print / PDF</button>
           <button type="button" onclick="waKhatawahi('4')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">📲 WhatsApp</button>
           <button type="button" onclick="closeModal('modalKhatawahi4')" class="px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold">✕ બંધ</button>
@@ -4942,7 +5031,7 @@
           <h3 id="ph4Title" class="text-sm sm:text-base font-black text-amber-300">📜 પેમેન્ટ હિસ્ટ્રી</h3>
           <p id="ph4Sub" class="text-[11px] text-slate-400">-</p>
         </div>
-        <div class="flex items-center gap-1.5 pr-20 sm:pr-24">
+        <div class="flex items-center gap-1.5 pr-0 sm:pr-24">
           <a id="ph4PdfBtn" href="#" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">📄 PDF / Print</a>
           <button type="button" onclick="sharePayHistWa4()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">📲 WhatsApp</button>
           <button type="button" onclick="closeModal('modalPayHist4')" class="px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold">✕ બંધ</button>
@@ -5186,6 +5275,6 @@
       </div>
     </div>
   </div>
-<button onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
+<button id="pinLockBtn" onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
 </body>
 </html>

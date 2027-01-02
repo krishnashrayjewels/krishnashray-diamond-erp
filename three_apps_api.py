@@ -10534,3 +10534,223 @@ async def app5_vault_update_sig_stamp(request: Request):
     log_audit("Kamlesh Dobariya", "VAULT_UPDATE_SIG", "app5_kyc_vault", "sig_stamp",
               f"Updated {'signature' if sig else ''}{' + ' if (sig and stamp) else ''}{'stamp' if stamp else ''} inside 7777 Vault")
     return {"ok": True, "html": _app5_sig_html(_app5_company_row())}
+
+
+# ==========================================
+# APP 4: MOBILE-FRIENDLY 1-CLICK A4 PDF VIEW FOR UGHRANI / SELL / PURCHASE / MEMO
+# ==========================================
+@router.get("/api/app4/report/pdf")
+def get_app4_report_pdf(section: str = "ughrani", month: str = "all", mode: str = "date"):
+    import html as _html
+    from fastapi.responses import HTMLResponse
+
+    sec = (section or "ughrani").strip().lower()
+    mon = (month or "all").strip().lower()
+    md = (mode or "date").strip().lower()
+    conn = get_db()
+    _run_once_fix_dk_hpht_28_dalali_0(conn)
+    _run_once_fix_mahesh_27_dalali_0(conn)
+    _run_once_link_dk_36151_aavak_to_sale_28(conn)
+    cur = conn.cursor()
+
+    def _clean_br(b):
+        s = (b or "").strip()
+        return "" if s in ("", "-") else s
+
+    headers, body_rows, foot_html = [], [], ""
+    kpis = []
+    title = "KRISHNASHRAY JEWELS — REPORT"
+    sub = ""
+    fname = f"Krishnashray_{sec}_{mon}.pdf"
+
+    if sec == "ughrani":
+        title = "બજાર ઉઘરાણી બાકી (Due Statement)"
+        sub = f"Mode: {md.upper()} • All Unpaid Sales"
+        cur.execute("""
+            SELECT * FROM sales_records
+            WHERE COALESCE(lot_type,'own_rough') != 'job_work'
+              AND COALESCE(sale_type,'') != 'job_work_bill'
+              AND COALESCE(balance_amount, 0) > 1.0
+            ORDER BY COALESCE(due_date, date, '') ASC, id ASC
+        """)
+        rows = [dict(r) for r in cur.fetchall()]
+        if md == "broker":
+            rows.sort(key=lambda r: ((_kw_canon_broker(r.get("broker_name"))[1] or "zzz"), r.get("due_date") or ""))
+        elif md == "party":
+            rows.sort(key=lambda r: ((r.get("customer_party") or "").lower(), r.get("due_date") or ""))
+        headers = ["#", "પાર્ટી", "દલાલ", "લોટ (ct)", "મુદત (Due)", "કુલ બિલ ₹", "જમા ₹", "બાકી ₹"]
+        t_ct = t_net = t_paid = t_bal = 0.0
+        for i, r in enumerate(rows, 1):
+            ct = float(r.get("billed_carats") or r.get("carats") or 0.0)
+            net_v = float(r.get("net_in_hand_amount") or r.get("grand_total") or 0.0)
+            paid_v = float(r.get("paid_amount") or 0.0)
+            bal_v = _sale_row_baki(r)
+            t_ct += ct; t_net += net_v; t_paid += paid_v; t_bal += bal_v
+            br = _clean_br(r.get("broker_name")) or "Direct"
+            body_rows.append(
+                f"<tr><td>{i}</td><td><b>{_html.escape(r.get('customer_party') or '-')}</b></td>"
+                f"<td>{_html.escape(br)}</td>"
+                f"<td>{_html.escape(r.get('lot_no') or '-')} <span class='mut'>({ct:.2f})</span></td>"
+                f"<td class='nw'>{_html.escape(_kw_fmt_date(r.get('due_date')))}</td>"
+                f"<td class='num'>₹{net_v:,.0f}</td>"
+                f"<td class='num ok'>₹{paid_v:,.0f}</td>"
+                f"<td class='num due'>₹{bal_v:,.0f}</td></tr>"
+            )
+        kpis = [("બાકી બિલ", str(len(rows)), "#1e3a8a"), ("કુલ કેરેટ", f"{t_ct:.2f} ct", "#0e7490"), ("જમા થયેલ", f"₹{t_paid:,.0f}", "#065f46"), ("કુલ લેવાના બાકી", f"₹{t_bal:,.0f}", "#b45309")]
+        foot_html = f"<tr><td colspan='5' style='text-align:right'>TOTAL ({len(rows)} બિલ • {t_ct:.2f} ct)</td><td class='num'>₹{t_net:,.0f}</td><td class='num'>₹{t_paid:,.0f}</td><td class='num'>₹{t_bal:,.0f}</td></tr>"
+
+    elif sec == "sell":
+        title = "વેચાણ રજિસ્ટર (Sell Register)"
+        sub = "બધા મહિના (All Months)" if mon == "all" else f"મહિનો: {mon}"
+        q = "SELECT * FROM sales_records WHERE COALESCE(lot_type,'own_rough') != 'job_work' AND COALESCE(sale_type,'') != 'job_work_bill'"
+        args = []
+        if mon and mon != "all":
+            q += " AND COALESCE(date,'') LIKE ?"
+            args.append(mon + "%")
+        q += " ORDER BY COALESCE(date,'') DESC, id DESC"
+        rows = [dict(r) for r in cur.execute(q, args).fetchall()]
+        headers = ["તારીખ", "લોટ", "પાર્ટી", "દલાલ", "કેરેટ", "ભાવ/ct", "NET ₹", "જમા ₹", "બાકી ₹"]
+        t_ct = t_net = t_paid = t_bal = 0.0
+        for r in rows:
+            ct = float(r.get("billed_carats") or r.get("carats") or 0.0)
+            net_v = float(r.get("net_in_hand_amount") or r.get("grand_total") or 0.0)
+            paid_v = float(r.get("paid_amount") or 0.0)
+            bal_v = _sale_row_baki(r)
+            rt = float(r.get("rate_per_carat") or 0.0)
+            t_ct += ct; t_net += net_v; t_paid += paid_v; t_bal += bal_v
+            br = _clean_br(r.get("broker_name")) or "Direct"
+            body_rows.append(
+                f"<tr><td class='nw'>{_html.escape(_kw_fmt_date(r.get('date')))}</td>"
+                f"<td>{_html.escape(r.get('lot_no') or '-')}</td>"
+                f"<td><b>{_html.escape(r.get('customer_party') or '-')}</b></td>"
+                f"<td>{_html.escape(br)}</td>"
+                f"<td class='num'>{ct:.2f}</td>"
+                f"<td class='num'>₹{rt:,.0f}</td>"
+                f"<td class='num'>₹{net_v:,.0f}</td>"
+                f"<td class='num ok'>₹{paid_v:,.0f}</td>"
+                f"<td class='num due'>₹{bal_v:,.0f}</td></tr>"
+            )
+        kpis = [("કુલ વેચાણ બિલ", str(len(rows)), "#1e3a8a"), ("કુલ કેરેટ", f"{t_ct:.2f} ct", "#0e7490"), ("કુલ NET", f"₹{t_net:,.0f}", "#065f46"), ("કુલ બાકી", f"₹{t_bal:,.0f}", "#b45309")]
+        foot_html = f"<tr><td colspan='4' style='text-align:right'>TOTAL ({len(rows)} બિલ)</td><td class='num'>{t_ct:.2f}</td><td>-</td><td class='num'>₹{t_net:,.0f}</td><td class='num'>₹{t_paid:,.0f}</td><td class='num'>₹{t_bal:,.0f}</td></tr>"
+
+    elif sec == "purchase":
+        title = "ખરીદી રજિસ્ટર (Purchase Register)"
+        sub = "બધા મહિના (All Months)" if mon == "all" else f"મહિનો: {mon}"
+        q = "SELECT * FROM kv_inventory WHERE LOWER(COALESCE(party_name,'')) NOT LIKE '%job work%'"
+        args = []
+        if mon and mon != "all":
+            q += " AND COALESCE(inward_date,'') LIKE ?"
+            args.append(mon + "%")
+        q += " ORDER BY COALESCE(inward_date,'') DESC, id DESC"
+        rows = [dict(r) for r in cur.execute(q, args).fetchall()]
+        headers = ["તારીખ", "લોટ", "પાર્ટી", "નંગ", "કેરેટ", "પડતર ₹", "ચૂકવેલ ₹", "બાકી ₹"]
+        t_pcs = 0; t_ct = t_cost = t_paid = t_bal = 0.0
+        for r in rows:
+            pcs = int(r.get("total_pcs") or 0)
+            ct = float(r.get("polish_carat") or 0.0)
+            cost = float(r.get("total_cost") or 0.0)
+            paid = float(r.get("paid_amount") or 0.0)
+            bal = max(0.0, float(r.get("balance_amount") if r.get("balance_amount") is not None else (cost - paid)))
+            t_pcs += pcs; t_ct += ct; t_cost += cost; t_paid += paid; t_bal += bal
+            body_rows.append(
+                f"<tr><td class='nw'>{_html.escape(_kw_fmt_date(r.get('inward_date')))}</td>"
+                f"<td><b>{_html.escape(r.get('lot_no') or '-')}</b></td>"
+                f"<td>{_html.escape(r.get('party_name') or '-')}</td>"
+                f"<td class='num'>{pcs:,}</td>"
+                f"<td class='num'>{ct:.2f}</td>"
+                f"<td class='num'>₹{cost:,.0f}</td>"
+                f"<td class='num ok'>₹{paid:,.0f}</td>"
+                f"<td class='num due'>₹{bal:,.0f}</td></tr>"
+            )
+        kpis = [("કુલ લોટ", str(len(rows)), "#1e3a8a"), ("કેરેટ / નંગ", f"{t_ct:.2f} ct / {t_pcs:,}", "#0e7490"), ("ચૂકવેલ", f"₹{t_paid:,.0f}", "#065f46"), ("ચૂકવવાના બાકી", f"₹{t_bal:,.0f}", "#b45309")]
+        foot_html = f"<tr><td colspan='3' style='text-align:right'>TOTAL ({len(rows)} લોટ)</td><td class='num'>{t_pcs:,}</td><td class='num'>{t_ct:.2f}</td><td class='num'>₹{t_cost:,.0f}</td><td class='num'>₹{t_paid:,.0f}</td><td class='num'>₹{t_bal:,.0f}</td></tr>"
+
+    elif sec == "memo":
+        title = "જાંગડ / મેમો રજિસ્ટર (Memo Register)"
+        sub = "બજારમાં જોવા આપેલા હીરાનું સ્ટેટમેન્ટ"
+        rows = [dict(r) for r in cur.execute("SELECT * FROM jangad_memo ORDER BY CASE WHEN status='active' THEN 0 ELSE 1 END, COALESCE(date,'') DESC, id DESC").fetchall()]
+        headers = ["મેમો", "તારીખ", "પાર્ટી", "દલાલ", "લોટ", "નંગ/ct", "ભાવ ₹", "કિંમત ₹", "સ્થિતિ"]
+        t_ct = t_val = 0.0; active_cnt = 0
+        for r in rows:
+            ct = float(r.get("carats") or 0.0)
+            val = float(r.get("total_val") or 0.0)
+            st = (r.get("status") or "active").lower()
+            if st == "active":
+                active_cnt += 1; t_ct += ct; t_val += val
+            body_rows.append(
+                f"<tr><td class='nw'><b>{_html.escape(r.get('memo_no') or '-')}</b></td>"
+                f"<td class='nw'>{_html.escape(_kw_fmt_date(r.get('date')))}</td>"
+                f"<td>{_html.escape(r.get('party_name') or 'Broker Memo')}</td>"
+                f"<td>{_html.escape(r.get('broker_name') or 'Direct')}</td>"
+                f"<td>{_html.escape(r.get('lot_no') or '-')}</td>"
+                f"<td class='num'>{int(r.get('pcs') or 0)} / {ct:.2f}</td>"
+                f"<td class='num'>₹{float(r.get('est_rate') or 0):,.0f}</td>"
+                f"<td class='num'>₹{val:,.0f}</td>"
+                f"<td>{_html.escape(st.upper())}</td></tr>"
+            )
+        kpis = [("કુલ મેમો", str(len(rows)), "#1e3a8a"), ("ચાલુ (Active)", str(active_cnt), "#7c3aed"), ("ચાલુ કેરેટ", f"{t_ct:.2f} ct", "#0e7490"), ("ચાલુ કિંમત", f"₹{t_val:,.0f}", "#b45309")]
+        foot_html = f"<tr><td colspan='7' style='text-align:right'>ACTIVE TOTAL ({active_cnt} મેમો • {t_ct:.2f} ct)</td><td class='num'>₹{t_val:,.0f}</td><td>ACTIVE</td></tr>"
+    else:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Invalid report section")
+
+    conn.close()
+    gen_on = datetime.now().strftime("%d/%m/%Y %I:%M %p")
+    th_html = "".join(f"<th>{h}</th>" for h in headers)
+    kpi_html = "".join(f"<div class='kpi'><div class='kl'>{lbl}</div><div class='kv' style='color:{col}'>{val}</div></div>" for lbl, val, col in kpis)
+    rows_html = "".join(body_rows) if body_rows else f"<tr><td colspan='{len(headers)}' style='text-align:center;padding:18px;color:#64748b'>કોઈ એન્ટ્રી મળી નથી.</td></tr>"
+    wa_text = f"KRISHNASHRAY JEWELS — {title}\n{sub}\n" + "\n".join(f"{l}: {v}" for l, v, _ in kpis) + f"\n\n📄 PDF View:\n"
+
+    html_out = f"""<!DOCTYPE html><html lang='gu'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes'>
+<title>{_html.escape(title)}</title>
+<style>
+  @page {{ size: A4 landscape; margin: 9mm; }}
+  body {{ font-family:'Segoe UI',Arial,sans-serif; background:#e2e8f0; margin:0; padding:10px; color:#0f172a; }}
+  .bar {{ max-width:1050px; margin:0 auto 10px; display:flex; gap:6px; flex-wrap:wrap; justify-content:space-between; align-items:center; }}
+  .bar button,.bar a {{ padding:8px 12px; border:0; border-radius:8px; font-weight:700; font-size:12.5px; cursor:pointer; text-decoration:none; color:#fff; }}
+  .doc {{ max-width:1050px; margin:0 auto; background:#fff; border:1.5px solid #0f2942; border-radius:8px; overflow:hidden; box-shadow:0 6px 24px rgba(0,0,0,.15); }}
+  .hdr {{ background:linear-gradient(135deg,#0f2942,#1e40af); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; }}
+  .hdr h1 {{ margin:0; font-size:18px; }}
+  .hdr .sub {{ font-size:11.5px; color:#dbeafe; margin-top:2px; }}
+  .kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:8px; padding:10px 14px; background:#f8fafc; border-bottom:1px solid #cbd5e1; }}
+  .kpi {{ background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; }}
+  .kl {{ font-size:10px; color:#475569; font-weight:700; }}
+  .kv {{ font-size:15px; font-weight:900; margin-top:2px; }}
+  .tw {{ overflow-x:auto; -webkit-overflow-scrolling:touch; padding:10px; }}
+  table {{ width:100%; border-collapse:collapse; font-size:11.5px; min-width:640px; }}
+  th {{ background:#0f2942; color:#fff; padding:7px 8px; text-align:left; font-size:10.5px; white-space:nowrap; }}
+  td {{ padding:6px 8px; border-bottom:1px solid #e2e8f0; vertical-align:top; }}
+  tr:nth-child(even) td {{ background:#f8fafc; }}
+  tfoot td {{ background:#fef3c7 !important; font-weight:900; border-top:2px solid #0f2942; padding:8px; }}
+  .num {{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }}
+  .nw {{ white-space:nowrap; }}
+  .ok {{ color:#065f46; font-weight:700; }}
+  .due {{ color:#b45309; font-weight:800; }}
+  .mut {{ color:#64748b; font-size:10.5px; }}
+  .ft {{ padding:8px 16px; border-top:1px solid #cbd5e1; font-size:10px; color:#64748b; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; }}
+  @media print {{ body {{ background:#fff; padding:0; }} .bar {{ display:none !important; }} .doc {{ box-shadow:none; border-radius:0; border:1px solid #0f2942; }} .tw {{ overflow:visible; padding:6px; }} table {{ min-width:0; font-size:10px; }} }}
+</style>
+<script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'></script>
+<script>
+function dlPdf(){{try{{html2pdf().set({{margin:[5,5,5,5],filename:'{_html.escape(fname)}',image:{{type:'jpeg',quality:0.97}},html2canvas:{{scale:2,useCORS:true}},jsPDF:{{unit:'mm',format:'a4',orientation:'landscape'}}}}).from(document.querySelector('.doc')).save();}}catch(e){{window.print();}}}}
+function shWa(){{window.open('https://wa.me/?text='+encodeURIComponent({json.dumps(wa_text)}+window.location.href),'_blank');}}
+</script></head><body>
+<div class='bar'>
+  <button onclick='history.length>1?history.back():window.close()' style='background:#334155'>← પાછા</button>
+  <div style='display:flex;gap:6px;flex-wrap:wrap'>
+    <button onclick='window.print()' style='background:#1e3a8a'>🖨 Print</button>
+    <button onclick='dlPdf()' style='background:#0f766e'>⬇ Download PDF</button>
+    <button onclick='shWa()' style='background:#16a34a'>📲 WhatsApp</button>
+  </div>
+</div>
+<div class='doc'>
+  <div class='hdr'>
+    <div><h1>💎 KRISHNASHRAY JEWELS — {_html.escape(title)}</h1><div class='sub'>{_html.escape(sub)}</div></div>
+    <div style='font-size:11px;color:#dbeafe;text-align:right'>Navsari, Gujarat • Mo. 9712991507<br>{gen_on}</div>
+  </div>
+  <div class='kpis'>{kpi_html}</div>
+  <div class='tw'><table><thead><tr>{th_html}</tr></thead><tbody>{rows_html}</tbody><tfoot>{foot_html}</tfoot></table></div>
+  <div class='ft'><span>Krishnashray Jewels ERP — Mobile &amp; A4 Statement</span><span>Generated: {gen_on}</span></div>
+</div></body></html>"""
+    return HTMLResponse(html_out)
