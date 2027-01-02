@@ -10855,6 +10855,540 @@ def _ai_fallback_parse_desi(text: str, today_s: str):
     }
 
 
+_AI_GUJ_NAME_MAP = {
+    "સવજી": "savaji", "સાવજી": "savaji", "કોટડીયા": "kotadiya", "કોટડિયા": "kotadiya",
+    "નીલેશ": "nilesh", "નિલેશ": "nilesh", "ગોલ": "gol",
+    "રમેશ": "ramesh", "મુકેશ": "mukesh", "અમિત": "amit", "કાનપુર": "kanpur",
+    "કિશોર": "kishor", "લુંઘીયા": "lunghiya", "લુઘીયા": "lunghiya",
+    "મનોજ": "manoj", "રાવલ": "rawal", "ભાવેશ": "bhavesh", "મથલા": "mathala",
+    "મહેશ": "mahesh", "હાલિયાદ": "haliyad", "પ્રફુલ": "praful",
+    "કિરીટ": "kirit", "કલ્પેશ": "kalpesh", "અશોકમામા": "ashokmama", "અશોક": "ashokmama",
+    "જેંતી": "jenti", "જયંતી": "jenti", "અશ્વિન": "ashvin", "વિપુલ": "vipul",
+    "અનિલ": "anil", "રજની": "rajani", "કલસારી": "kalsari", "કાલસારી": "kalsari",
+    "કાનજી": "kanjidada", "કાનજીદાદા": "kanjidada", "આશાપુરા": "ashapura",
+    "પેથાણી": "pethani", "ભંડેરી": "bhanderi", "હરસુખ": "harsuku", "પરેશ": "paresh",
+    "વજુ": "vaju", "ટપ્પુ": "tappu", "પુના": "puna", "રામધની": "ramdhani",
+    "ઘનશ્યામ": "ghanshyam", "મિનીબજાર": "minibazar", "મનીષ": "manish",
+    "શૈલેષ": "shailesh", "ડીકે": "dk", "ડાયમંડ": "diamond", "જુનાગઢ": "junagadh",
+}
+
+_AI_STOPWORDS = {
+    "ne", "nu", "na", "ni", "no", "ma", "thi", "pase", "pasethi", "ketala", "ketla",
+    "ketli", "ketlu", "devana", "levana", "aapavana", "chukavana", "chukavava", "chukav",
+    "chukvana", "aapya", "aavya", "baki", "che", "chhe", "hatu", "hata", "hati", "hoy",
+    "tamare", "mare", "hu", "tame", "ane", "pan", "to", "koni", "kono", "kon", "koy",
+    "kayo", "kaya", "hisab", "detail", "details", "vigat", "report", "list", "batav",
+    "batavo", "show", "pdf", "bill", "bills", "due", "ugharani", "ughrani", "sell",
+    "vechan", "purchase", "kharidi", "memo", "jangad", "cash", "stock", "balance",
+    "val", "vala", "valo", "wali", "bhai", "ben", "ji", "shri", "sir", "dost", "yaar",
+    "plz", "please", "dena", "lena", "kitna", "kitne", "kitni", "hai", "he", "ko", "se",
+    "ka", "ki", "ke", "me", "mein", "muje", "mujhe", "aaj", "kale", "total", "kul",
+    "all", "badha", "badhi", "money", "paisa", "rupiya", "rs", "party", "broker",
+    "dalal", "rough", "ghat", "parcel", "angadiya", "aangadiya", "kharch", "kharcho",
+    "ledger", "khatawahi", "account", "clear", "paid", "unpaid", "status", "info",
+    "vyapari", "vepari", "number", "phone", "contact", "mobile", "whatsapp", "msg",
+    "message", "call", "saro", "kevu", "shu", "su", "kai", "kem", "kya", "kyare",
+    "kyay", "nathi", "nahi", "aa", "te", "ek", "mate", "sathe", "vagar", "by", "of",
+    "for", "the", "and", "or", "how", "much", "give", "take", "get", "owe", "owes",
+    "summary", "full", "only", "just", "fakt", "khali", "baju", "upar", "niche", "aapo",
+}
+
+
+def _ai_norm_query_tokens(raw_text: str):
+    """Extract clean stemmed tokens + normalized phrase from Gujarati/Hinglish/English query."""
+    s = (raw_text or "").lower()
+    for guj_w, eng_w in _AI_GUJ_NAME_MAP.items():
+        if guj_w in s:
+            s = s.replace(guj_w, f" {eng_w} ")
+    s = "".join(ch if (ch.isalnum() or ch == " ") else " " for ch in s)
+    s_compact = " ".join(s.split())
+    toks = []
+    for raw_t in s_compact.split():
+        if raw_t in _AI_STOPWORDS:
+            continue
+        t = raw_t
+        for suf in ("bhai", "ben", "ji"):
+            if t.endswith(suf) and len(t) > len(suf) + 2:
+                t = t[:-len(suf)]
+                break
+        if t in _AI_STOPWORDS:
+            continue
+        if len(t) >= 2:
+            toks.append(t)
+    return s_compact, toks
+
+
+def _ai_name_tokens(name: str):
+    s = "".join(ch if (ch.isalnum() or ch == " ") else " " for ch in (name or "").lower())
+    out = []
+    for raw_t in s.split():
+        if raw_t in _AI_STOPWORDS or raw_t in ("junagadh", "surat", "navsari", "kanpur", "jain", "mulund", "self"):
+            continue
+        t = raw_t
+        for suf in ("bhai", "ben", "ji"):
+            if t.endswith(suf) and len(t) > len(suf) + 2:
+                t = t[:-len(suf)]
+                break
+        if len(t) >= 2:
+            out.append(t)
+    return out
+
+
+def _ai_tok_sim(q_tok: str, c_tok: str) -> float:
+    if q_tok == c_tok:
+        return 1.0
+    if len(q_tok) >= 4 and len(c_tok) >= 4:
+        if q_tok.startswith(c_tok[:4]) and c_tok.startswith(q_tok[:4]):
+            # Handles savaji <-> savji, savaj <-> savajibhai, harsukh <-> harsuku
+            common = 0
+            for a, b in zip(q_tok, c_tok):
+                if a == b:
+                    common += 1
+                else:
+                    break
+            ratio = common / max(len(q_tok), len(c_tok))
+            if ratio >= 0.55 or abs(len(q_tok) - len(c_tok)) <= 2:
+                return 0.9
+        if c_tok.startswith(q_tok) or q_tok.startswith(c_tok):
+            return 0.85
+    # Phonetic spelling fix for savji / savaji / savaj
+    if ("savj" in q_tok or "savaj" in q_tok) and ("savj" in c_tok or "savaj" in c_tok):
+        return 0.95
+    return 0.0
+
+
+def _ai_score_match(s_compact: str, q_toks, cand_name: str, extra_aliases=()) -> float:
+    """Return match score > 0 ONLY for genuine entity name matches (prevents false positives)."""
+    if not q_toks:
+        return 0.0
+    # Strong phrase aliases first (handles 'd k diamond', 'dk', 'savajibhai', 'shailesh m', etc.)
+    padded = f" {s_compact} "
+    best = 0.0
+    for al in extra_aliases:
+        al_l = al.strip().lower()
+        if not al_l:
+            continue
+        if f" {al_l} " in padded:
+            best = max(best, 2.5 + 0.1 * len(al_l.split()))
+        elif len(al_l) >= 4 and al_l in s_compact:
+            best = max(best, 2.0)
+    if best > 0:
+        return best
+
+    c_toks = _ai_name_tokens(cand_name)
+    if not c_toks:
+        return 0.0
+    # Check full normalized name inside query
+    cn_clean = " ".join("".join(ch if (ch.isalnum() or ch == " ") else " " for ch in cand_name.lower()).split())
+    if len(cn_clean) >= 4 and f" {cn_clean} " in padded:
+        return 3.0 + 0.1 * len(c_toks)
+
+    matched_q = 0
+    matched_c = 0
+    score_sum = 0.0
+    for ct in c_toks:
+        if len(ct) < 3:
+            continue
+        t_best = 0.0
+        for qt in q_toks:
+            if len(qt) < 3:
+                continue
+            sim = _ai_tok_sim(qt, ct)
+            if sim > t_best:
+                t_best = sim
+        if t_best > 0:
+            matched_c += 1
+            score_sum += t_best
+    for qt in q_toks:
+        if len(qt) < 3:
+            continue
+        if any(_ai_tok_sim(qt, ct) > 0 for ct in c_toks if len(ct) >= 3):
+            matched_q += 1
+    if matched_c == 0 or matched_q == 0:
+        return 0.0
+    # Prevent vague location-only matches; require at least 1 strong core token (len >= 4 or exact 3-char first token)
+    return score_sum + (0.6 if matched_c >= 2 else 0.0)
+
+
+def _ai_match_specific_entity(conn_q, raw_text: str, low_q: str):
+    """Return a clean, exact single-entity (broker/buyer/seller/rojmel) reply with direction correction, or None."""
+    s_compact, q_toks = _ai_norm_query_tokens(raw_text)
+    if not q_toks:
+        return None
+
+    asked_payable = any(w in low_q for w in (
+        "devana", "chukavana", "chukavava", "chukvana", "aapavana", "dena",
+        "દેવાના", "ચૂકવવાના", "આપવાના", "આપવા",
+    ))
+    asked_receivable = (not asked_payable) and any(w in low_q for w in (
+        "levana", "aavavana", "malavana", "lena", "pase thi", "pasethi",
+        "લેવાના", "આવવાના", "મળવાના", "પાસેથી",
+    ))
+
+    cur_q = conn_q.cursor()
+    all_sales = [dict(r) for r in cur_q.execute("""
+        SELECT id, date, customer_party, broker_name, lot_no, invoice_no, carats, billed_carats,
+               grand_total, dalali_amount, net_in_hand_amount, paid_amount, balance_amount, due_date
+        FROM sales_records
+        WHERE COALESCE(lot_type,'own_rough') != 'job_work'
+          AND COALESCE(sale_type,'') != 'job_work_bill'
+        ORDER BY COALESCE(due_date, date, '') ASC, id ASC
+    """).fetchall()]
+    all_invs = [dict(r) for r in cur_q.execute("""
+        SELECT id, inward_date, lot_no, party_name, polish_carat, total_cost, paid_amount, balance_amount
+        FROM kv_inventory
+        ORDER BY COALESCE(inward_date,'') ASC, id ASC
+    """).fetchall()]
+    all_rj = [dict(r) for r in cur_q.execute("""
+        SELECT id, date, type, category, party_name, amount, notes, ref_type
+        FROM rojmel
+        WHERE COALESCE(app_scope,'kamlesh') = 'kamlesh'
+        ORDER BY date ASC, id ASC
+    """).fetchall()]
+
+    # Build canonical groups
+    broker_sales = {}
+    broker_disp = {}
+    buyer_sales = {}
+    buyer_disp = {}
+    for r in all_sales:
+        bk, bdisp = _kw_canon_broker(r.get("broker_name"))
+        if bk:
+            broker_sales.setdefault(bk, []).append(r)
+            broker_disp[bk] = bdisp
+        pn = _kw_norm(r.get("customer_party"))
+        if pn:
+            buyer_sales.setdefault(pn, []).append(r)
+            buyer_disp[pn] = (r.get("customer_party") or "").strip()
+
+    seller_invs = {}
+    seller_disp = {}
+    for r in all_invs:
+        if _kw_is_shailesh_inv(r.get("party_name")):
+            continue
+        sn = _kw_norm(r.get("party_name"))
+        if sn:
+            seller_invs.setdefault(sn, []).append(r)
+            seller_disp[sn] = (r.get("party_name") or "").strip()
+
+    broker_aliases = {
+        "savajibhai kotadiya": ("savajibhai", "savjibhai", "savaji", "savji", "savaj", "kotadiya", "kotadia"),
+        "k. lunghiya": ("lunghiya", "k lunghiya", "kishorbhai", "kishor"),
+        "manojbhai rawal": ("manoj rawal", "m rawal", "rawal"),
+        "rajanibhai": ("rajanibhai", "rajani"),
+        "anil nvs": ("anil nvs",),
+        "s kalsari": ("kalsari", "s kalsari"),
+        "shailesh m": ("shailesh m", "shaileshm", "shailesh dalal"),
+        "vipul h.": ("vipul", "vipul h"),
+    }
+    buyer_aliases = {
+        "d k diamond": ("d k diamond", "dk diamond", "dk", "d k"),
+        "r pethani": ("r pethani", "pethani"),
+        "amitbhai verma (kanpur, jain)": ("kanpur", "amit verma", "amitbhai verma"),
+        "amit verma (kanpur)": ("kanpur", "amit verma", "amitbhai verma"),
+        "ashokmama": ("ashokmama", "ashok mama"),
+        "maheshbhai haliyad": ("haliyad", "mahesh haliyad", "maheshbhai haliyad"),
+        "prafulbhai junagadh": ("praful", "prafulbhai"),
+        "kalpeshbhai kss": ("kalpesh", "kalpeshbhai", "kss"),
+        "kiritbhai navsari": ("kirit", "kiritbhai"),
+        "jentibhai bapu": ("jentibhai", "jenti", "bapu"),
+        "vajubhai s": ("vajubhai", "vaju"),
+        "nilesh gol": ("nilesh gol", "nilesh", "gol"),
+        "harsukubhai": ("harsuku", "harsukh"),
+        "ghanshyambhai dholi": ("ghanshyam", "dholi"),
+        "ramdhani gupta": ("ramdhani", "gupta"),
+        "manojbhai rawal": ("manoj rawal", "m rawal", "rawal"),
+    }
+    seller_aliases = {
+        "bhavesh mathala": ("bhavesh", "mathala"),
+        "kanjidada": ("kanjidada", "kanji dada", "kanji"),
+        "self stock": ("self stock",),
+    }
+
+    scored = []  # (score, kind, key, display)
+    for bk, bdisp in broker_disp.items():
+        sc = _ai_score_match(s_compact, q_toks, bdisp, broker_aliases.get(bk, ()))
+        if sc > 0:
+            scored.append((sc, "broker", bk, bdisp))
+    for pn, pdisp in buyer_disp.items():
+        sc = _ai_score_match(s_compact, q_toks, pdisp, buyer_aliases.get(pn, ()))
+        if sc > 0:
+            scored.append((sc, "buyer", pn, pdisp))
+    for sn, sdisp in seller_disp.items():
+        sc = _ai_score_match(s_compact, q_toks, sdisp, seller_aliases.get(sn, ()))
+        if sc > 0:
+            scored.append((sc, "seller", sn, sdisp))
+
+    # Direct Rojmel fallback (only if nothing else matched, e.g. Kamlesh Dobariya upad)
+    rj_skip_words = ("opening balance", "aangadiya", "angadia", "parcel kharcha", "company cng", "gst challan")
+    if not scored:
+        rj_seen = {}
+        for r in all_rj:
+            rt = (r.get("ref_type") or "").lower()
+            if rt in ("purchase_payment", "sale_receipt", "sale_dalali_auto"):
+                continue
+            pn_raw = (r.get("party_name") or "").strip()
+            pn = _kw_norm(pn_raw)
+            if not pn or any(sw in pn for sw in rj_skip_words):
+                continue
+            if _kw_rojmel_broker_key(pn_raw, r.get("notes")):
+                continue
+            rj_seen.setdefault(pn, pn_raw)
+        for pn, pdisp in rj_seen.items():
+            sc = _ai_score_match(s_compact, q_toks, pdisp, ())
+            if sc >= 0.9:
+                scored.append((sc, "rojmel", pn, pdisp))
+
+    if not scored:
+        return None
+
+    max_sc = max(x[0] for x in scored)
+    # Keep top-scoring matches (within 0.25 tolerance so e.g. Manojbhai Rawal combines Buyer+Broker,
+    # or 'amitbhai' keeps both Amitbhai Verma & Amitbhai Lamba without dumping all 18 parties!)
+    top = [x for x in scored if x[0] >= max_sc - 0.25]
+
+    # Deduplicate same (kind, key)
+    seen_kk = set()
+    uniq_top = []
+    for item in top:
+        kk = (item[1], item[2])
+        if kk not in seen_kk:
+            seen_kk.add(kk)
+            uniq_top.append(item)
+
+    # Helper to format a single broker card
+    def _build_broker_block(bk, bdisp):
+        rows = broker_sales.get(bk, [])
+        tot_net = sum(float(r.get("net_in_hand_amount") or r.get("grand_total") or 0.0) for r in rows)
+        tot_paid = sum(float(r.get("paid_amount") or 0.0) for r in rows)
+        tot_dal = sum(float(r.get("dalali_amount") or 0.0) for r in rows)
+        dal_paid_rows = [
+            r for r in all_rj
+            if (r.get("ref_type") or "").lower() == "sale_dalali_auto"
+            and (r.get("type") or "").lower() != "aavak"
+            and _kw_rojmel_broker_key(r.get("party_name"), r.get("notes")) == bk
+        ]
+        tot_dal_paid = sum(float(r.get("amount") or 0.0) for r in dal_paid_rows)
+        open_rows = [r for r in rows if _sale_row_baki(r) > 1.0]
+        tot_due = sum(_sale_row_baki(r) for r in open_rows)
+        kharch_rows = [
+            r for r in all_rj
+            if (r.get("ref_type") or "").lower() not in ("purchase_payment", "sale_receipt", "sale_dalali_auto")
+            and (r.get("type") or "").lower() != "aavak"
+            and _kw_rojmel_broker_key(r.get("party_name"), r.get("notes")) == bk
+        ]
+        tot_kharch = sum(float(r.get("amount") or 0.0) for r in kharch_rows)
+        lines = [
+            f"📊 <b>કુલ વેચાણ (NET):</b> ₹{tot_net:,.0f} • મળેલા: ₹{tot_paid:,.0f}",
+            f"✅ <b>લેવાના બાકી (ઉઘરાણી): ₹{tot_due:,.0f}</b> ({len(open_rows)} બાકી બિલ)",
+        ]
+        if tot_dal > 0 or tot_dal_paid > 0:
+            dal_extra = f" (રોજમેળ ચૂકવેલ: ₹{tot_dal_paid:,.0f})" if tot_dal_paid > 0 else ""
+            lines.append(f"💼 1% દલાલી કુલ: ₹{tot_dal:,.0f}{dal_extra}")
+        if tot_kharch > 0:
+            lines.append(f"📦 પાર્સલ / આંગડિયા ખર્ચ: ₹{tot_kharch:,.0f} ({len(kharch_rows)} એન્ટ્રી)")
+        if open_rows:
+            lines.append("━━━━━━━━━━━━━━━")
+            for r in open_rows[:12]:
+                ct = r.get("billed_carats") or r.get("carats") or 0
+                lines.append(
+                    f"• <b>{r['customer_party']}</b> | {r['lot_no'] or '-'} ({ct} ct) | "
+                    f"Due {_kw_fmt_date(r['due_date'])} → <b>₹{_sale_row_baki(r):,.0f}</b>"
+                )
+            if len(open_rows) > 12:
+                lines.append(f"... અને બીજા {len(open_rows)-12} બિલ")
+        else:
+            lines.append("🎉 બધાં જ બિલ ક્લિયર છે (બાકી ₹0)!")
+        return tot_due, tot_net, tot_paid, lines
+
+    def _build_buyer_block(pn, pdisp):
+        rows = buyer_sales.get(pn, [])
+        tot_net = sum(float(r.get("net_in_hand_amount") or r.get("grand_total") or 0.0) for r in rows)
+        tot_paid = sum(float(r.get("paid_amount") or 0.0) for r in rows)
+        open_rows = [r for r in rows if _sale_row_baki(r) > 1.0]
+        tot_due = sum(_sale_row_baki(r) for r in open_rows)
+        brokers_used = sorted({(r.get("broker_name") or "").strip() for r in rows if (r.get("broker_name") or "").strip() not in ("", "-")})
+        br_txt = f" ({', '.join(brokers_used)})" if brokers_used else " (ડાયરેક્ટ)"
+        lines = [
+            f"📊 <b>કુલ વેચાણ (NET):</b> ₹{tot_net:,.0f}{br_txt} • મળેલા: ₹{tot_paid:,.0f}",
+            f"✅ <b>લેવાના બાકી: ₹{tot_due:,.0f}</b> ({len(open_rows)} બાકી બિલ)",
+        ]
+        # Uchhina note if any (e.g. R Pethani)
+        uch = [
+            r for r in all_rj
+            if (r.get("ref_type") or "").lower() not in ("purchase_payment", "sale_receipt", "sale_dalali_auto")
+            and _kw_norm(r.get("party_name")) == pn
+            and ((r.get("type") or "").lower() in ("uchhina_aapya", "uchhina_lidha") or "uchh" in (r.get("category") or "").lower())
+        ]
+        if uch:
+            u_out = sum(float(r.get("amount") or 0.0) for r in uch if (r.get("type") or "").lower() != "aavak")
+            u_in = sum(float(r.get("amount") or 0.0) for r in uch if (r.get("type") or "").lower() == "aavak")
+            u_net = u_out - u_in
+            if abs(u_net) > 1.0:
+                lines.append(f"🔄 ઉછીના બાકી: ₹{abs(u_net):,.0f} ({'લેવાના' if u_net > 0 else 'દેવાના'})")
+            else:
+                lines.append(f"🔄 ઉછીના ₹{u_out:,.0f} ચૂકતે ✅")
+        if open_rows:
+            lines.append("━━━━━━━━━━━━━━━")
+            for r in open_rows[:12]:
+                ct = r.get("billed_carats") or r.get("carats") or 0
+                lines.append(
+                    f"• {r['lot_no'] or '-'} ({ct} ct) | Due {_kw_fmt_date(r['due_date'])} → <b>₹{_sale_row_baki(r):,.0f}</b>"
+                )
+        else:
+            lines.append("🎉 બધાં જ બિલ ક્લિયર છે (બાકી ₹0)!")
+        return tot_due, tot_net, tot_paid, lines
+
+    def _build_seller_block(sn, sdisp):
+        rows = seller_invs.get(sn, [])
+        tot_cost = sum(float(r.get("total_cost") or 0.0) for r in rows)
+        tot_paid = sum(float(r.get("paid_amount") or 0.0) for r in rows)
+        open_rows = []
+        tot_bal = 0.0
+        for r in rows:
+            bal = max(0.0, float(r.get("balance_amount") if r.get("balance_amount") is not None else (float(r.get("total_cost") or 0.0) - float(r.get("paid_amount") or 0.0))))
+            if bal > 1.0:
+                open_rows.append((r, bal))
+                tot_bal += bal
+        lines = [
+            f"🛒 <b>કુલ ખરીદી:</b> ₹{tot_cost:,.0f} • ચૂકવેલ: ₹{tot_paid:,.0f}",
+            f"📤 <b>ચૂકવવાના બાકી: ₹{tot_bal:,.0f}</b> ({len(open_rows)} બાકી લોટ)",
+        ]
+        if open_rows:
+            lines.append("━━━━━━━━━━━━━━━")
+            for r, bal in open_rows[:10]:
+                lines.append(f"• {_kw_fmt_date(r.get('inward_date'))} | {r.get('lot_no')} ({r.get('polish_carat')} ct) → <b>₹{bal:,.0f}</b>")
+        else:
+            lines.append("✅ બધા ખરીદી બિલ ચૂકતે થઈ ગયા છે (બાકી ₹0)!")
+        return tot_bal, tot_cost, tot_paid, lines
+
+    # Case 1: Single exact entity (most common: e.g. savajibhai, nilesh gol, d k diamond, bhavesh mathala, k lunghiya)
+    if len(uniq_top) == 1:
+        _, kind, key, disp = uniq_top[0]
+        if kind == "broker":
+            due, net, paid, lines = _build_broker_block(key, disp)
+            if asked_payable:
+                if due > 1.0:
+                    sum_msg = f"ના દોસ્ત, {disp} ને તમારે નથી દેવાના — ઊલટું {disp} પાસેથી (પાર્ટીઓ દ્વારા) તમારે ₹{due:,.0f} લેવાના બાકી છે!"
+                else:
+                    sum_msg = f"ના દોસ્ત, {disp} ને તમારે કોઈ બિલના દેવાના નથી — એમના બધા બિલ ક્લિયર છે (બાકી ₹0)!"
+            elif due > 1.0:
+                sum_msg = f"{disp} પાસેથી (પાર્ટીઓ દ્વારા) તમારે ₹{due:,.0f} લેવાના બાકી છે!"
+            else:
+                sum_msg = f"{disp} ના બધા બિલ ક્લિયર છે — કોઈ બાકી લેવાનું નથી (₹0)!"
+            return {"ok": True, "kind": "query", "summary_guj": sum_msg, "query": {
+                "title": f"🤝 {disp} (દલાલ) — હિસાબ",
+                "lines": lines,
+                "buttons": [{"label": "🤝 Broker PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=broker"}],
+            }}
+        if kind == "buyer":
+            due, net, paid, lines = _build_buyer_block(key, disp)
+            if asked_payable:
+                if due > 1.0:
+                    sum_msg = f"ના દોસ્ત, {disp} ને તમારે નથી દેવાના — ઊલટું {disp} પાસેથી તમારે ₹{due:,.0f} લેવાના બાકી છે!"
+                else:
+                    sum_msg = f"ના દોસ્ત, {disp} ને તમારે નથી દેવાના — એમનું બિલ ક્લિયર છે (બાકી ₹0)!"
+            elif due > 1.0:
+                sum_msg = f"{disp} પાસેથી તમારે ₹{due:,.0f} લેવાના બાકી છે!"
+            else:
+                sum_msg = f"{disp} ના બધા બિલ ક્લિયર છે — બાકી ₹0!"
+            return {"ok": True, "kind": "query", "summary_guj": sum_msg, "query": {
+                "title": f"👤 {disp} (પાર્ટી) — હિસાબ",
+                "lines": lines,
+                "buttons": [{"label": "👤 Party PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=party"}],
+            }}
+        if kind == "seller":
+            bal, cost, paid, lines = _build_seller_block(key, disp)
+            if asked_receivable:
+                if bal > 1.0:
+                    sum_msg = f"ના દોસ્ત, {disp} પાસેથી તમારે નથી લેવાના — ઊલટું તમારે એમને ₹{bal:,.0f} ચૂકવવાના બાકી છે!"
+                else:
+                    sum_msg = f"ના દોસ્ત, {disp} પાસેથી નથી લેવાના — ખરીદીના બધા પૈસા ચૂકતે થઈ ગયા છે (બાકી ₹0)!"
+            elif bal > 1.0:
+                sum_msg = f"{disp} ને તમારે ₹{bal:,.0f} ચૂકવવાના બાકી છે!"
+            else:
+                sum_msg = f"{disp} ના ખરીદીના બધા પૈસા ચૂકતે છે (બાકી ₹0)!"
+            return {"ok": True, "kind": "query", "summary_guj": sum_msg, "query": {
+                "title": f"🛒 {disp} (સેલર) — હિસાબ",
+                "lines": lines,
+                "buttons": [{"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"}],
+            }}
+        if kind == "rojmel":
+            rrows = [r for r in all_rj if (r.get("ref_type") or "").lower() not in ("purchase_payment", "sale_receipt", "sale_dalali_auto") and _kw_norm(r.get("party_name")) == key]
+            r_out = sum(float(r.get("amount") or 0.0) for r in rrows if (r.get("type") or "").lower() != "aavak")
+            r_in = sum(float(r.get("amount") or 0.0) for r in rrows if (r.get("type") or "").lower() == "aavak")
+            lines = [
+                f"📤 કુલ આપ્યા (Javak): ₹{r_out:,.0f} • 📥 કુલ મળ્યા (Aavak): ₹{r_in:,.0f}",
+                "━━━━━━━━━━━━━━━",
+            ]
+            for r in rrows[-10:]:
+                tag = "જાવક" if (r.get("type") or "").lower() != "aavak" else "આવક"
+                lines.append(f"• {_kw_fmt_date(r['date'])} | {tag} ₹{float(r['amount'] or 0):,.0f} ({r.get('notes') or r.get('category') or ''})")
+            return {"ok": True, "kind": "query", "summary_guj": f"{disp}: કુલ ₹{r_out:,.0f} આપ્યા / ₹{r_in:,.0f} મળ્યા ({len(rrows)} એન્ટ્રી).", "query": {
+                "title": f"📒 {disp} — રોજમેળ હિસાબ",
+                "lines": lines,
+                "buttons": [],
+            }}
+
+    # Case 2: Multiple matching roles/names (e.g. Manojbhai Rawal = Buyer + Broker, or 'amitbhai' = Verma + Lamba)
+    all_lines = []
+    tot_rec_due = 0.0
+    tot_pay_due = 0.0
+    seen_sale_ids_rec = set()
+    btns = []
+    seen_btn = set()
+    for _, kind, key, disp in uniq_top[:4]:
+        if kind == "broker":
+            due, net, paid, blines = _build_broker_block(key, disp)
+            for r in broker_sales.get(key, []):
+                if r["id"] not in seen_sale_ids_rec and _sale_row_baki(r) > 1.0:
+                    seen_sale_ids_rec.add(r["id"])
+                    tot_rec_due += _sale_row_baki(r)
+            all_lines.append(f"🤝 <b>{disp} (દલાલ):</b>")
+            all_lines.extend(blines)
+            if "broker" not in seen_btn:
+                btns.append({"label": "🤝 Broker PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=broker"})
+                seen_btn.add("broker")
+        elif kind == "buyer":
+            due, net, paid, blines = _build_buyer_block(key, disp)
+            for r in buyer_sales.get(key, []):
+                if r["id"] not in seen_sale_ids_rec and _sale_row_baki(r) > 1.0:
+                    seen_sale_ids_rec.add(r["id"])
+                    tot_rec_due += _sale_row_baki(r)
+            all_lines.append(f"👤 <b>{disp} (પાર્ટી):</b>")
+            all_lines.extend(blines)
+            if "party" not in seen_btn:
+                btns.append({"label": "👤 Party PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=party"})
+                seen_btn.add("party")
+        elif kind == "seller":
+            bal, cost, paid, blines = _build_seller_block(key, disp)
+            tot_pay_due += bal
+            all_lines.append(f"🛒 <b>{disp} (સેલર):</b>")
+            all_lines.extend(blines)
+            if "purchase" not in seen_btn:
+                btns.append({"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"})
+                seen_btn.add("purchase")
+        all_lines.append("")
+
+    names_hdr = " / ".join(dict.fromkeys(x[3] for x in uniq_top[:4]))
+    if asked_payable and tot_rec_due > 1.0 and tot_pay_due <= 1.0:
+        sum_msg = f"ના દોસ્ત, {names_hdr} ને તમારે નથી દેવાના — ઊલટું એમની પાસેથી કુલ ₹{tot_rec_due:,.0f} લેવાના બાકી છે!"
+    elif asked_receivable and tot_pay_due > 1.0 and tot_rec_due <= 1.0:
+        sum_msg = f"ના દોસ્ત, {names_hdr} પાસેથી નથી લેવાના — ઊલટું તમારે ₹{tot_pay_due:,.0f} ચૂકવવાના બાકી છે!"
+    elif tot_rec_due > 1.0:
+        sum_msg = f"{names_hdr} — કુલ ₹{tot_rec_due:,.0f} લેવાના બાકી છે!"
+    elif tot_pay_due > 1.0:
+        sum_msg = f"{names_hdr} — કુલ ₹{tot_pay_due:,.0f} ચૂકવવાના બાકી છે!"
+    else:
+        sum_msg = f"{names_hdr} — બધાં બિલ ક્લિયર છે (બાકી ₹0)!"
+
+    return {"ok": True, "kind": "query", "summary_guj": sum_msg, "query": {
+        "title": f"🔍 {names_hdr} — હિસાબ",
+        "lines": [ln for ln in all_lines if ln != ""][:24],
+        "buttons": btns,
+    }}
+
+
 @router.post("/api/app4/ai_parse")
 async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(None)):
     """Parses a handwritten chhithi photo and/or desi Gujarati/Hinglish/English note into a structured App 4 preview."""
@@ -10915,9 +11449,12 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         or any(kw in low_q for kw in (
             "shailesh", "factory", "rough", "ghat", "manish",
             "koni baki", "koni koni", "ugharani", "ughrani", "baki", "due",
-            "chukavana", "chukavava", "aapavana", "ketala", "ketla", "ketli", "ketlu",
-            "batav", "show", "report", "list", "gst stock", "stock", "cash", "balance", "kyc",
+            "devana", "levana", "chukavana", "chukavava", "chukvana", "aapavana",
+            "pase thi", "pasethi", "hisab", "dena", "lena",
+            "ketala", "ketla", "ketli", "ketlu",
+            "batav", "show", "report", "list", "pdf", "gst stock", "stock", "cash", "balance", "kyc",
             "ઉઘરાણી", "બાકી", "બતાવ", "લિસ્ટ", "સ્ટોક", "કેશ", "શૈલેષ", "ચૂકવ", "કેટલા",
+            "દેવાના", "લેવાના", "હિસાબ", "આપવાના", "પાસેથી",
         ))
     )
     if is_query:
@@ -10926,8 +11463,17 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         _run_once_fix_mahesh_27_dalali_0(conn_q)
         _run_once_link_dk_36151_aavak_to_sale_28(conn_q)
         cur_q = conn_q.cursor()
-        # A) Shailesh / Factory / Rough / Ghat payable!
-        if any(w in low_q for w in ("shailesh", "factory", "rough", "ghat", "chukavana", "chukavava", "aapavana", "શૈલેષ", "રફ", "ઘાટ", "ચૂકવ")):
+        # A) Shailesh / Factory / Rough / Ghat payable! (skip if specifically asking about broker 'Shailesh M' or another named party!)
+        is_shailesh_m_broker = any(w in low_q for w in ("shailesh m", "shaileshm", "shailesh dalal"))
+        mentions_shailesh_explicit = (not is_shailesh_m_broker) and any(w in low_q for w in ("shailesh", "factory", "rough", "ghat", "શૈલેષ", "રફ", "ઘાટ"))
+        wants_payable_generic = any(w in low_q for w in ("chukavana", "chukavava", "aapavana", "ચૂકવ"))
+        ent_early = None
+        if (not mentions_shailesh_explicit) and (not any(w in low_q for w in ("manish", "મનીષ", "kyc"))) and (not ("gst" in low_q and "stock" in low_q)):
+            ent_early = _ai_match_specific_entity(conn_q, raw_text, low_q)
+            if ent_early is not None:
+                conn_q.close()
+                return ent_early
+        if mentions_shailesh_explicit or (wants_payable_generic and ent_early is None):
             invs = [dict(r) for r in cur_q.execute("SELECT id, inward_date, lot_no, party_name, polish_carat, total_cost, paid_amount, balance_amount FROM kv_inventory ORDER BY COALESCE(inward_date,'') ASC, id ASC").fetchall()]
             conn_q.close()
             sh = [r for r in invs if _kw_is_shailesh_inv(r.get("party_name"))]
