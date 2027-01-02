@@ -10974,6 +10974,7 @@ _AI_STOPWORDS = {
     "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec", "factory", "inward",
     "weight", "vajan", "made", "created", "manufactured", "2024", "2025", "2026", "2027",
     "banava", "hiraa", "હીરા", "બન્યા", "તૈયાર", "સુધી", "કેટા", "ડાયમંડ", "માલ", "નંગ", "કેરેટ",
+    "આ", "મહિને", "મહિના", "મહિનો", "ગયા", "છે", "કે", "તો", "મને", "હતા", "હતી", "હતું", "વાળા", "વાળું", "અને", "બિલ", "ટોટલ",
 }
 
 
@@ -11482,12 +11483,52 @@ _AI_MONTH_MAP = {
 }
 
 
+_AI_GUJ_VOICE_MAP = (
+    ("જી.એસ.ટી", " gst "), ("જીએસટી", " gst "), ("ટેક્સ", " tax "),
+    ("ઇન્વોઇસ", " invoice "), ("ઈન્વોઈસ", " invoice "), ("ઇનવોઇસ", " invoice "), ("ઈનવોઈસ", " invoice "),
+    ("બિલો", " bill "), ("બીલ", " bill "), ("બિલ", " bill "),
+    ("પરચેસ", " purchase "), ("પર્ચેસ", " purchase "), ("ખરીદી", " purchase "), ("ખરીદ્યું", " purchase "),
+    ("સેલ", " sell "), ("વેચાણ", " sell "), ("વેચ્યું", " sell "), ("વેચ્યા", " sell "),
+    ("ચાલણ", " challan "), ("ચલણ", " challan "),
+    ("જાંગડ", " memo "), ("મેમો", " memo "),
+    ("ઉઘરાણી", " ugharani "), ("બાકી", " baki "),
+    ("રિપેરીંગ", " repairing "), ("રિપેરિંગ", " repairing "), ("રિપેર", " repairing "),
+    ("નફો", " nafo "), ("નુકસાન", " nuksan "),
+    ("સ્ટોક", " stock "), ("રોકડ", " cash "), ("કેશ", " cash "), ("બેંક", " bank "),
+    ("એક્સપોર્ટ", " export "), ("પ્રોફોર્મા", " proforma "), ("પેકિંગ", " packing "),
+    ("ડાયમંડ", " diamond "), ("હીરા", " hira "),
+    ("ટોટલ", " total "), ("બન્યા", " banya "), ("બનેલા", " banya "),
+    ("આજનું", " aaj "), ("આજે", " aaj "),
+    ("કેટલા", " ketala "), ("કેટલું", " ketalu "), ("કેટલી", " ketali "), ("કેટા", " ketala "),
+    ("બતાવો", " batav "), ("બતાવ", " batav "), ("લિસ્ટ", " list "),
+)
+
+
+def _ai_normalize_guj_voice(text: str) -> str:
+    s = (text or "").lower()
+    for g, e in _AI_GUJ_VOICE_MAP:
+        if g in s:
+            s = s.replace(g, e)
+    return " ".join(s.split())
+
+
 def _ai_parse_date_range(raw_text: str):
-    """Extract (start_iso, end_iso, label_guj) from DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, or Month name."""
+    """Extract (start_iso, end_iso, label_guj) from DD/MM/YYYY, 'aa mahine'/'આ મહિને', 'gaya mahine'/'ગયા મહિને', or Month name."""
     import re as _re
     import calendar as _cal
     t = (raw_text or "").strip()
     low = t.lower()
+    now = datetime.now()
+    # 0) 'aa mahine' / 'આ મહિને' / 'this month' / 'gaya mahine' / 'ગયા મહિને' / 'last month'
+    if any(p in low for p in ("આ મહિને", "આ મહિના", "આ મહિનો", "aa mahine", "aa mahina", "aa mahino", "this month", "current month", "chalu mahine", "ચાલુ મહિને")):
+        last_d = _cal.monthrange(now.year, now.month)[1]
+        return f"{now.year:04d}-{now.month:02d}-01", f"{now.year:04d}-{now.month:02d}-{last_d:02d}", f"{now.strftime('%B %Y')} (આ મહિને)"
+    if any(p in low for p in ("ગયા મહિને", "ગયા મહિના", "ગયો મહિનો", "gaya mahine", "gaya mahina", "last month", "prev month", "previous month")):
+        pm = now.month - 1 or 12
+        py = now.year if now.month > 1 else now.year - 1
+        last_d = _cal.monthrange(py, pm)[1]
+        m_lbl = datetime(py, pm, 1).strftime("%B %Y")
+        return f"{py:04d}-{pm:02d}-01", f"{py:04d}-{pm:02d}-{last_d:02d}", f"{m_lbl} (ગયા મહિને)"
     # 1) DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY
     m = _re.search(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b", t)
     if m:
@@ -11523,8 +11564,130 @@ def _ai_parse_date_range(raw_text: str):
     return None, None, "અત્યાર સુધી"
 
 
+def _ai_gst_bills_summary(conn_q, raw_text: str, low_q: str):
+    """Answer GST Tax Invoice / total bills created (Sell vs Purchase vs Job Work vs Challan vs Export)."""
+    has_bill_word = any(w in low_q for w in ("bill", "invoice", "tax invoice", "bills"))
+    has_gst_word = "gst" in low_q
+    if not (has_bill_word or (has_gst_word and any(w in low_q for w in ("sell", "purchase", "total", "ketala", "ketla", "ketalu", "tax")))):
+        return None
+    # Skip if asking to CREATE a GST bill
+    if any(w in low_q for w in ("banavi de", "banav ", "bana de", "bill bana", "બનાવી દે", "બનાવ")):
+        return None
+    # Skip if asking specifically about one named party's balance/bill (handled by entity matcher earlier)
+    if "baki" in low_q and not has_gst_word and not any(w in low_q for w in ("total", "ketala", "ketla")):
+        return None
+
+    _app5_ensure_tables()
+    s_iso, e_iso, lbl = _ai_parse_date_range(raw_text)
+    wh5, prms5 = [], []
+    wh4, prms4 = ["COALESCE(lot_type,'own_rough')!='job_work'", "COALESCE(sale_type,'')!='job_work_bill'"], []
+    if s_iso:
+        wh5.append("COALESCE(invoice_date,'') >= ?"); prms5.append(s_iso)
+        wh4.append("COALESCE(date,'') >= ?"); prms4.append(s_iso)
+    if e_iso:
+        wh5.append("COALESCE(invoice_date,'') <= ?"); prms5.append(e_iso)
+        wh4.append("COALESCE(date,'') <= ?"); prms4.append(e_iso)
+    w5 = ("WHERE " + " AND ".join(wh5)) if wh5 else ""
+    cur_q = conn_q.cursor()
+    rows = [dict(r) for r in cur_q.execute(
+        f"SELECT id, invoice_type, bill_direction, invoice_no, invoice_date, buyer_name, items_json, totals_json FROM app5_invoices {w5} ORDER BY COALESCE(invoice_date,'') DESC, id DESC",
+        prms5,
+    ).fetchall()]
+    app4_sell_cnt = int(cur_q.execute(f"SELECT COUNT(*) FROM sales_records WHERE {' AND '.join(wh4)}", prms4).fetchone()[0] or 0)
+    app4_sell_amt = float(cur_q.execute(f"SELECT COALESCE(SUM(COALESCE(net_in_hand_amount, grand_total, 0)),0) FROM sales_records WHERE {' AND '.join(wh4)}", prms4).fetchone()[0] or 0)
+
+    def _inv_stats(subset):
+        tot_g = 0.0
+        tot_ct = 0.0
+        for r in subset:
+            try:
+                tot_g += float((json.loads(r.get("totals_json") or "{}")).get("grand") or 0.0)
+            except Exception:
+                pass
+            try:
+                for it in json.loads(r.get("items_json") or "[]"):
+                    tot_ct += float(it.get("carats") or 0.0)
+            except Exception:
+                pass
+        return len(subset), tot_ct, tot_g
+
+    gst_sell, gst_pur, jw_bills, ch_bills, exp_bills = [], [], [], [], []
+    for r in rows:
+        it = (r.get("invoice_type") or "gst").lower()
+        bd = (r.get("bill_direction") or "sell").lower()
+        try:
+            its = json.loads(r.get("items_json") or "[]")
+            is_jw = any((x.get("hsn") or "").replace(" ", "").startswith("9988") for x in its)
+        except Exception:
+            is_jw = False
+        if it == "challan":
+            ch_bills.append(r)
+        elif it in ("export", "packing", "proforma"):
+            exp_bills.append(r)
+        elif bd == "purchase":
+            gst_pur.append(r)
+        elif is_jw:
+            jw_bills.append(r)
+        else:
+            gst_sell.append(r)
+
+    sc, sct, samt = _inv_stats(gst_sell)
+    pc, pct, pamt = _inv_stats(gst_pur)
+    jc, jct, jamt = _inv_stats(jw_bills)
+    cc, cct, camt = _inv_stats(ch_bills)
+    ec, ect, eamt = _inv_stats(exp_bills)
+
+    lines = [
+        f"💰 <b>GST વેચાણ (Sell) બિલ:</b> <b>{sc} બિલ</b> • {sct:.2f} ct • ₹{samt:,.0f}",
+        f"🛒 <b>GST ખરીદી (Purchase) બિલ:</b> <b>{pc} બિલ</b> • {pct:.2f} ct • ₹{pamt:,.0f}",
+    ]
+    if jc:
+        lines.append(f"🛠️ <b>Job Work બિલ:</b> {jc} બિલ • ₹{jamt:,.0f}")
+    if cc:
+        lines.append(f"📦 <b>Rule 55 Challan / Memo:</b> {cc} બિલ • {cct:.2f} ct")
+    if ec:
+        lines.append(f"🌍 <b>Export / Proforma / Packing:</b> {ec} બિલ")
+    lines.append("━━━━━━━━━━━━━━━")
+    lines.append(f"🧾 <b>કુલ App 5 બિલ ({lbl}):</b> <b>{len(rows)} બિલ</b>")
+    if not has_gst_word:
+        lines.append(f"📒 <b>App 4 વેચાણ એન્ટ્રી (કચ્ચું + પાકું):</b> {app4_sell_cnt} બિલ • ₹{app4_sell_amt:,.0f}")
+    if rows:
+        lines.append("<b>તાજેતરના બિલ:</b>")
+        for r in rows[:6]:
+            tag = "PUR" if (r.get("bill_direction") or "").lower() == "purchase" else (r.get("invoice_type") or "GST").upper()
+            try:
+                g = float((json.loads(r.get("totals_json") or "{}")).get("grand") or 0)
+            except Exception:
+                g = 0
+            lines.append(f"• {r.get('invoice_no') or '-'} [{tag}] | {_kw_fmt_date(r.get('invoice_date'))} | {r.get('buyer_name') or '-'} → ₹{g:,.0f}")
+
+    return {
+        "ok": True,
+        "kind": "query",
+        "summary_guj": (
+            f"{lbl} કુલ {len(rows)} App 5 બિલ છે — GST Sell: {sc} બિલ (₹{samt:,.0f}), "
+            f"GST Purchase: {pc} બિલ (₹{pamt:,.0f})"
+            + (f", Job Work: {jc}" if jc else "")
+            + (f", Challan: {cc}" if cc else "")
+            + "!"
+        ),
+        "query": {
+            "title": f"🧾 GST / ટેક્સ ઇન્વોઇસ & બિલ હિસાબ — {lbl}",
+            "lines": lines,
+            "buttons": [
+                {"label": "🧾 App 5 (બધા બિલ)", "url": "/app5"},
+                {"label": "📄 Sell PDF", "url": "/api/app4/report/pdf?section=sell&month=all"},
+                {"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"},
+            ],
+        },
+    }
+
+
 def _ai_production_or_date_query(conn_q, raw_text: str, low_q: str):
     """Answer production ('ketla diamond banya hata?') and date-cutoff questions cleanly from live DB."""
+    # NEVER hijack bill/invoice/GST questions just because they contain 'banya'!
+    if any(w in low_q for w in ("bill", "invoice", "gst")):
+        return None
     prod_words = (
         "banya", "bany", "banyo", "banyu", "banela", "banelu", "banavyu", "banavya",
         "taiyar", "ready", "production", "manufactured", "hira", "hera", "diamond",
@@ -11678,8 +11841,9 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         raise HTTPException(status_code=400, detail="ફોટો અપલોડ કરો અથવા દેશી ભાષામાં કંઈક લખો!")
 
     # 0) INSTANT 0.01s greeting handler (never waste Gemini call on greetings!)
-    low_q = raw_text.lower()
-    clean_alpha = "".join(ch for ch in low_q if ch.isalnum() or ch == " ").strip()
+    # Normalize Gujarati voice-typing words (e.g. 'જીએસટી', 'બિલ', 'સેલ', 'પરચેસ', 'આ મહિને') ONCE up front!
+    low_q = _ai_normalize_guj_voice(raw_text)
+    clean_alpha = "".join(ch for ch in raw_text.lower() if ch.isalnum() or ch == " ").strip()
     if (not raw_bytes) and clean_alpha in (
         "jay shree krushn", "jay shree krishna", "jai shree krishna", "jai shree krushn",
         "jsk", "hi", "hello", "hey", "namaste", "gm", "good morning", "good evening",
@@ -11752,6 +11916,7 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             "devana", "levana", "chukavana", "chukavava", "chukvana", "aapavana",
             "pase thi", "pasethi", "hisab", "dena", "lena",
             "ketala", "ketla", "ketli", "ketlu", "keta",
+            "bill", "invoice", "gst", "tax", "sell", "purchase", "memo",
             "banya", "banela", "taiyar", "production", "hira", "hera", "sudhi",
             "batav", "show", "report", "list", "pdf", "gst stock", "stock", "cash", "balance", "kyc",
             "ઉઘરાણી", "બાકી", "બતાવ", "લિસ્ટ", "સ્ટોક", "કેશ", "શૈલેષ", "ચૂકવ", "કેટલા", "કેટા",
@@ -11774,6 +11939,11 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
             if ent_early is not None:
                 conn_q.close()
                 return ent_early
+        # A1) GST Tax Invoice / Total Bills Created (BEFORE production so 'ketla bill banya' never shows manufacturing!)
+        gst_bill_res = _ai_gst_bills_summary(conn_q, raw_text, low_q)
+        if gst_bill_res is not None:
+            conn_q.close()
+            return gst_bill_res
         # A2) Production / Ready Diamonds & Date-range queries (e.g. "31/12/2026 sudhi ma total keta diamond banya hata ?")
         prod_res = _ai_production_or_date_query(conn_q, raw_text, low_q)
         if prod_res is not None:
@@ -11890,7 +12060,31 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
                     {"label": "📄 Sell PDF", "url": "/api/app4/report/pdf?section=sell&month=all"},
                 ],
             }}
-        # Default query: Ughrani (who owes money!)
+        # Only dump Ughrani list if user ACTUALLY asked about Ughrani / due / baki / koni!
+        wants_ughrani = any(w in low_q for w in ("ugharani", "ughrani", "baki", "due", "koni", "pending", "devana", "levana", "ઉઘરાણી", "બાકી", "કોની"))
+        if not wants_ughrani:
+            conn_q.close()
+            return {
+                "ok": True,
+                "kind": "query",
+                "summary_guj": "માફ કરજો દોસ્ત, આ પ્રશ્ન બરાબર સમજાયો નહીં — નીચેથી સીધું પસંદ કરો અથવા અલગ રીતે પૂછો!",
+                "query": {
+                    "title": "🤔 તમે શું જોવા માંગો છો?",
+                    "lines": [
+                        "• <b>GST / Tax Invoice બિલ:</b> લખો <i>\"GST bill ketla che\"</i> અથવા <i>\"aa mahine ketla bill banya\"</i>",
+                        "• <b>તૈયાર ડાયમંડ:</b> <i>\"31/12/2026 sudhi ketla diamond banya\"</i>",
+                        "• <b>પાર્ટી/દલાલ હિસાબ:</b> <i>\"savajibhai ne ketala devana\"</i>",
+                        "• <b>ઉઘરાણી / નફો / સ્ટોક / કેશ ફ્લો:</b> નીચેના બટનથી જુઓ!",
+                    ],
+                    "buttons": [
+                        {"label": "🧾 App 5 (GST બિલ)", "url": "/app5"},
+                        {"label": "📄 ઉઘરાણી PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=date"},
+                        {"label": "📄 Sell PDF", "url": "/api/app4/report/pdf?section=sell&month=all"},
+                        {"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"},
+                    ],
+                },
+            }
+        # Default Ughrani query (who owes money!)
         urows = [dict(r) for r in cur_q.execute("""
             SELECT customer_party, broker_name, lot_no, billed_carats, carats, due_date, balance_amount
             FROM sales_records
