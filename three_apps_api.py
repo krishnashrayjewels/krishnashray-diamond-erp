@@ -11851,7 +11851,7 @@ def _ai_production_or_date_query(conn_q, raw_text: str, low_q: str):
 
 
 @router.post("/api/app4/ai_parse")
-async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(None)):
+async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(None), prev_context: str = Form("")):
     """Parses a handwritten chhithi photo and/or desi Gujarati/Hinglish/English note into a structured App 4 preview."""
     import re as _re
     today_s = datetime.now().strftime("%Y-%m-%d")
@@ -12099,6 +12099,39 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         wants_ughrani = any(w in low_q for w in ("ugharani", "ughrani", "baki", "due", "koni", "pending", "devana", "levana", "ઉઘરાણી", "બાકી", "કોની"))
         if not wants_ughrani:
             conn_q.close()
+            # Conversational AI follow-up fallback (uses Gemini 2.5 Flash Lite with strict 8s timeout!)
+            _gk_fb = _get_gemini_key()
+            if _gk_fb:
+                try:
+                    import google.generativeai as _genai_fb
+                    _genai_fb.configure(api_key=_gk_fb)
+                    _ctx_s = (prev_context or "").strip()[:500]
+                    _fb_prompt = (
+                        "You are Kamlesh Dobariya's friendly Gujarati diamond ERP assistant (Krishnashray Jewels, Navsari). "
+                        "Reply in concise, honest, natural Gujarati ('દોસ્ત' tone, 2-4 short lines max, NO markdown stars). "
+                        "NEVER invent accounting figures, rupee amounts, or bill numbers — if you need live numbers or want the user to re-send/clarify, say so honestly and guide them clearly.\n"
+                        + (f"Previous context:\n{_ctx_s}\n\n" if _ctx_s else "")
+                        + f"User's follow-up question:\n{raw_text}"
+                    )
+                    _m_fb = _genai_fb.GenerativeModel("models/gemini-2.5-flash-lite")
+                    _r_fb = _m_fb.generate_content(_fb_prompt, request_options={"timeout": 8})
+                    _ans_fb = (getattr(_r_fb, "text", "") or "").strip().replace("**", "")
+                    if _ans_fb:
+                        return {
+                            "ok": True,
+                            "kind": "query",
+                            "summary_guj": _ans_fb.split("\n")[0][:180],
+                            "query": {
+                                "title": "🤖 AI જવાબ",
+                                "lines": [ln.strip() for ln in _ans_fb.split("\n") if ln.strip()][:8],
+                                "buttons": [
+                                    {"label": "☀️ આજનું કામ", "url": "/app4"},
+                                    {"label": "🧾 App 5 (GST બિલ)", "url": "/app5"},
+                                ],
+                            },
+                        }
+                except Exception:
+                    pass
             return {
                 "ok": True,
                 "kind": "query",

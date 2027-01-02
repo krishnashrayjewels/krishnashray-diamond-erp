@@ -5461,6 +5461,11 @@
       const fd = new FormData();
       fd.append('text', txt);
       if (_aiPickedFile) fd.append('file', _aiPickedFile);
+      try {
+        const _prevNodes = Array.from(feed.children).slice(1, -2).slice(-3);
+        const _prevTxt = _prevNodes.map(n => (n.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).join(' | ');
+        if (_prevTxt) fd.append('prev_context', _prevTxt);
+      } catch (e) {}
 
       btn.disabled = true;
       document.getElementById('aiTextInput').value = '';
