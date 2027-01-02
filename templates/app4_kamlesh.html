@@ -5278,6 +5278,7 @@
           <div class="font-bold text-violet-300">જય શ્રી કૃષ્ણ કમલેશભાઈ! 🙏</div>
           <div>તમે અહીં **ચિઠ્ઠી/પાર્સલ/બિલનો ફોટો** અપલોડ કરો અથવા સાદી દેશી ભાષામાં લખો — હું તરત ઓળખીને પ્રિવ્યૂ બનાવી દઈશ, તમે **`✅ હા, સેવ કરો`** દબાવશો ત્યારે જ એન્ટ્રી પડશે!</div>
           <div class="flex flex-wrap gap-1.5 pt-1">
+            <button type="button" onclick="aiFillExample('d k diamond ne 10 carat 25000 na bhav no gst bill banavi de')" class="px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/50 text-amber-200 text-[10px] font-bold">🧾 GST બિલ ઉદા.</button>
             <button type="button" onclick="aiFillExample('savjibhai na rameshbhai 2.50 ct 18500 na bhav thi vechyu 1% dalali 30 divas')" class="px-2 py-1 rounded-lg bg-blue-950/70 border border-blue-500/40 text-blue-200 text-[10px] font-bold">વેચાણ ઉદા.</button>
             <button type="button" onclick="aiFillExample('d k diamond pase thi 36151 rokad aavya')" class="px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-[10px] font-bold">આવક ઉદા.</button>
             <button type="button" onclick="aiFillExample('shaileshbhai ne 50000 cash aapya')" class="px-2 py-1 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-200 text-[10px] font-bold">જાવક ઉદા.</button>
@@ -5393,6 +5394,9 @@
     }
 
     function _aiAppendConfirmCard(e, summary, model) {
+      if (e.type === 'gst_bill' && e.gst_meta) {
+        return _aiAppendGstBillCard(e, summary, model);
+      }
       const id = 'aic_' + (++_aiCardSeq);
       const wrap = document.createElement('div');
       wrap.id = id;
@@ -5451,6 +5455,113 @@
       `;
       document.getElementById('aiChatFeed4').appendChild(wrap);
       _aiScrollBottom();
+    }
+
+    function _aiAppendGstBillCard(e, summary, model) {
+      const g = e.gst_meta || {};
+      const id = 'aig_' + (++_aiCardSeq);
+      const wrap = document.createElement('div');
+      wrap.id = id;
+      wrap.className = 'bg-slate-950 border border-amber-500/60 rounded-2xl p-3 space-y-2.5 shadow-lg';
+      const taxLbl = g.is_interstate ? `IGST ${g.igst_pct}%` : `CGST ${g.cgst_pct}% + SGST ${g.sgst_pct}%`;
+      wrap.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-bold text-amber-300 text-xs">🧾 ${escHtml(summary)}</div>
+            <div class="text-[10px] ${g.kyc_found ? 'text-emerald-400' : 'text-rose-300'}">${g.kyc_found ? '✅ પાર્ટીની KYC વિગત આપોઆપ ભરાઈ ગઈ છે!' : '⚠️ આ પાર્ટીની GST વિગત પૂરી ભરો'} • ${taxLbl}</div>
+          </div>
+          <button type="button" onclick="document.getElementById('${id}').remove()" class="text-slate-400 hover:text-rose-300 text-xs font-bold">✕</button>
+        </div>
+        ${g.stock_warn ? `<div class="p-2 rounded-lg bg-rose-950/60 border border-rose-500/50 text-rose-200 text-[10.5px] font-bold">${escHtml(g.stock_warn)}</div>` : ''}
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
+          <div class="col-span-2"><label class="text-slate-400 block text-[9.5px]">પાર્ટી / કંપની નામ</label><input data-f="buyer_name" value="${escHtml(g.buyer_name||e.party_name||'')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">તારીખ</label><input data-f="date" type="date" value="${escHtml(e.date||'')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">GSTIN</label><input data-f="buyer_gstin" value="${escHtml(g.buyer_gstin||'')}" class="w-full bg-slate-900 border border-amber-500/50 rounded-lg px-2 py-1.5 text-amber-200 font-mono"></div>
+          <div class="col-span-2"><label class="text-slate-400 block text-[9.5px]">State (Code)</label><input data-f="buyer_state" value="${escHtml(g.buyer_state||'Gujarat, Code : 24')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div class="col-span-2 sm:col-span-3"><label class="text-slate-400 block text-[9.5px]">Address</label><input data-f="buyer_address" value="${escHtml(g.buyer_address||'')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">કેરેટ (ct)</label><input data-f="carats" type="number" step="0.01" value="${e.carats||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">ભાવ / ct (₹)</label><input data-f="rate" type="number" step="0.01" value="${e.rate_per_carat||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">Less %</label><input data-f="less_pct" type="number" step="0.01" value="${e.less_pct||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">HSN</label><input data-f="hsn" value="${escHtml(g.hsn||'7102 39 00')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-cyan-300 font-mono"></div>
+          <div class="col-span-2"><label class="text-slate-400 block text-[9.5px]">અંદાજિત ટોટલ (${taxLbl})</label><div class="px-2 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-black">₹${Math.round(g.grand_total||0).toLocaleString('en-IN')} <span class="font-normal text-[10px] text-slate-300">(Taxable ₹${Math.round(g.taxable||0).toLocaleString('en-IN')} + Tax ₹${Math.round(g.tax_amount||0).toLocaleString('en-IN')})</span></div></div>
+        </div>
+        <input data-f="desc" type="hidden" value="${escHtml(g.desc||'NATURAL ROUND POLISHED DIAMONDS')}">
+        <input data-f="cgst_pct" type="hidden" value="${g.cgst_pct||0}">
+        <input data-f="sgst_pct" type="hidden" value="${g.sgst_pct||0}">
+        <input data-f="igst_pct" type="hidden" value="${g.igst_pct||0}">
+        <div class="flex gap-2">
+          <button type="button" onclick="aiCreateGstBill('${id}')" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-emerald-600 hover:from-amber-500 hover:to-emerald-500 text-white font-black text-xs shadow">🧾 GST બિલ બનાવો &amp; PDF મેળવો!</button>
+          <button type="button" onclick="document.getElementById('${id}').remove()" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">રદ</button>
+        </div>
+        <div data-msg class="text-[11px]"></div>
+      `;
+      document.getElementById('aiChatFeed4').appendChild(wrap);
+      _aiScrollBottom();
+    }
+
+    async function aiCreateGstBill(cardId) {
+      const box = document.getElementById(cardId);
+      if (!box) return;
+      const g = (f) => { const el = box.querySelector(`[data-f="${f}"]`); return el ? el.value : ''; };
+      const msgEl = box.querySelector('[data-msg]');
+      const ct = parseFloat(g('carats')) || 0;
+      const rt = parseFloat(g('rate')) || 0;
+      const lp = Math.abs(parseFloat(g('less_pct')) || 0);
+      const gstin = g('buyer_gstin').trim().toUpperCase();
+      const bState = g('buyer_state').trim();
+      if (!g('buyer_name').trim() || gstin.length !== 15 || ct <= 0 || rt <= 0) {
+        msgEl.innerHTML = '<span class="text-rose-400">⚠️ પાર્ટીનું નામ, 15 અંકનો GSTIN, કેરેટ અને ભાવ જરૂરી છે!</span>';
+        return;
+      }
+      const isInter = gstin.slice(0, 2) !== '24';
+      const baseRate = parseFloat(g('igst_pct')) || (parseFloat(g('cgst_pct')) + parseFloat(g('sgst_pct'))) || 1.5;
+      const taxable = Math.round(ct * rt * (1 - lp / 100) * 100) / 100;
+      const payload = {
+        invoice_type: 'gst',
+        bill_direction: 'sell',
+        invoice_no: '',
+        invoice_date: g('date') || new Date().toISOString().split('T')[0],
+        copy_type: 'buyer',
+        buyer_name: g('buyer_name').trim(),
+        buyer_address: g('buyer_address').trim(),
+        buyer_gstin: gstin,
+        buyer_state: bState,
+        currency: 'INR',
+        exchange_rate: 1.0,
+        igst_pct: isInter ? baseRate : 0,
+        cgst_pct: isInter ? 0 : baseRate / 2,
+        sgst_pct: isInter ? 0 : baseRate / 2,
+        items: [{ desc: g('desc') || 'NATURAL ROUND POLISHED DIAMONDS', hsn: g('hsn') || '7102 39 00', qty: 0, carats: ct, rate: rt, per: 'CTS', less_pct: lp, amount: taxable }],
+        notes: 'Created via App 4 AI Entry Box',
+        user_name: 'Kamlesh Dobariya',
+      };
+      msgEl.innerHTML = '<span class="text-amber-300">⏳ GST Tax Invoice & PDF બની રહ્યું છે...</span>';
+      try {
+        const res = await fetch('/api/app5/invoices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const d = await res.json();
+        if (!res.ok) { msgEl.innerHTML = `<span class="text-rose-400">⚠️ ${escHtml(d.detail || 'Error')}</span>`; return; }
+        const inv = d.invoice || {};
+        const invId = inv.id;
+        const pdfUrl = `/api/app5/invoices/${invId}/print`;
+        const fullUrl = window.location.origin + pdfUrl;
+        const totObj = (() => { try { return typeof inv.totals_json === 'string' ? JSON.parse(inv.totals_json) : (inv.totals || {}); } catch(e) { return {}; } })();
+        const grand = Number(totObj.grand || 0);
+        const waTxt = `*KRISHNASHRAY JEWELS — GST TAX INVOICE*\nBill No: ${inv.invoice_no || ''}\nParty: ${inv.buyer_name || ''}\nCarats: ${ct} ct\nGrand Total: ₹${grand.toLocaleString('en-IN')}\n\n📄 Download / View PDF:\n${fullUrl}`;
+        const waUrl = 'https://wa.me/?text=' + encodeURIComponent(waTxt);
+        box.className = 'bg-emerald-950/40 border border-emerald-500/60 rounded-2xl p-3 space-y-2 shadow-lg';
+        box.innerHTML = `
+          <div class="text-emerald-300 font-black text-xs">✅ GST Bill #${escHtml(inv.invoice_no || '')} તૈયાર છે! (Stamp + Blue Sign સાથે)</div>
+          <div class="text-[11px] text-slate-200"><b>${escHtml(inv.buyer_name || '')}</b> • ${ct} ct @ ₹${rt.toLocaleString('en-IN')} • કુલ: <b class="text-amber-300">₹${grand.toLocaleString('en-IN')}</b></div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="${pdfUrl}" target="_blank" class="flex-1 text-center py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">📄 PDF ખોલો / ડાઉનલોડ</a>
+            <a href="${waUrl}" target="_blank" class="flex-1 text-center py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">📲 WhatsApp Share</a>
+          </div>
+          <iframe src="${pdfUrl}" class="w-full h-64 rounded-xl border border-slate-700 bg-white"></iframe>
+        `;
+        _aiScrollBottom();
+      } catch (err) {
+        msgEl.innerHTML = `<span class="text-rose-400">⚠️ ${escHtml(err.message)}</span>`;
+      }
     }
 
     async function aiSaveCard(cardId) {

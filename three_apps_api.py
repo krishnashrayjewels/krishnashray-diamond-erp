@@ -10760,13 +10760,35 @@ function shWa(){{window.open('https://wa.me/?text='+encodeURIComponent({json.dum
 # APP 4: AI CHHITHI / DESI GUJARATI-HINGLISH ENTRY PARSER (Photo + Text -> Editable Preview)
 # Never blindly writes to DB — always returns a structured preview card for 1-tap confirmation!
 # ==========================================
+_GST_STATE_BY_CODE = {
+    "07": "Delhi", "09": "Uttar Pradesh", "19": "West Bengal", "24": "Gujarat",
+    "27": "Maharashtra", "29": "Karnataka", "33": "Tamil Nadu", "36": "Telangana",
+    "08": "Rajasthan", "06": "Haryana", "03": "Punjab", "23": "Madhya Pradesh",
+}
+
+
+def _gst_state_from_gstin(gstin: str, fallback: str = "") -> tuple:
+    """Returns (state_label, is_interstate) strictly from 2-digit GSTIN code (24 = Gujarat intra-state)."""
+    g = (gstin or "").strip().upper()
+    code = g[:2] if len(g) >= 2 and g[:2].isdigit() else ""
+    if code and code in _GST_STATE_BY_CODE:
+        return (f"{_GST_STATE_BY_CODE[code]}, Code : {code}", code != "24")
+    if code:
+        return (f"State Code : {code}", code != "24")
+    fb = (fallback or "Gujarat, Code : 24").strip()
+    is_inter = ("24" not in fb and "gujarat" not in fb.lower())
+    return (fb, is_inter)
+
+
 def _ai_fallback_parse_desi(text: str, today_s: str):
     """Lightweight deterministic fallback if Gemini key/network is ever unavailable."""
     import re as _re
     t = (text or "").strip()
     low = t.lower()
     etype = "aavak"
-    if any(k in low for k in ("memo", "jangad", "જાંગડ", "મેમો", "jova", "જોવા")):
+    if any(k in low for k in ("gst bill", "tax invoice", "gst invoice", "bill banav", "bill bana", "ઇનવોઇસ", "જીએસટી બિલ", "gst")):
+        etype = "gst_bill"
+    elif any(k in low for k in ("memo", "jangad", "જાંગડ", "મેમો", "jova", "જોવા")):
         etype = "memo"
     elif any(k in low for k in ("kharid", "purchase", "buy", "ખરીદ", "lidhu", "lidha")):
         etype = "purchase"
@@ -10797,20 +10819,26 @@ def _ai_fallback_parse_desi(text: str, today_s: str):
             continue
         if less_m and n == float(less_m.group(1)):
             continue
-        if etype in ("sell", "purchase", "memo") and n >= 500:
+        if etype in ("sell", "purchase", "memo", "gst_bill") and n >= 500:
             if rate == 0.0:
                 rate = n
         elif etype in ("aavak", "javak") and n >= 1:
             if amount == 0.0:
                 amount = n
-    if etype in ("sell", "purchase", "memo") and carats > 0 and rate > 0:
+    if etype in ("sell", "purchase", "memo", "gst_bill") and carats > 0 and rate > 0:
         amount = round(carats * rate * (1.0 - (float(less_m.group(1)) if less_m else 0.0) / 100.0), 2)
+    # Try simple party guess for gst_bill (e.g. "d k diamond ne ...")
+    p_guess = ""
+    if etype == "gst_bill":
+        pm = _re.search(r"([a-zA-Z][a-zA-Z0-9 .&'-]{1,40}?)\s+(?:ne|ko|for|nu|na)\b", t, flags=_re.I)
+        if pm:
+            p_guess = pm.group(1).strip()
     loc = "bob_bank" if any(k in low for k in ("bank", "bob", "rtgs", "neft", "upi", "cheque", "બેંક")) else "cash_haath"
     cat = "Kharcho" if any(k in low for k in ("kharch", "aangad", "angad", "ખર્ચ", "આંગડ")) else ("Upad" if any(k in low for k in ("upad", "ઉપાડ")) else ("Payment to Party" if etype == "javak" else "Payment"))
     return {
         "type": etype,
         "date": today_s,
-        "party_name": "",
+        "party_name": p_guess,
         "broker_name": "",
         "lot_no": "PARCEL",
         "carats": carats,
@@ -10893,15 +10921,16 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
                 f"Known sellers: {', '.join(known_sellers)}\n"
                 "Classify into EXACTLY ONE type:\n"
                 "- sell (selling diamonds to a party/broker)\n"
+                "- gst_bill (ONLY when user asks to generate/make a GST Bill or Tax Invoice — e.g. 'gst bill banavi de', 'tax invoice', 'bill bana')\n"
                 "- purchase (buying diamonds from Shailesh/factory or outside supplier)\n"
                 "- aavak (money received from party/broker, uchhina received, investment)\n"
                 "- javak (money paid out to Shailesh/party, angadiya/parcel kharcho, upad)\n"
                 "- memo (jangad/memo issued on approval to broker/party)\n\n"
                 "Return STRICT JSON ONLY (no markdown):\n"
-                '{"type":"sell|purchase|aavak|javak|memo","date":"YYYY-MM-DD","party_name":"","broker_name":"","lot_no":"PARCEL",'
+                '{"type":"sell|gst_bill|purchase|aavak|javak|memo","date":"YYYY-MM-DD","party_name":"","broker_name":"","lot_no":"PARCEL",'
                 '"carats":0.0,"pcs":0,"rate_per_carat":0.0,"less_pct":0.0,"dalali_pct":0.0,"tip_ct":0.0,"terms_days":30,'
                 '"amount":0.0,"category":"Payment|Uchhina|Investment|Payment to Party|Kharcho|Upad",'
-                '"location":"cash_haath|bob_bank|private_bank","notes":"","summary_guj":"Short 1-line Gujarati summary of what you understood"}'
+                '"location":"cash_haath|bob_bank|private_bank","notes":"","hsn":"7102 39 00","gst_rate":1.5,"summary_guj":"Short 1-line Gujarati summary of what you understood"}'
                 "\nRules:\n"
                 "- Match party/broker spelling to known lists when clear (e.g. 'savjibhai' -> 'Savajibhai Kotadiya', 'dk' -> 'D K Diamond', 'shailesh' -> 'Factory (Shailesh)').\n"
                 "- Direct sale (no broker) => broker_name='', dalali_pct=0.\n"
@@ -10939,7 +10968,7 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
 
     # Normalize & compute safe defaults
     etype = str(parsed.get("type") or "aavak").strip().lower()
-    if etype not in ("sell", "purchase", "aavak", "javak", "memo"):
+    if etype not in ("sell", "gst_bill", "purchase", "aavak", "javak", "memo"):
         etype = "aavak"
     dt = str(parsed.get("date") or today_s).strip()
     if not _re.match(r"^\d{4}-\d{2}-\d{2}$", dt):
@@ -10951,7 +10980,7 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
     less_pct = round(float(parsed.get("less_pct") or 0.0), 2)
     dal_pct = round(float(parsed.get("dalali_pct") or 0.0), 2)
     amt = round(float(parsed.get("amount") or 0.0), 2)
-    if etype in ("sell", "purchase", "memo") and amt <= 0 and carats > 0 and rate > 0:
+    if etype in ("sell", "gst_bill", "purchase", "memo") and amt <= 0 and carats > 0 and rate > 0:
         billed = max(0.0, carats - tip_ct) if etype == "sell" else carats
         amt = round(billed * rate * (1.0 - abs(less_pct) / 100.0), 2)
     loc = _resolve_location(parsed.get("location"), "", raw_text)
@@ -10961,6 +10990,69 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
     party = (parsed.get("party_name") or "").strip()
     if not br:
         dal_pct = dal_pct if parsed.get("dalali_pct") else 0.0
+
+    # Auto-enrich GST Bill with pre-saved Party KYC + GSTIN-derived IGST vs CGST/SGST + live GST stock alert!
+    gst_meta = None
+    if etype == "gst_bill":
+        c2 = get_db()
+        cur2 = c2.cursor()
+        # Match party name against pre-saved directory (case-insensitive)
+        kinfo = _lookup_party_gst_info(cur2, party)
+        if (not kinfo.get("found")) and raw_text:
+            low_t = raw_text.lower()
+            for prow in cur2.execute("SELECT name FROM parties WHERE TRIM(COALESCE(gstin,''))!=''").fetchall():
+                pn = (prow[0] or "").strip()
+                if pn and pn.lower() in low_t:
+                    kinfo = _lookup_party_gst_info(cur2, pn)
+                    break
+        c2.close()
+        if kinfo.get("company_name"):
+            party = kinfo["company_name"]
+        gstin = (kinfo.get("gstin") or "").strip().upper()
+        st_lbl, is_inter = _gst_state_from_gstin(gstin, kinfo.get("state") or "")
+        low_all = raw_text.lower()
+        if "cvd" in low_all or "hpht" in low_all or "lab" in low_all:
+            hsn, g_rate, desc = "7104 91 00", 0.25, "CVD / HPHT LAB GROWN POLISHED DIAMONDS"
+        elif "rough" in low_all or "રફ" in low_all:
+            hsn, g_rate, desc = "7102 31 00", 0.25, "ROUGH NATURAL DIAMONDS"
+        else:
+            hsn = (parsed.get("hsn") or "7102 39 00").strip()
+            g_rate = float(parsed.get("gst_rate") or 1.5)
+            desc = "NATURAL ROUND POLISHED DIAMONDS"
+        cgst_pct = 0.0 if is_inter else round(g_rate / 2.0, 4)
+        sgst_pct = 0.0 if is_inter else round(g_rate / 2.0, 4)
+        igst_pct = g_rate if is_inter else 0.0
+        tax_amt = round(amt * g_rate / 100.0, 2)
+        grand = round(amt + tax_amt, 2)
+        stock_warn = ""
+        try:
+            sp = get_app5_gst_stock_position()
+            after_ct = round(float(sp.get("balance_ct") or 0) - carats, 2)
+            if after_ct < -0.005:
+                est_rt = sp.get("avg_purchase_rate") or rate
+                need_rs = round(abs(after_ct) * est_rt)
+                stock_warn = f"⚠️ GST સ્ટોક અલર્ટ: આ {carats:.2f} ct પછી GST સ્ટોક {after_ct:.2f} ct થઈ જશે — ઓછામાં ઓછી {abs(after_ct):.2f} ct (~₹{need_rs:,.0f}) GST ખરીદી જરૂરી!"
+        except Exception:
+            pass
+        gst_meta = {
+            "buyer_name": party,
+            "buyer_gstin": gstin,
+            "buyer_pan": (gstin[2:12] if len(gstin) == 15 else (kinfo.get("pan_no") or "")),
+            "buyer_address": (kinfo.get("address") or "").strip(),
+            "buyer_state": st_lbl,
+            "is_interstate": is_inter,
+            "kyc_found": bool(kinfo.get("found") and gstin),
+            "hsn": hsn,
+            "desc": desc,
+            "gst_rate": g_rate,
+            "cgst_pct": cgst_pct,
+            "sgst_pct": sgst_pct,
+            "igst_pct": igst_pct,
+            "taxable": amt,
+            "tax_amount": tax_amt,
+            "grand_total": grand,
+            "stock_warn": stock_warn,
+        }
 
     entry = {
         "type": etype,
@@ -10979,7 +11071,12 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         "category": (parsed.get("category") or ("Payment" if etype == "aavak" else "Payment to Party")).strip(),
         "location": loc,
         "notes": (parsed.get("notes") or raw_text).strip(),
+        "gst_meta": gst_meta,
     }
-    type_guj = {"sell": "વેચાણ (SELL)", "purchase": "ખરીદી (PURCHASE)", "aavak": "આવક (AAVAK)", "javak": "જાવક (JAVAK)", "memo": "મેમો / જાંગડ (MEMO)"}[etype]
-    summary = (parsed.get("summary_guj") or "").strip() or f"મેં આને {type_guj} તરીકે સમજ્યું છે — નીચેની વિગત ચેક કરી '✅ હા, સેવ કરો' દબાવો!"
+    type_guj = {"sell": "વેચાણ (SELL)", "gst_bill": "GST ટેક્સ ઇનવોઇસ (App 5)", "purchase": "ખરીદી (PURCHASE)", "aavak": "આવક (AAVAK)", "javak": "જાવક (JAVAK)", "memo": "મેમો / જાંગડ (MEMO)"}[etype]
+    summary = (parsed.get("summary_guj") or "").strip() or (
+        f"GST Tax Invoice તૈયાર છે ({party}, {carats:.2f} ct @ ₹{rate:,.0f}) — KYC ચેક કરી બટન દબાવો એટલે સીધી PDF મળી જશે!"
+        if etype == "gst_bill"
+        else f"મેં આને {type_guj} તરીકે સમજ્યું છે — નીચેની વિગત ચેક કરી '✅ હા, સેવ કરો' દબાવો!"
+    )
     return {"ok": True, "model": used_model, "summary_guj": summary, "entry": entry, "note": ("Offline parser used" if used_model == "offline-rule" and ai_err else "")}
