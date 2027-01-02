@@ -10754,3 +10754,232 @@ function shWa(){{window.open('https://wa.me/?text='+encodeURIComponent({json.dum
   <div class='ft'><span>Krishnashray Jewels ERP — Mobile &amp; A4 Statement</span><span>Generated: {gen_on}</span></div>
 </div></body></html>"""
     return HTMLResponse(html_out)
+
+
+# ==========================================
+# APP 4: AI CHHITHI / DESI GUJARATI-HINGLISH ENTRY PARSER (Photo + Text -> Editable Preview)
+# Never blindly writes to DB — always returns a structured preview card for 1-tap confirmation!
+# ==========================================
+def _ai_fallback_parse_desi(text: str, today_s: str):
+    """Lightweight deterministic fallback if Gemini key/network is ever unavailable."""
+    import re as _re
+    t = (text or "").strip()
+    low = t.lower()
+    etype = "aavak"
+    if any(k in low for k in ("memo", "jangad", "જાંગડ", "મેમો", "jova", "જોવા")):
+        etype = "memo"
+    elif any(k in low for k in ("kharid", "purchase", "buy", "ખરીદ", "lidhu", "lidha")):
+        etype = "purchase"
+    elif any(k in low for k in ("vech", "sell", "sale", "sold", "વેચ", "bech")):
+        etype = "sell"
+    elif any(k in low for k in ("aapya", "didha", "diya", "kharch", "aangad", "angad", "upad", "javak", "જાવક", "ખર્ચ", "ઉપાડ", "આપ્યા")):
+        etype = "javak"
+    elif any(k in low for k in ("aavya", "malya", "jama", "aavak", "mila", "આવક", "જમા", "મળ્યા")):
+        etype = "aavak"
+
+    ct_m = _re.search(r"(\d+(?:\.\d+)?)\s*(?:ct|carat|caret|કેરેટ)", low)
+    pcs_m = _re.search(r"(\d+)\s*(?:pcs|pc|nang|નંગ)", low)
+    dal_m = _re.search(r"(\d+(?:\.\d+)?)\s*%\s*(?:dalal|દલાલ)?", low)
+    less_m = _re.search(r"less\s*(\d+(?:\.\d+)?)", low)
+    terms_m = _re.search(r"(\d+)\s*(?:din|day|days|divas|દિવસ)", low)
+    # Grab numeric tokens for rate/amount
+    nums = [float(x) for x in _re.findall(r"(?<![.\d])(\d+(?:\.\d+)?)(?![.\d])", t.replace(",", ""))]
+    carats = float(ct_m.group(1)) if ct_m else 0.0
+    pcs = int(pcs_m.group(1)) if pcs_m else 0
+    rate = 0.0
+    amount = 0.0
+    for n in nums:
+        if n == carats or n == pcs:
+            continue
+        if terms_m and n == float(terms_m.group(1)):
+            continue
+        if dal_m and n == float(dal_m.group(1)):
+            continue
+        if less_m and n == float(less_m.group(1)):
+            continue
+        if etype in ("sell", "purchase", "memo") and n >= 500:
+            if rate == 0.0:
+                rate = n
+        elif etype in ("aavak", "javak") and n >= 1:
+            if amount == 0.0:
+                amount = n
+    if etype in ("sell", "purchase", "memo") and carats > 0 and rate > 0:
+        amount = round(carats * rate * (1.0 - (float(less_m.group(1)) if less_m else 0.0) / 100.0), 2)
+    loc = "bob_bank" if any(k in low for k in ("bank", "bob", "rtgs", "neft", "upi", "cheque", "બેંક")) else "cash_haath"
+    cat = "Kharcho" if any(k in low for k in ("kharch", "aangad", "angad", "ખર્ચ", "આંગડ")) else ("Upad" if any(k in low for k in ("upad", "ઉપાડ")) else ("Payment to Party" if etype == "javak" else "Payment"))
+    return {
+        "type": etype,
+        "date": today_s,
+        "party_name": "",
+        "broker_name": "",
+        "lot_no": "PARCEL",
+        "carats": carats,
+        "pcs": pcs,
+        "rate_per_carat": rate,
+        "less_pct": float(less_m.group(1)) if less_m else 0.0,
+        "dalali_pct": float(dal_m.group(1)) if dal_m else 0.0,
+        "tip_ct": 0.0,
+        "terms_days": int(terms_m.group(1)) if terms_m else 30,
+        "amount": amount,
+        "category": cat,
+        "location": loc,
+        "notes": t,
+    }
+
+
+@router.post("/api/app4/ai_parse")
+async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(None)):
+    """Parses a handwritten chhithi photo and/or desi Gujarati/Hinglish/English note into a structured App 4 preview."""
+    import re as _re
+    today_s = datetime.now().strftime("%Y-%m-%d")
+    raw_text = (text or "").strip()
+    raw_bytes = None
+    mime = "image/jpeg"
+    fname = ""
+    if file is not None:
+        raw_bytes = await file.read()
+        fname = file.filename or "photo.jpg"
+        ext = os.path.splitext(fname)[1].lower()
+        if ext == ".pdf":
+            mime = "application/pdf"
+        elif ext == ".png":
+            mime = "image/png"
+        elif ext == ".webp":
+            mime = "image/webp"
+        else:
+            mime = (file.content_type or "image/jpeg").split(";")[0]
+
+    if not raw_text and not raw_bytes:
+        raise HTTPException(status_code=400, detail="ફોટો અપલોડ કરો અથવા દેશી ભાષામાં કંઈક લખો!")
+
+    # Load known parties & brokers so AI normalizes names like 'savjibhai' -> 'Savajibhai Kotadiya'
+    conn = get_db()
+    cur = conn.cursor()
+    known_buyers = sorted({(r[0] or "").strip() for r in cur.execute("SELECT DISTINCT customer_party FROM sales_records WHERE TRIM(COALESCE(customer_party,''))!=''").fetchall()})[:45]
+    known_brokers = sorted({(r[0] or "").strip() for r in cur.execute("SELECT DISTINCT broker_name FROM sales_records WHERE TRIM(COALESCE(broker_name,'')) NOT IN ('','-')").fetchall()})[:25]
+    known_sellers = sorted({(r[0] or "").strip() for r in cur.execute("SELECT DISTINCT party_name FROM kv_inventory WHERE TRIM(COALESCE(party_name,''))!=''").fetchall()})[:25]
+    conn.close()
+
+    gkey = _get_gemini_key()
+    parsed = None
+    used_model = "offline-rule"
+    ai_err = ""
+
+    if gkey:
+        try:
+            import google.generativeai as genai
+            global _CACHED_GEMINI_MODELS
+            genai.configure(api_key=gkey)
+            if _CACHED_GEMINI_MODELS is None:
+                cands = []
+                try:
+                    for mm in genai.list_models():
+                        if "generateContent" in (getattr(mm, "supported_generation_methods", None) or []):
+                            n = getattr(mm, "name", "") or ""
+                            if "flash" in n.lower() and "tts" not in n.lower() and "image" not in n.lower():
+                                cands.append(n)
+                except Exception:
+                    pass
+                for fb in ("models/gemini-2.5-flash", "models/gemini-2.5-flash-lite", "models/gemini-2.0-flash"):
+                    if fb not in cands:
+                        cands.append(fb)
+                _CACHED_GEMINI_MODELS = cands[:3]
+
+            prompt = (
+                f"You are an expert diamond trading ERP assistant for Kamlesh Dobariya (Krishnashray Jewels, Navsari). "
+                f"Today's date is {today_s}. Read the Gujarati/Hinglish/English desi message and/or handwritten chhithi/receipt photo.\n"
+                f"Known buyers: {', '.join(known_buyers)}\n"
+                f"Known brokers: {', '.join(known_brokers)}\n"
+                f"Known sellers: {', '.join(known_sellers)}\n"
+                "Classify into EXACTLY ONE type:\n"
+                "- sell (selling diamonds to a party/broker)\n"
+                "- purchase (buying diamonds from Shailesh/factory or outside supplier)\n"
+                "- aavak (money received from party/broker, uchhina received, investment)\n"
+                "- javak (money paid out to Shailesh/party, angadiya/parcel kharcho, upad)\n"
+                "- memo (jangad/memo issued on approval to broker/party)\n\n"
+                "Return STRICT JSON ONLY (no markdown):\n"
+                '{"type":"sell|purchase|aavak|javak|memo","date":"YYYY-MM-DD","party_name":"","broker_name":"","lot_no":"PARCEL",'
+                '"carats":0.0,"pcs":0,"rate_per_carat":0.0,"less_pct":0.0,"dalali_pct":0.0,"tip_ct":0.0,"terms_days":30,'
+                '"amount":0.0,"category":"Payment|Uchhina|Investment|Payment to Party|Kharcho|Upad",'
+                '"location":"cash_haath|bob_bank|private_bank","notes":"","summary_guj":"Short 1-line Gujarati summary of what you understood"}'
+                "\nRules:\n"
+                "- Match party/broker spelling to known lists when clear (e.g. 'savjibhai' -> 'Savajibhai Kotadiya', 'dk' -> 'D K Diamond', 'shailesh' -> 'Factory (Shailesh)').\n"
+                "- Direct sale (no broker) => broker_name='', dalali_pct=0.\n"
+                "- If bank/RTGS/NEFT/UPI/BoB/cheque mentioned => location='bob_bank', else 'cash_haath'.\n"
+                "- If personal/private bank mentioned => location='private_bank'.\n"
+                "- For sell/purchase/memo, if amount is 0 and carats>0 & rate_per_carat>0, compute carats*rate*(1-less_pct/100).\n"
+                "- Never invent numbers not present in text/photo.\n"
+            )
+            if raw_text:
+                prompt += f"\nUSER MESSAGE:\n{raw_text}\n"
+
+            for m_name in _CACHED_GEMINI_MODELS:
+                try:
+                    model = genai.GenerativeModel(m_name)
+                    if raw_bytes:
+                        resp = model.generate_content([prompt, {"mime_type": mime, "data": raw_bytes}])
+                    else:
+                        resp = model.generate_content(prompt)
+                    txt_out = (getattr(resp, "text", "") or "").strip()
+                    txt_out = _re.sub(r"^```(?:json)?\s*|\s*```$", "", txt_out, flags=_re.I).strip()
+                    jm = _re.search(r"\{.*\}", txt_out, flags=_re.S)
+                    if jm:
+                        parsed = json.loads(jm.group(0))
+                        used_model = m_name
+                        break
+                except Exception as ex:
+                    ai_err = str(ex)
+        except Exception as ex:
+            ai_err = str(ex)
+
+    if not parsed:
+        parsed = _ai_fallback_parse_desi(raw_text, today_s)
+        if not raw_text and raw_bytes:
+            return {"ok": False, "detail": "ફોટો વાંચી શકાયો નહીં (" + (ai_err[:120] or "AI key ચેક કરો") + "). સાથે નાનું લખાણ લખીને ફરી પ્રયત્ન કરો."}
+
+    # Normalize & compute safe defaults
+    etype = str(parsed.get("type") or "aavak").strip().lower()
+    if etype not in ("sell", "purchase", "aavak", "javak", "memo"):
+        etype = "aavak"
+    dt = str(parsed.get("date") or today_s).strip()
+    if not _re.match(r"^\d{4}-\d{2}-\d{2}$", dt):
+        dt = today_s
+    carats = round(float(parsed.get("carats") or 0.0), 2)
+    tip_ct = round(float(parsed.get("tip_ct") or 0.0), 2)
+    pcs = int(round(float(parsed.get("pcs") or 0)))
+    rate = round(float(parsed.get("rate_per_carat") or 0.0), 2)
+    less_pct = round(float(parsed.get("less_pct") or 0.0), 2)
+    dal_pct = round(float(parsed.get("dalali_pct") or 0.0), 2)
+    amt = round(float(parsed.get("amount") or 0.0), 2)
+    if etype in ("sell", "purchase", "memo") and amt <= 0 and carats > 0 and rate > 0:
+        billed = max(0.0, carats - tip_ct) if etype == "sell" else carats
+        amt = round(billed * rate * (1.0 - abs(less_pct) / 100.0), 2)
+    loc = _resolve_location(parsed.get("location"), "", raw_text)
+    br = (parsed.get("broker_name") or "").strip()
+    if br in ("-", "Direct", "direct", "N/A"):
+        br = ""
+    party = (parsed.get("party_name") or "").strip()
+    if not br:
+        dal_pct = dal_pct if parsed.get("dalali_pct") else 0.0
+
+    entry = {
+        "type": etype,
+        "date": dt,
+        "party_name": party,
+        "broker_name": br,
+        "lot_no": (parsed.get("lot_no") or "PARCEL").strip() or "PARCEL",
+        "carats": carats,
+        "pcs": pcs,
+        "rate_per_carat": rate,
+        "less_pct": less_pct,
+        "dalali_pct": dal_pct,
+        "tip_ct": tip_ct,
+        "terms_days": int(parsed.get("terms_days") or 30),
+        "amount": amt,
+        "category": (parsed.get("category") or ("Payment" if etype == "aavak" else "Payment to Party")).strip(),
+        "location": loc,
+        "notes": (parsed.get("notes") or raw_text).strip(),
+    }
+    type_guj = {"sell": "વેચાણ (SELL)", "purchase": "ખરીદી (PURCHASE)", "aavak": "આવક (AAVAK)", "javak": "જાવક (JAVAK)", "memo": "મેમો / જાંગડ (MEMO)"}[etype]
+    summary = (parsed.get("summary_guj") or "").strip() or f"મેં આને {type_guj} તરીકે સમજ્યું છે — નીચેની વિગત ચેક કરી '✅ હા, સેવ કરો' દબાવો!"
+    return {"ok": True, "model": used_model, "summary_guj": summary, "entry": entry, "note": ("Offline parser used" if used_model == "offline-rule" and ai_err else "")}

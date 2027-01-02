@@ -177,6 +177,9 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openAiChatModal4()" class="flex items-center space-x-1 px-3 py-2 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white rounded-xl text-xs font-bold border border-violet-400/50 shadow-lg shadow-violet-950 transition">
+          <span>🤖 AI એન્ટ્રી (ફોટો/લખાણ)</span>
+        </button>
         <button onclick="openKhatawahi4()" class="flex items-center space-x-1 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold border border-amber-400/50 shadow transition">
           <span>📒 ખાતાવહી (Ledger)</span>
         </button>
@@ -5256,6 +5259,264 @@
       window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
   </script>
+  <!-- ========================================== -->
+  <!-- MODAL: AI CHHITHI / DESI CHATBOX ENTRY     -->
+  <!-- ========================================== -->
+  <div id="modalAiChat4" onclick="if(event.target===this) closeModal('modalAiChat4')" class="hidden fixed inset-0 z-[62] bg-black/85 backdrop-blur-sm flex items-center justify-center p-1.5 sm:p-4">
+    <div class="bg-slate-900 border border-violet-500/60 rounded-2xl w-full max-w-2xl h-[92dvh] sm:h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-gradient-to-r from-violet-950 via-slate-950 to-slate-950 border-b border-violet-500/30">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-black text-white truncate">🤖 AI એન્ટ્રી બોક્સ (ફોટો &amp; દેશી ભાષા)</h3>
+          <p class="text-[10px] text-violet-300">ચિઠ્ઠી/રસીદનો ફોટો અપલોડ કરો અથવા દેશી ભાષામાં લખો — ચેક કરીને 1-ક્લિકમાં સેવ!</p>
+        </div>
+        <button type="button" onclick="closeModal('modalAiChat4')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold">✕ બંધ</button>
+      </div>
+
+      <!-- Chat Feed -->
+      <div id="aiChatFeed4" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3 text-slate-300 space-y-2">
+          <div class="font-bold text-violet-300">જય શ્રી કૃષ્ણ કમલેશભાઈ! 🙏</div>
+          <div>તમે અહીં **ચિઠ્ઠી/પાર્સલ/બિલનો ફોટો** અપલોડ કરો અથવા સાદી દેશી ભાષામાં લખો — હું તરત ઓળખીને પ્રિવ્યૂ બનાવી દઈશ, તમે **`✅ હા, સેવ કરો`** દબાવશો ત્યારે જ એન્ટ્રી પડશે!</div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button type="button" onclick="aiFillExample('savjibhai na rameshbhai 2.50 ct 18500 na bhav thi vechyu 1% dalali 30 divas')" class="px-2 py-1 rounded-lg bg-blue-950/70 border border-blue-500/40 text-blue-200 text-[10px] font-bold">વેચાણ ઉદા.</button>
+            <button type="button" onclick="aiFillExample('d k diamond pase thi 36151 rokad aavya')" class="px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-[10px] font-bold">આવક ઉદા.</button>
+            <button type="button" onclick="aiFillExample('shaileshbhai ne 50000 cash aapya')" class="px-2 py-1 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-200 text-[10px] font-bold">જાવક ઉદા.</button>
+            <button type="button" onclick="aiFillExample('k lunghiya ne 4.20 ct 21000 bhav thi jangad memo aapyu')" class="px-2 py-1 rounded-lg bg-purple-950/70 border border-purple-500/40 text-purple-200 text-[10px] font-bold">મેમો ઉદા.</button>
+            <button type="button" onclick="aiFillExample('bhavesh mathala pase thi 5 ct 12000 bhav thi 200 nang kharidyu')" class="px-2 py-1 rounded-lg bg-cyan-950/70 border border-cyan-500/40 text-cyan-200 text-[10px] font-bold">ખરીદી ઉદા.</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attached photo thumbnail strip -->
+      <div id="aiPhotoPreviewWrap" class="hidden px-3 py-1.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+        <div class="flex items-center gap-2 min-w-0">
+          <img id="aiPhotoThumb" src="" class="h-10 w-10 rounded object-cover border border-violet-500/50 hidden">
+          <span id="aiPhotoName" class="text-violet-200 truncate">photo.jpg</span>
+        </div>
+        <button type="button" onclick="aiClearPhoto()" class="px-2 py-0.5 rounded bg-slate-800 text-rose-300 font-bold">✕ હટાવો</button>
+      </div>
+
+      <!-- Bottom input bar -->
+      <form onsubmit="aiParseSubmit(event)" class="p-2.5 bg-slate-950 border-t border-slate-800 flex items-center gap-1.5">
+        <label class="shrink-0 px-2.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-violet-300 border border-slate-700 text-xs font-bold cursor-pointer" title="ફોટો લો / ગેલેરીમાંથી પસંદ કરો">
+          📷
+          <input type="file" id="aiPhotoInput" accept="image/*,.pdf" onchange="aiOnPhotoPick(event)" class="hidden">
+        </label>
+        <input type="text" id="aiTextInput" placeholder="દેશી ભાષામાં લખો... (દા.ત. rameshbhai 2 ct 18000 vechyu)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 focus:border-violet-400 rounded-xl px-3 py-2.5 text-xs text-white outline-none">
+        <button type="submit" id="aiSendBtn" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 text-white text-xs font-black shadow">🚀 સમજો</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let _aiPickedFile = null;
+    let _aiCardSeq = 0;
+
+    function openAiChatModal4() {
+      document.getElementById('modalAiChat4').classList.remove('hidden');
+      setTimeout(() => { const el = document.getElementById('aiTextInput'); if (el) el.focus(); }, 80);
+    }
+    function aiFillExample(txt) {
+      document.getElementById('aiTextInput').value = txt;
+      document.getElementById('aiTextInput').focus();
+    }
+    function aiOnPhotoPick(ev) {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      _aiPickedFile = f;
+      document.getElementById('aiPhotoPreviewWrap').classList.remove('hidden');
+      document.getElementById('aiPhotoName').textContent = f.name + ' (' + Math.round(f.size/1024) + ' KB)';
+      const th = document.getElementById('aiPhotoThumb');
+      if (f.type && f.type.startsWith('image/')) {
+        th.src = URL.createObjectURL(f);
+        th.classList.remove('hidden');
+      } else {
+        th.classList.add('hidden');
+      }
+    }
+    function aiClearPhoto() {
+      _aiPickedFile = null;
+      document.getElementById('aiPhotoInput').value = '';
+      document.getElementById('aiPhotoPreviewWrap').classList.add('hidden');
+      document.getElementById('aiPhotoThumb').src = '';
+    }
+    function _aiScrollBottom() {
+      const f = document.getElementById('aiChatFeed4');
+      if (f) f.scrollTop = f.scrollHeight;
+    }
+    async function aiParseSubmit(ev) {
+      ev.preventDefault();
+      const txt = (document.getElementById('aiTextInput').value || '').trim();
+      if (!txt && !_aiPickedFile) return;
+      const feed = document.getElementById('aiChatFeed4');
+      const btn = document.getElementById('aiSendBtn');
+
+      // Show user bubble
+      const ub = document.createElement('div');
+      ub.className = 'ml-auto max-w-[88%] bg-violet-700/80 border border-violet-500/40 rounded-2xl rounded-tr-sm px-3 py-2 text-white';
+      ub.innerHTML = (_aiPickedFile ? `<div class="text-[10px] text-violet-200 mb-0.5">📷 ${escHtml(_aiPickedFile.name)}</div>` : '') + escHtml(txt || 'ફોટો વાંચીને એન્ટ્રી બનાવો');
+      feed.appendChild(ub);
+
+      const loadB = document.createElement('div');
+      loadB.className = 'max-w-[92%] bg-slate-950 border border-slate-700 rounded-2xl px-3 py-2 text-amber-300';
+      loadB.textContent = '⏳ AI વાંચી રહ્યું છે...';
+      feed.appendChild(loadB);
+      _aiScrollBottom();
+
+      const fd = new FormData();
+      fd.append('text', txt);
+      if (_aiPickedFile) fd.append('file', _aiPickedFile);
+
+      btn.disabled = true;
+      document.getElementById('aiTextInput').value = '';
+      aiClearPhoto();
+
+      try {
+        const res = await fetch('/api/app4/ai_parse', { method: 'POST', body: fd });
+        const d = await res.json();
+        loadB.remove();
+        if (!res.ok || !d.ok) {
+          const eb = document.createElement('div');
+          eb.className = 'max-w-[92%] bg-rose-950/60 border border-rose-500/50 rounded-2xl px-3 py-2 text-rose-200';
+          eb.textContent = '⚠️ ' + (d.detail || 'સમજવામાં ભૂલ આવી.');
+          feed.appendChild(eb);
+          _aiScrollBottom();
+          return;
+        }
+        _aiAppendConfirmCard(d.entry, d.summary_guj, d.model);
+      } catch (err) {
+        loadB.textContent = '⚠️ Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        _aiScrollBottom();
+      }
+    }
+
+    function _aiAppendConfirmCard(e, summary, model) {
+      const id = 'aic_' + (++_aiCardSeq);
+      const wrap = document.createElement('div');
+      wrap.id = id;
+      wrap.className = 'bg-slate-950 border border-emerald-500/50 rounded-2xl p-3 space-y-2.5 shadow-lg';
+      wrap.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-bold text-emerald-300 text-xs">🤖 ${escHtml(summary)}</div>
+            <div class="text-[9.5px] text-slate-500">ભૂલ હોય તો અહીં જ સુધારી લો પછી Save દબાવો (${escHtml(model || 'AI')})</div>
+          </div>
+          <button type="button" onclick="document.getElementById('${id}').remove()" class="text-slate-400 hover:text-rose-300 text-xs font-bold">✕</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
+          <div><label class="text-slate-400 block text-[9.5px]">પ્રકાર (Type)</label>
+            <select data-f="type" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-amber-300 font-bold">
+              <option value="sell" ${e.type==='sell'?'selected':''}>💰 વેચાણ (Sell)</option>
+              <option value="purchase" ${e.type==='purchase'?'selected':''}>🛒 ખરીદી (Purchase)</option>
+              <option value="aavak" ${e.type==='aavak'?'selected':''}>↙ આવક (Aavak)</option>
+              <option value="javak" ${e.type==='javak'?'selected':''}>↗ જાવક (Javak)</option>
+              <option value="memo" ${e.type==='memo'?'selected':''}>🤝 મેમો (Memo)</option>
+            </select></div>
+          <div><label class="text-slate-400 block text-[9.5px]">તારીખ</label><input data-f="date" type="date" value="${escHtml(e.date||'')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">પાર્ટીનું નામ</label><input data-f="party_name" list="app4PartyDatalist" value="${escHtml(e.party_name||'')}" placeholder="Party" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">દલાલ (Broker)</label><input data-f="broker_name" list="app4BrokerDatalist" value="${escHtml(e.broker_name||'')}" placeholder="Direct" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-orange-200"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">લોટ / માર્કિંગ</label><input data-f="lot_no" value="${escHtml(e.lot_no||'PARCEL')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-cyan-300 font-mono"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">કેરેટ (ct)</label><input data-f="carats" type="number" step="0.01" value="${e.carats||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">નંગ (pcs)</label><input data-f="pcs" type="number" step="1" value="${e.pcs||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">ભાવ / ct (₹)</label><input data-f="rate_per_carat" type="number" step="1" value="${e.rate_per_carat||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">રકમ (₹ Aavak/Javak)</label><input data-f="amount" type="number" step="1" value="${e.amount||0}" class="w-full bg-slate-900 border border-emerald-600/60 rounded-lg px-2 py-1.5 text-emerald-300 font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">દલાલી %</label><input data-f="dalali_pct" type="number" step="0.1" value="${e.dalali_pct||0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">Less % / મુદત (દિ.)</label><div class="flex gap-1"><input data-f="less_pct" type="number" step="0.1" value="${e.less_pct||0}" class="w-1/2 bg-slate-900 border border-slate-700 rounded-lg px-1.5 py-1.5 text-white" title="Less %"><input data-f="terms_days" type="number" step="1" value="${e.terms_days||30}" class="w-1/2 bg-slate-900 border border-slate-700 rounded-lg px-1.5 py-1.5 text-white" title="મુદત"></div></div>
+          <div><label class="text-slate-400 block text-[9.5px]">ખાતું (Cash / Bank)</label>
+            <select data-f="location" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-cyan-300 font-bold">
+              <option value="cash_haath" ${e.location==='cash_haath'?'selected':''}>💵 રોકડ હાથ પર</option>
+              <option value="bob_bank" ${e.location==='bob_bank'?'selected':''}>🏦 BoB Bank</option>
+              <option value="private_bank" ${e.location==='private_bank'?'selected':''}>👤 પ્રાઇવેટ બેંક</option>
+            </select></div>
+          <div class="col-span-2 sm:col-span-3"><label class="text-slate-400 block text-[9.5px]">કેટેગરી &amp; નોંધ</label>
+            <div class="flex gap-1.5">
+              <select data-f="category" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-200 w-36 shrink-0">
+                <option value="Payment" ${e.category==='Payment'?'selected':''}>Payment</option>
+                <option value="Payment to Party" ${e.category==='Payment to Party'?'selected':''}>Payment to Party</option>
+                <option value="Kharcho" ${e.category==='Kharcho'?'selected':''}>Kharcho</option>
+                <option value="Upad" ${e.category==='Upad'?'selected':''}>Upad</option>
+                <option value="Uchhina" ${e.category==='Uchhina'?'selected':''}>Uchhina</option>
+                <option value="Investment" ${e.category==='Investment'?'selected':''}>Investment</option>
+              </select>
+              <input data-f="notes" value="${escHtml(e.notes||'')}" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white">
+            </div></div>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="aiSaveCard('${id}')" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white font-black text-xs shadow">✅ હા, સેવ કરો!</button>
+          <button type="button" onclick="document.getElementById('${id}').remove()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">રદ કરો</button>
+        </div>
+        <div data-msg class="text-[11px]"></div>
+      `;
+      document.getElementById('aiChatFeed4').appendChild(wrap);
+      _aiScrollBottom();
+    }
+
+    async function aiSaveCard(cardId) {
+      const box = document.getElementById(cardId);
+      if (!box) return;
+      const g = (f) => { const el = box.querySelector(`[data-f="${f}"]`); return el ? el.value : ''; };
+      const msgEl = box.querySelector('[data-msg]');
+      const t = g('type');
+      const dt = g('date') || new Date().toISOString().split('T')[0];
+      const party = g('party_name').trim();
+      const broker = g('broker_name').trim();
+      const lot = g('lot_no').trim() || 'PARCEL';
+      const ct = parseFloat(g('carats')) || 0;
+      const pcs = parseInt(g('pcs')) || 0;
+      const rate = parseFloat(g('rate_per_carat')) || 0;
+      const amt = parseFloat(g('amount')) || 0;
+      const dal = parseFloat(g('dalali_pct')) || 0;
+      const less = parseFloat(g('less_pct')) || 0;
+      const terms = parseInt(g('terms_days')) || 30;
+      const loc = g('location') || 'cash_haath';
+      const cat = g('category') || (t === 'aavak' ? 'Payment' : 'Payment to Party');
+      const notes = g('notes').trim();
+
+      let url = '', payload = {};
+      if (t === 'sell') {
+        if (!party || ct <= 0 || rate <= 0) { msgEl.innerHTML = '<span class="text-rose-400">પાર્ટી, કેરેટ અને ભાવ જરૂરી છે!</span>'; return; }
+        url = '/api/app4/sales';
+        payload = { date: dt, lot_no: lot, carats: ct, original_carats: ct, billed_carats: ct, tip_kapat_carats: 0, pcs, rate_per_carat: rate, dalali_pct: dal, less_pct: less, terms_days: terms, customer_party: party, broker_name: broker, packet_marking: lot, notes, user_name: 'Kamlesh Dobariya' };
+      } else if (t === 'purchase') {
+        if (ct <= 0 || rate <= 0) { msgEl.innerHTML = '<span class="text-rose-400">કેરેટ અને ભાવ જરૂરી છે!</span>'; return; }
+        url = '/api/app4/purchases';
+        payload = { date: dt, lot_no: lot, carats: ct, pcs, price: rate, terms_days: terms, party_name: party || 'Market Supplier', less_pct: less, dalali_pct: dal, notes, user_name: 'Kamlesh Dobariya' };
+      } else if (t === 'memo') {
+        if (ct <= 0) { msgEl.innerHTML = '<span class="text-rose-400">કેરેટ જરૂરી છે!</span>'; return; }
+        url = '/api/app4/memos/issue';
+        payload = { date: dt, party_name: party, broker_name: broker, lot_no: lot, pcs, carats: ct, est_rate: rate, notes, user_name: 'Kamlesh Dobariya' };
+      } else if (t === 'aavak') {
+        if (amt <= 0) { msgEl.innerHTML = '<span class="text-rose-400">રકમ (>0) જરૂરી છે!</span>'; return; }
+        url = '/api/app4/aavak';
+        payload = { date: dt, party_name: party || broker || 'Party', location: loc, category: cat, amount: amt, notes, user_name: 'Kamlesh Dobariya' };
+      } else if (t === 'javak') {
+        if (amt <= 0) { msgEl.innerHTML = '<span class="text-rose-400">રકમ (>0) જરૂરી છે!</span>'; return; }
+        const pLow = party.toLowerCase();
+        if (cat === 'Payment to Party' && (!party || pLow.includes('shailesh') || pLow.includes('factory'))) {
+          url = '/api/app4/shailesh_payment';
+          payload = { parts: [{ date: dt, amount: amt, payment_mode: (loc === 'cash_haath' ? 'Cash' : 'Bank'), location: loc, notes }], user_name: 'Kamlesh Dobariya' };
+        } else {
+          url = '/api/app4/javak';
+          payload = { date: dt, party_name: party || broker || 'Kharch', location: loc, category: cat, amount: amt, notes, user_name: 'Kamlesh Dobariya' };
+        }
+      }
+
+      msgEl.innerHTML = '<span class="text-amber-300">⏳ સેવ થઈ રહ્યું છે...</span>';
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const d = await res.json();
+        if (!res.ok) { msgEl.innerHTML = `<span class="text-rose-400">⚠️ ${escHtml(d.detail || 'સેવ એરર')}</span>`; return; }
+        box.className = 'bg-emerald-950/40 border border-emerald-500/60 rounded-2xl p-3 text-emerald-200 text-xs font-bold';
+        box.innerHTML = `✅ સફળતાપૂર્વક <b>${t.toUpperCase()}</b> માં સેવ થઈ ગયું! ${party ? '(' + escHtml(party) + ')' : ''} ${amt > 0 ? '— ₹' + Math.round(amt).toLocaleString('en-IN') : ''}`;
+        await loadApp4Data();
+      } catch (err) {
+        msgEl.innerHTML = `<span class="text-rose-400">⚠️ ${escHtml(err.message)}</span>`;
+      }
+    }
+  </script>
+
   <!-- KHATAWAHI KPI DRILLDOWN WINDOW -->
   <div id="modalKwDetail" onclick="if(event.target===this) closeModal('modalKwDetail')" class="hidden fixed inset-0 z-[70] bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
     <div class="bg-slate-900 border border-cyan-500/60 rounded-2xl w-full max-w-5xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
