@@ -5278,6 +5278,7 @@
           <div class="font-bold text-violet-300">જય શ્રી કૃષ્ણ કમલેશભાઈ! 🙏</div>
           <div>તમે અહીં **ચિઠ્ઠી/પાર્સલ/બિલનો ફોટો** અપલોડ કરો અથવા સાદી દેશી ભાષામાં લખો — હું તરત ઓળખીને પ્રિવ્યૂ બનાવી દઈશ, તમે **`✅ હા, સેવ કરો`** દબાવશો ત્યારે જ એન્ટ્રી પડશે!</div>
           <div class="flex flex-wrap gap-1.5 pt-1">
+            <button type="button" onclick="aiFillExample('ugharani koni koni baki che pdf')" class="px-2 py-1 rounded-lg bg-rose-950/70 border border-rose-500/50 text-rose-200 text-[10px] font-bold">⏰ ઉઘરાણી બાકી PDF?</button>
             <button type="button" onclick="aiFillExample('d k diamond ne 10 carat 25000 na bhav no gst bill banavi de')" class="px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/50 text-amber-200 text-[10px] font-bold">🧾 GST બિલ ઉદા.</button>
             <button type="button" onclick="aiFillExample('savjibhai na rameshbhai 2.50 ct 18500 na bhav thi vechyu 1% dalali 30 divas')" class="px-2 py-1 rounded-lg bg-blue-950/70 border border-blue-500/40 text-blue-200 text-[10px] font-bold">વેચાણ ઉદા.</button>
             <button type="button" onclick="aiFillExample('d k diamond pase thi 36151 rokad aavya')" class="px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-[10px] font-bold">આવક ઉદા.</button>
@@ -5384,6 +5385,10 @@
           _aiScrollBottom();
           return;
         }
+        if (d.kind === 'query' && d.query) {
+          _aiAppendQueryCard(d.query, d.summary_guj);
+          return;
+        }
         _aiAppendConfirmCard(d.entry, d.summary_guj, d.model);
       } catch (err) {
         loadB.textContent = '⚠️ Error: ' + err.message;
@@ -5391,6 +5396,23 @@
         btn.disabled = false;
         _aiScrollBottom();
       }
+    }
+
+    function _aiAppendQueryCard(q, summary) {
+      const wrap = document.createElement('div');
+      wrap.className = 'bg-slate-950 border border-cyan-500/50 rounded-2xl p-3 space-y-2 shadow-lg';
+      const linesHtml = (q.lines || []).map(l => `<div class="text-[11px] text-slate-200 leading-snug">${l}</div>`).join('');
+      const btnsHtml = (q.buttons || []).map(b =>
+        `<a href="${b.url}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold whitespace-nowrap">${escHtml(b.label)}</a>`
+      ).join('');
+      wrap.innerHTML = `
+        <div class="font-bold text-cyan-300 text-xs">🤖 ${escHtml(summary || q.title || '')}</div>
+        <div class="text-[11px] font-black text-amber-300 border-b border-slate-800 pb-1">${escHtml(q.title || '')}</div>
+        <div class="space-y-1 max-h-56 overflow-y-auto">${linesHtml}</div>
+        ${btnsHtml ? `<div class="flex flex-wrap gap-1.5 pt-1">${btnsHtml}</div>` : ''}
+      `;
+      document.getElementById('aiChatFeed4').appendChild(wrap);
+      _aiScrollBottom();
     }
 
     function _aiAppendConfirmCard(e, summary, model) {

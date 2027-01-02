@@ -10880,6 +10880,111 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
     if not raw_text and not raw_bytes:
         raise HTTPException(status_code=400, detail="ફોટો અપલોડ કરો અથવા દેશી ભાષામાં કંઈક લખો!")
 
+    # Fast live query detection (no Gemini wait needed for instant reports / PDFs!)
+    low_q = raw_text.lower()
+    is_query = (not raw_bytes) and any(kw in low_q for kw in (
+        "koni baki", "koni koni", "ugharani", "ughrani", "baki list", "baki che", "due list",
+        "kevi baki", "ketala baki", "ketli baki", "batav", "show", "report", "list aapo", "list aap",
+        "gst stock", "stock ketlo", "cash ketlu", "balance ketlu", "kyc pdf", "kyc mokal",
+        "ઉઘરાણી", "બાકી", "બતાવ", "લિસ્ટ", "સ્ટોક", "કેશ",
+    )) and not any(w in low_q for w in ("vechyu", "vech", "kharid", "aavya", "aapya", "jama kar", "banavi de", "banav", "bill bana", "વેચ", "ખરીદ", "આવ્યા", "આપ્યા", "બનાવી"))
+    if is_query:
+        conn_q = get_db()
+        _run_once_fix_dk_hpht_28_dalali_0(conn_q)
+        _run_once_fix_mahesh_27_dalali_0(conn_q)
+        _run_once_link_dk_36151_aavak_to_sale_28(conn_q)
+        cur_q = conn_q.cursor()
+        if "kyc" in low_q:
+            conn_q.close()
+            return {"ok": True, "kind": "query", "summary_guj": "આ રહ્યું તમારું Official Company KYC PDF (Stamp + Blue Sign સાથે)!", "query": {
+                "title": "🪪 Krishnashray Jewels — Company KYC",
+                "lines": ["GSTIN: 24AILPD6947Q1ZL • PAN: AILPD6947Q • IEC: 5212015359", "Bank of Baroda — A/c 07850200000363 • IFSC: BARB0JALALP"],
+                "buttons": [{"label": "📄 KYC PDF ખોલો", "url": "/api/app5/kyc/pdf"}],
+            }}
+        if "gst" in low_q and "stock" in low_q:
+            conn_q.close()
+            sp = get_app5_gst_stock_position()
+            return {"ok": True, "kind": "query", "summary_guj": "આ રહ્યું લાઈવ GST ડાયમંડ સ્ટોક બેલેન્સ (Job-Work સિવાય):", "query": {
+                "title": "📊 GST ડાયમંડ સ્ટોક બેલેન્સ",
+                "lines": [
+                    f"🛒 ખરીદી (Purchase): {sp['purchase_ct']:.2f} ct (₹{sp['purchase_value']:,.0f})",
+                    f"💰 વેચાણ (Sales): {sp['sale_ct']:.2f} ct (₹{sp['sale_value']:,.0f})",
+                    f"{'⚠️ ખૂટે છે' if sp['balance_ct'] < 0 else '✅ બાકી સ્ટોક'}: {sp['balance_ct']:.2f} ct (₹{sp['balance_value']:,.0f})",
+                ],
+                "buttons": [],
+            }}
+        if any(w in low_q for w in ("memo", "jangad", "મેમો", "જાંગડ")):
+            mrows = [dict(r) for r in cur_q.execute("SELECT memo_no, party_name, broker_name, lot_no, carats, total_val FROM jangad_memo WHERE status='active' ORDER BY date DESC, id DESC").fetchall()]
+            conn_q.close()
+            tot_ct = sum(float(r["carats"] or 0) for r in mrows)
+            tot_v = sum(float(r["total_val"] or 0) for r in mrows)
+            lines = [f"• {r['memo_no']} | {r['broker_name'] or r['party_name'] or 'Broker'} | {r['lot_no']} ({r['carats']} ct) — ₹{float(r['total_val'] or 0):,.0f}" for r in mrows[:12]]
+            return {"ok": True, "kind": "query", "summary_guj": f"હાલ {len(mrows)} ચાલુ મેમો છે ({tot_ct:.2f} ct • ₹{tot_v:,.0f}):", "query": {
+                "title": "🤝 ચાલુ જાંગડ / મેમો લિસ્ટ",
+                "lines": lines or ["કોઈ ચાલુ મેમો નથી ✅"],
+                "buttons": [{"label": "📄 Memo PDF જુઓ", "url": "/api/app4/report/pdf?section=memo"}],
+            }}
+        if any(w in low_q for w in ("sell", "vechan", "વેચાણ")):
+            srows = [dict(r) for r in cur_q.execute("SELECT date, lot_no, customer_party, carats, net_in_hand_amount, balance_amount FROM sales_records WHERE COALESCE(lot_type,'own_rough')!='job_work' AND COALESCE(sale_type,'')!='job_work_bill' ORDER BY date DESC, id DESC LIMIT 12").fetchall()]
+            conn_q.close()
+            return {"ok": True, "kind": "query", "summary_guj": "આ રહ્યું તાજેતરનું વેચાણ લિસ્ટ (Sell Register):", "query": {
+                "title": "💰 વેચાણ રિપોર્ટ (Sell Register)",
+                "lines": [f"• {_kw_fmt_date(r['date'])} | {r['customer_party']} | {r['lot_no']} ({r['carats']} ct) — ₹{float(r['net_in_hand_amount'] or 0):,.0f} (બાકી ₹{float(r['balance_amount'] or 0):,.0f})" for r in srows],
+                "buttons": [{"label": "📄 Sell PDF (બધા મહિના)", "url": "/api/app4/report/pdf?section=sell&month=all"}],
+            }}
+        if any(w in low_q for w in ("purchase", "kharidi", "ખરીદી")):
+            prows = [dict(r) for r in cur_q.execute("SELECT inward_date, lot_no, party_name, polish_carat, total_cost, balance_amount FROM kv_inventory WHERE LOWER(COALESCE(party_name,'')) NOT LIKE '%job work%' ORDER BY inward_date DESC, id DESC LIMIT 12").fetchall()]
+            conn_q.close()
+            return {"ok": True, "kind": "query", "summary_guj": "આ રહ્યું તાજેતરનું ખરીદી લિસ્ટ (Purchase Register):", "query": {
+                "title": "🛒 ખરીદી રિપોર્ટ (Purchase Register)",
+                "lines": [f"• {_kw_fmt_date(r['inward_date'])} | {r['lot_no']} | {r['party_name']} ({r['polish_carat']} ct) — ₹{float(r['total_cost'] or 0):,.0f} (બાકી ₹{float(r['balance_amount'] or 0):,.0f})" for r in prows],
+                "buttons": [{"label": "📄 Purchase PDF (બધા મહિના)", "url": "/api/app4/report/pdf?section=purchase&month=all"}],
+            }}
+        if any(w in low_q for w in ("stock", "cash", "balance", "સ્ટોક", "કેશ")):
+            conn_q.close()
+            sm = get_app4_summary()
+            st_bal = sm.get("stock_summary") or {}
+            ac = sm.get("cash_bank") or sm.get("account") or {}
+            return {"ok": True, "kind": "query", "summary_guj": "આ રહ્યું લાઈવ સ્ટોક & રોકડ/બેંક બેલેન્સ:", "query": {
+                "title": "📊 લાઈવ સ્ટોક & બેલેન્સ",
+                "lines": [
+                    f"📦 બાકી સ્ટોક: {sm.get('balance_stock_ct', sm.get('stock_carats', 0))} ct ({sm.get('balance_stock_pcs', sm.get('stock_pcs', 0))} pcs)",
+                    f"💵 રોકડ હાથ પર: ₹{float(ac.get('cash_haath', sm.get('cash_haath', 0)) or 0):,.0f}",
+                    f"🏦 BoB Bank: ₹{float(ac.get('bob_bank', sm.get('bob_bank', 0)) or 0):,.0f}",
+                    f"💰 બજાર ઉઘરાણી બાકી: ₹{float(sm.get('market_due', sm.get('total_due', 0)) or 0):,.0f}",
+                ],
+                "buttons": [
+                    {"label": "📄 ઉઘરાણી PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=date"},
+                    {"label": "📄 Sell PDF", "url": "/api/app4/report/pdf?section=sell&month=all"},
+                ],
+            }}
+        # Default query: Ughrani (who owes money!)
+        urows = [dict(r) for r in cur_q.execute("""
+            SELECT customer_party, broker_name, lot_no, billed_carats, carats, due_date, balance_amount
+            FROM sales_records
+            WHERE COALESCE(lot_type,'own_rough')!='job_work'
+              AND COALESCE(sale_type,'')!='job_work_bill'
+              AND COALESCE(balance_amount,0) > 1.0
+            ORDER BY COALESCE(due_date, date, '') ASC, id ASC
+        """).fetchall()]
+        conn_q.close()
+        tot_due = sum(float(r["balance_amount"] or 0) for r in urows)
+        lines = [
+            f"• <b>{r['customer_party']}</b> ({(r['broker_name'] or 'Direct').replace('-','Direct')}) | {r['lot_no']} ({r['billed_carats'] or r['carats'] or 0} ct) | Due {_kw_fmt_date(r['due_date'])} → <b>₹{float(r['balance_amount'] or 0):,.0f}</b>"
+            for r in urows[:18]
+        ]
+        if len(urows) > 18:
+            lines.append(f"... અને બીજા {len(urows)-18} બિલ (બધા જોવા PDF ખોલો)")
+        return {"ok": True, "kind": "query", "summary_guj": f"કુલ {len(urows)} બિલમાં ₹{tot_due:,.0f} ઉઘરાણી બાકી છે! નીચેથી સીધું PDF ખોલો:", "query": {
+            "title": f"⏰ બજાર ઉઘરાણી બાકી (કુલ ₹{tot_due:,.0f})",
+            "lines": lines or ["🎉 બધી જ ઉઘરાણી ક્લિયર છે!"],
+            "buttons": [
+                {"label": "📄 Date PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=date"},
+                {"label": "🤝 Broker PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=broker"},
+                {"label": "👤 Party PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=party"},
+            ],
+        }}
+
     # Load known parties & brokers so AI normalizes names like 'savjibhai' -> 'Savajibhai Kotadiya'
     conn = get_db()
     cur = conn.cursor()
@@ -10930,8 +11035,10 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
                 '{"type":"sell|gst_bill|purchase|aavak|javak|memo","date":"YYYY-MM-DD","party_name":"","broker_name":"","lot_no":"PARCEL",'
                 '"carats":0.0,"pcs":0,"rate_per_carat":0.0,"less_pct":0.0,"dalali_pct":0.0,"tip_ct":0.0,"terms_days":30,'
                 '"amount":0.0,"category":"Payment|Uchhina|Investment|Payment to Party|Kharcho|Upad",'
-                '"location":"cash_haath|bob_bank|private_bank","notes":"","hsn":"7102 39 00","gst_rate":1.5,"summary_guj":"Short 1-line Gujarati summary of what you understood"}'
+                '"location":"cash_haath|bob_bank|private_bank","notes":"","hsn":"7102 39 00","gst_rate":1.5,'
+                '"buyer_gstin":"","buyer_pan":"","buyer_address":"","buyer_state":"","summary_guj":"Short 1-line Gujarati summary of what you understood"}'
                 "\nRules:\n"
+                "- If a KYC photo / GST certificate / visiting card / letterhead is attached, extract buyer_gstin (15 chars), buyer_pan (10 chars), buyer_address, buyer_state, and party_name DIRECTLY from the photo!\n"
                 "- Match party/broker spelling to known lists when clear (e.g. 'savjibhai' -> 'Savajibhai Kotadiya', 'dk' -> 'D K Diamond', 'shailesh' -> 'Factory (Shailesh)').\n"
                 "- Direct sale (no broker) => broker_name='', dalali_pct=0.\n"
                 "- If bank/RTGS/NEFT/UPI/BoB/cheque mentioned => location='bob_bank', else 'cash_haath'.\n"
@@ -11008,8 +11115,11 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         c2.close()
         if kinfo.get("company_name"):
             party = kinfo["company_name"]
-        gstin = (kinfo.get("gstin") or "").strip().upper()
-        st_lbl, is_inter = _gst_state_from_gstin(gstin, kinfo.get("state") or "")
+        # Prefer pre-saved KYC, else fall back to details extracted directly from uploaded KYC photo!
+        gstin = (kinfo.get("gstin") or parsed.get("buyer_gstin") or "").strip().upper()
+        b_addr = (kinfo.get("address") or parsed.get("buyer_address") or "").strip()
+        b_pan = (gstin[2:12] if len(gstin) == 15 else (kinfo.get("pan_no") or parsed.get("buyer_pan") or "")).strip().upper()
+        st_lbl, is_inter = _gst_state_from_gstin(gstin, (kinfo.get("state") or parsed.get("buyer_state") or ""))
         low_all = raw_text.lower()
         if "cvd" in low_all or "hpht" in low_all or "lab" in low_all:
             hsn, g_rate, desc = "7104 91 00", 0.25, "CVD / HPHT LAB GROWN POLISHED DIAMONDS"
@@ -11037,11 +11147,11 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         gst_meta = {
             "buyer_name": party,
             "buyer_gstin": gstin,
-            "buyer_pan": (gstin[2:12] if len(gstin) == 15 else (kinfo.get("pan_no") or "")),
-            "buyer_address": (kinfo.get("address") or "").strip(),
+            "buyer_pan": b_pan,
+            "buyer_address": b_addr,
             "buyer_state": st_lbl,
             "is_interstate": is_inter,
-            "kyc_found": bool(kinfo.get("found") and gstin),
+            "kyc_found": bool(gstin and b_addr),
             "hsn": hsn,
             "desc": desc,
             "gst_rate": g_rate,
