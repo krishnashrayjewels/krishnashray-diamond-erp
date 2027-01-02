@@ -5282,6 +5282,8 @@
           <div>તમે અહીં <b>ચિઠ્ઠી/પાર્સલ/બિલ/KYC નો ફોટો</b> અપલોડ કરો અથવા સાદી દેશી ભાષામાં લખો — હું તરત ઓળખીને પ્રિવ્યૂ બનાવી દઈશ, તમે <b>✅ હા, સેવ કરો</b> દબાવશો ત્યારે જ એન્ટ્રી પડશે!</div>
           <div class="flex flex-wrap gap-1.5 pt-1">
             <button type="button" onclick="aiFillExample('aaj nu kaam shu che?')" class="px-2 py-1 rounded-lg bg-amber-950/80 border border-amber-400/60 text-amber-200 text-[10px] font-bold">☀️ આજનું કામ</button>
+            <button type="button" onclick="aiFillExample('aavta 7 divas ma ketla aavse?')" class="px-2 py-1 rounded-lg bg-sky-950/80 border border-sky-400/60 text-sky-200 text-[10px] font-bold">📆 Cash Flow</button>
+            <button type="button" onclick="aiFillExample('dead stock list')" class="px-2 py-1 rounded-lg bg-pink-950/80 border border-pink-400/60 text-pink-200 text-[10px] font-bold">📦 ડેડ સ્ટોક</button>
             <button type="button" onclick="aiFillExample('repairing ma ketlo mal baki che?')" class="px-2 py-1 rounded-lg bg-orange-950/80 border border-orange-400/60 text-orange-200 text-[10px] font-bold">🔧 રિપેરિંગ</button>
             <button type="button" onclick="aiFillExample('december ma ketlo nafo thayo?')" class="px-2 py-1 rounded-lg bg-emerald-950/80 border border-emerald-400/60 text-emerald-200 text-[10px] font-bold">📈 નફો</button>
             <button type="button" onclick="aiFillExample('10 carat no order aavyo che canada vali party no')" class="px-2 py-1 rounded-lg bg-indigo-950/80 border border-indigo-400/60 text-indigo-200 text-[10px] font-bold">🌍 Canada Export CA</button>
@@ -5332,7 +5334,8 @@
         const feed = document.getElementById('aiChatFeed4');
         if (!feed) return;
         const nodes = Array.from(feed.children).slice(1); // skip welcome card
-        const keep = nodes.slice(-20).map(n => n.outerHTML);
+        // Security: never persist unmasked sensitive doc_save confirm cards in browser localStorage!
+        const keep = nodes.filter(n => !(n.id || '').startsWith('aidoc_')).slice(-20).map(n => n.outerHTML);
         localStorage.setItem(_AI_HIST_KEY, JSON.stringify(keep));
       } catch (e) {}
     }
@@ -6002,6 +6005,21 @@
           payload = { date: dt, party_name: party || broker || 'Kharch', location: loc, category: cat, amount: amt, notes, user_name: 'Kamlesh Dobariya' };
         }
       }
+
+      // Duplicate entry protection before saving!
+      try {
+        const dcRes = await fetch('/api/app4/check_duplicate', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ type: t, date: dt, party_name: party || broker, amount: amt, carats: ct }),
+        });
+        const dc = await dcRes.json();
+        if (dc && dc.duplicate) {
+          if (!confirm(`⚠️ ડુપ્લિકેટ એન્ટ્રી ચેતવણી!\n\n${dc.message}\n\nશું ખરેખર ફરી સેવ કરવી છે?`)) {
+            msgEl.innerHTML = '<span class="text-amber-300">✋ ડુપ્લિકેટ અટકાવી દીધી!</span>';
+            return;
+          }
+        }
+      } catch (e) {}
 
       msgEl.innerHTML = '<span class="text-amber-300">⏳ સેવ થઈ રહ્યું છે...</span>';
       try {

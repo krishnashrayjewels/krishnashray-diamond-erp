@@ -3324,6 +3324,15 @@ def download_database_backup():
         today_str = datetime.now().strftime("%Y-%m-%d_%H%M%S")
         backup_file = os.path.join(backup_dir, f"diamond_hisab_{today_str}.db")
         shutil.copy2(db_path, backup_file)
+        # Track last manual backup timestamp for Morning Alert safety reminder
+        try:
+            _cb = get_db()
+            _cb.execute("CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT)")
+            _cb.execute("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('last_backup_at', ?)", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"),))
+            _cb.commit()
+            _cb.close()
+        except Exception:
+            pass
         return FileResponse(
             backup_file,
             filename="Krishnashray_Jewels_Master_ERP.db",
@@ -11682,6 +11691,12 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         _prof_res = _ai_profit_query(raw_text, low_q)
         if _prof_res is not None:
             return _prof_res
+        _cf_res = _ai_cashflow_query(raw_text, low_q)
+        if _cf_res is not None:
+            return _cf_res
+        _ds_res = _ai_dead_stock_query(raw_text, low_q)
+        if _ds_res is not None:
+            return _ds_res
         _exp_res = _ai_handle_export_case_chat(raw_text, low_q)
         if _exp_res is not None:
             return _exp_res
@@ -11822,15 +11837,16 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         if any(w in low_q for w in ("stock", "cash", "balance", "સ્ટોક", "કેશ")):
             conn_q.close()
             sm = get_app4_summary()
-            st_bal = sm.get("stock_summary") or {}
-            ac = sm.get("cash_bank") or sm.get("account") or {}
+            pr_s = sm.get("purchases") or {}
+            sl_s = sm.get("sales") or {}
+            ac = sm.get("accounts") or {}
             return {"ok": True, "kind": "query", "summary_guj": "આ રહ્યું લાઈવ સ્ટોક & રોકડ/બેંક બેલેન્સ:", "query": {
                 "title": "📊 લાઈવ સ્ટોક & બેલેન્સ",
                 "lines": [
-                    f"📦 બાકી સ્ટોક: {sm.get('balance_stock_ct', sm.get('stock_carats', 0))} ct ({sm.get('balance_stock_pcs', sm.get('stock_pcs', 0))} pcs)",
-                    f"💵 રોકડ હાથ પર: ₹{float(ac.get('cash_haath', sm.get('cash_haath', 0)) or 0):,.0f}",
-                    f"🏦 BoB Bank: ₹{float(ac.get('bob_bank', sm.get('bob_bank', 0)) or 0):,.0f}",
-                    f"💰 બજાર ઉઘરાણી બાકી: ₹{float(sm.get('market_due', sm.get('total_due', 0)) or 0):,.0f}",
+                    f"📦 બાકી સ્ટોક: {pr_s.get('stock_carats', 0)} ct ({pr_s.get('stock_pcs', 0):,} pcs)",
+                    f"💵 રોકડ હાથ પર: ₹{float(ac.get('cash_haath', 0) or 0):,.0f}",
+                    f"🏦 BoB Bank: ₹{float(ac.get('bob_bank', 0) or 0):,.0f}",
+                    f"💰 બજાર ઉઘરાણી બાકી: ₹{float(sl_s.get('pending_ugharani', 0) or 0):,.0f}",
                 ],
                 "buttons": [
                     {"label": "📄 ઉઘરાણી PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=date"},
@@ -13105,13 +13121,48 @@ def _ai_morning_brief(raw_text: str, low_q: str):
         rep_rows = []
     rep_ct = sum(float(r.get("pending_carats") if r.get("pending_carats") is not None else (r.get("sent_carats") or 0)) for r in rep_rows)
 
-    # 4) Active Export Cases
-    exp_cases = [dict(r) for r in cur.execute("SELECT case_title, country, current_step FROM export_cases WHERE status='active' ORDER BY updated_at DESC").fetchall()]
+    # 4) Active Export Cases + RBI/EDPMS e-BRC 60/180-day Alert
+    exp_cases = [dict(r) for r in cur.execute("SELECT case_title, country, current_step, ebrc_no, updated_at FROM export_cases WHERE status='active' ORDER BY updated_at DESC").fetchall()]
+    ebrc_alerts = []
+    for ec in exp_cases:
+        if int(ec.get("current_step") or 0) >= 4 and not (ec.get("ebrc_no") or "").strip():
+            try:
+                d_ec = datetime.strptime((ec.get("updated_at") or "")[:10], "%Y-%m-%d")
+                age_ec = (datetime.now() - d_ec).days
+                if age_ec >= 60:
+                    ebrc_alerts.append((age_ec, ec))
+            except Exception:
+                pass
+
+    # 4b) Last Backup age check (warn if >= 7 days or never downloaded!)
+    bkp_days = None
+    try:
+        cur.execute("CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT)")
+        brow = cur.execute("SELECT value FROM app_meta WHERE key='last_backup_at'").fetchone()
+        if brow and brow[0]:
+            bkp_dt = datetime.strptime(brow[0][:10], "%Y-%m-%d")
+            bkp_days = (datetime.now() - bkp_dt).days
+    except Exception:
+        bkp_days = None
 
     # 5) Shailesh Rough+Ghat payable
     invs = [dict(r) for r in cur.execute("SELECT party_name, balance_amount, total_cost, paid_amount FROM kv_inventory").fetchall()]
     sh_bal = sum(max(0.0, float(r["balance_amount"] if r["balance_amount"] is not None else (float(r["total_cost"] or 0) - float(r["paid_amount"] or 0)))) for r in invs if _kw_is_shailesh_inv(r.get("party_name")))
     conn.close()
+
+    # 6) Monthly GSTR-1 (11th) & GSTR-3B (20th) Auto-Reminder
+    day_now = datetime.now().day
+    gst_due_line = ""
+    if 1 <= day_now <= 11:
+        gst_due_line = f"🧾 <b>GSTR-1 રિમાઇન્ડર (11 તારીખ):</b> {11 - day_now} દિવસ બાકી — CA સાહેબને ગયા મહિનાની Sheet/Excel મોકલો!"
+    elif 12 <= day_now <= 20:
+        gst_due_line = f"🧾 <b>GSTR-3B રિમાઇન્ડર (20 તારીખ):</b> {20 - day_now} દિવસ બાકી — GST ફાઇલિંગ ચેક કરી લેજો!"
+
+    bkp_line = (
+        f"🛡️ <b>બેકઅપ એલર્ટ:</b> છેલ્લા <b>{bkp_days} દિવસ</b> થી બેકઅપ ડાઉનલોડ નથી કર્યો — નીચે <b>💾 Backup</b> દબાવો!"
+        if (bkp_days is not None and bkp_days >= 7)
+        else ("🛡️ <b>બેકઅપ એલર્ટ:</b> હમણાં 1-ક્લિક <b>💾 Backup</b> ડાઉનલોડ કરીને સુરક્ષિત રાખો!" if bkp_days is None else f"✅ <b>બેકઅપ:</b> {bkp_days} દિવસ પહેલા ડાઉનલોડ કરેલ છે.")
+    )
 
     gst_warn = ""
     try:
@@ -13129,11 +13180,17 @@ def _ai_morning_brief(raw_text: str, low_q: str):
         f"🤝 <b>ચાલુ મેમો:</b> {len(mrows)} (જેમાંથી <b>{len(old_memos)}</b> મેમો 5+ દિવસથી બહાર!)",
         f"🔧 <b>રિપેરિંગમાં બાકી:</b> {len(rep_rows)} જોબ • <b>{rep_ct:.2f} ct</b>",
         f"🏭 <b>શૈલેષભાઈ ચૂકવવાના બાકી:</b> ₹{sh_bal:,.0f}",
+        bkp_line,
     ]
+    if gst_due_line:
+        lines.append(gst_due_line)
     if gst_warn:
         lines.append(gst_warn)
     if exp_cases:
         lines.append(f"🌍 <b>ચાલુ Export Case:</b> {len(exp_cases)} ({', '.join(c['country'] + ' Step ' + str(c['current_step']) for c in exp_cases[:3])})")
+    for age_ec, ec in ebrc_alerts[:2]:
+        tag = "🔴" if age_ec >= 180 else "🟠"
+        lines.append(f"{tag} <b>EDPMS/e-BRC એલર્ટ:</b> {ec['country']} ({ec['case_title']}) — <b>{age_ec} દિવસ</b> થયા, e-BRC બાકી!")
     if overdue:
         lines.append("━━━━━━━━━━━━━━━")
         lines.append("<b>સૌથી જૂના ઓવરડ્યૂ બિલ (ટોપ 4):</b>")
@@ -13147,9 +13204,10 @@ def _ai_morning_brief(raw_text: str, low_q: str):
             "title": f"☀️ આજનું કામ & એલર્ટ ({_kw_fmt_date(today_iso)})",
             "lines": lines,
             "buttons": [
+                {"label": "💾 Backup (.db)", "url": "/api/backup/download"},
                 {"label": "📄 ઉઘરાણી PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=date"},
                 {"label": "📄 Memo PDF", "url": "/api/app4/report/pdf?section=memo"},
-                {"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"},
+                {"label": "🧾 App 5 (CA Sheet)", "url": "/app5"},
             ],
         },
     }
@@ -13400,5 +13458,162 @@ def _ai_try_parse_rule55_challan(raw_text: str, low_q: str, today_s: str):
             "payment_terms": "Sent on Approval / Viewing (Sale or Return Basis)",
         },
     }
+
+
+def _ai_cashflow_query(raw_text: str, low_q: str):
+    """Upcoming 7/15/30-day Cash Flow Forecast (inflows vs payables vs Cash+BoB)."""
+    import re as _re
+    from datetime import timedelta
+    if not any(w in low_q for w in (
+        "cash flow", "cashflow", "aavta", "aagalna", "ketla aavse", "ketala aavse",
+        "કેશ ફ્લો", "આવતા", "કેટલા આવશે",
+    )):
+        return None
+    dm = _re.search(r"\b(\d{1,2})\s*(?:divas|day|days|દિવસ)", low_q)
+    days = int(dm.group(1)) if dm else 7
+    days = max(1, min(60, days))
+    today = datetime.now().date()
+    end_d = today + timedelta(days=days)
+    t_iso = today.strftime("%Y-%m-%d")
+    e_iso = end_d.strftime("%Y-%m-%d")
+
+    conn = get_db()
+    cur = conn.cursor()
+    urows = [dict(r) for r in cur.execute("""
+        SELECT customer_party, broker_name, due_date, balance_amount
+        FROM sales_records
+        WHERE COALESCE(lot_type,'own_rough')!='job_work'
+          AND COALESCE(sale_type,'')!='job_work_bill'
+          AND COALESCE(balance_amount,0) > 1.0
+        ORDER BY COALESCE(due_date,'') ASC
+    """).fetchall()]
+    upcoming = [r for r in urows if t_iso <= (r.get("due_date") or "") <= e_iso]
+    overdue = [r for r in urows if (r.get("due_date") or "") and r["due_date"] < t_iso]
+    up_in = sum(float(r["balance_amount"] or 0) for r in upcoming)
+    od_in = sum(float(r["balance_amount"] or 0) for r in overdue)
+
+    invs = [dict(r) for r in cur.execute("SELECT party_name, balance_amount, total_cost, paid_amount FROM kv_inventory").fetchall()]
+    tot_pay = sum(max(0.0, float(r["balance_amount"] if r["balance_amount"] is not None else (float(r["total_cost"] or 0) - float(r["paid_amount"] or 0)))) for r in invs)
+    conn.close()
+
+    sm = get_app4_summary()
+    ac = sm.get("accounts") or {}
+    cash_hand = float(ac.get("cash_haath", 0) or 0)
+    bob = float(ac.get("bob_bank", 0) or 0)
+    avail = cash_hand + bob
+    net_pos = avail + up_in + od_in - tot_pay
+
+    lines = [
+        f"💵 <b>હાલ હાથ પર (Cash + BoB):</b> ₹{avail:,.0f} (Cash ₹{cash_hand:,.0f} + BoB ₹{bob:,.0f})",
+        f"📥 <b>આવતા {days} દિવસમાં આવશે:</b> ₹{up_in:,.0f} ({len(upcoming)} બિલ)",
+        f"🔴 <b>ઓવરડ્યૂ (વહેલા લેવાના):</b> ₹{od_in:,.0f} ({len(overdue)} બિલ)",
+        f"📤 <b>કુલ ચૂકવવાના (Shailesh + Seller):</b> ₹{tot_pay:,.0f}",
+        "━━━━━━━━━━━━━━━",
+        f"{'🟢' if net_pos >= 0 else '🔴'} <b>અંદાજિત ચોખ્ખી સ્થિતિ: {'+' if net_pos>=0 else ''}₹{net_pos:,.0f}</b>",
+    ]
+    for r in upcoming[:6]:
+        lines.append(f"• Due {_kw_fmt_date(r['due_date'])} | {r['customer_party']} → <b>₹{float(r['balance_amount'] or 0):,.0f}</b>")
+    return {
+        "ok": True, "kind": "query",
+        "summary_guj": f"આવતા {days} દિવસમાં ₹{up_in:,.0f} આવવાની શક્યતા છે (ઓવરડ્યૂ ₹{od_in:,.0f} અલગ • હાલ બેલેન્સ ₹{avail:,.0f})!",
+        "query": {"title": f"📆 Cash Flow અંદાજ — આવતા {days} દિવસ", "lines": lines, "buttons": [{"label": "📄 ઉઘરાણી PDF", "url": "/api/app4/report/pdf?section=ughrani&mode=date"}]},
+    }
+
+
+def _ai_dead_stock_query(raw_text: str, low_q: str):
+    """Exact unsold / dead-stock lots sorted oldest first with age & ₹/ct padtar."""
+    if not any(w in low_q for w in (
+        "dead stock", "deadstock", "stock list", "lot stock", "kayo mal stock",
+        "stock ma padyo", "stock ma kaya", "unsold", "atakelo", "ડેડ સ્ટોક", "સ્ટોક લિસ્ટ",
+    )):
+        return None
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("""
+        SELECT lot_no, inward_date, party_name, polish_carat, remaining_carat, remaining_pcs, total_cost
+        FROM kv_inventory
+        WHERE COALESCE(remaining_carat, 0) > 0.01
+        ORDER BY COALESCE(inward_date, '') ASC, id ASC
+    """).fetchall()]
+    conn.close()
+    tot_ct = sum(float(r.get("remaining_carat") or 0) for r in rows)
+    tot_val = 0.0
+    lines = []
+    old_cnt = 0
+    for r in rows:
+        pc = float(r.get("polish_carat") or 0)
+        rc = float(r.get("remaining_carat") or 0)
+        cost = float(r.get("total_cost") or 0)
+        rate = (cost / pc) if pc > 0 else 0
+        val = rc * rate
+        tot_val += val
+        age = 0
+        try:
+            age = (datetime.now() - datetime.strptime((r.get("inward_date") or "")[:10], "%Y-%m-%d")).days
+        except Exception:
+            pass
+        if age >= 20:
+            old_cnt += 1
+        tag = f"🔴 {age}d" if age >= 20 else f"{age}d"
+        lines.append(f"• {tag} | <b>{r['lot_no']}</b> ({r['party_name']}) — <b>{rc:.2f} ct</b> @ ₹{rate:,.0f}/ct (≈₹{val:,.0f})")
+    hdr_lines = [
+        f"📦 <b>હાજર વણવેચાયેલા લોટ:</b> {len(rows)} લોટ • <b>{tot_ct:.2f} ct</b> (અંદાજિત પડતર ≈₹{tot_val:,.0f})",
+        f"⚠️ <b>20+ દિવસ જૂના લોટ (Dead Stock):</b> {old_cnt} લોટ",
+        "━━━━━━━━━━━━━━━",
+    ] + lines[:14]
+    if len(lines) > 14:
+        hdr_lines.append(f"... અને બીજા {len(lines)-14} લોટ")
+    return {
+        "ok": True, "kind": "query",
+        "summary_guj": f"હાલ {len(rows)} લોટમાં {tot_ct:.2f} ct માલ સ્ટોકમાં છે ({old_cnt} લોટ 20+ દિવસ જૂના)!",
+        "query": {"title": "📦 સ્ટોક & ડેડ-સ્ટોક લિસ્ટ (સૌથી જૂના પહેલા)", "lines": hdr_lines, "buttons": [{"label": "📄 Purchase PDF", "url": "/api/app4/report/pdf?section=purchase&month=all"}]},
+    }
+
+
+class DupCheckReq(BaseModel):
+    type: str
+    date: str
+    party_name: Optional[str] = ""
+    amount: Optional[float] = 0.0
+    carats: Optional[float] = 0.0
+
+
+@router.post("/api/app4/check_duplicate")
+def check_duplicate_entry(req: DupCheckReq):
+    """Warns before saving a duplicate Sell/Purchase/Aavak/Javak/Memo entry from AI chatbox."""
+    t = (req.type or "").strip().lower()
+    dt = (req.date or "").strip()
+    p = _kw_norm(req.party_name)
+    amt = float(req.amount or 0)
+    ct = float(req.carats or 0)
+    conn = get_db()
+    cur = conn.cursor()
+    dup_msg = ""
+    try:
+        if t in ("aavak", "javak") and amt > 0:
+            rows = cur.execute("SELECT party_name, amount, notes FROM rojmel WHERE COALESCE(app_scope,'kamlesh')='kamlesh' AND date=? AND LOWER(type)=? AND ABS(amount - ?) < 1.0", (dt, t, amt)).fetchall()
+            for r in rows:
+                if (not p) or (p in _kw_norm(r[0])) or (_kw_norm(r[0]) in p):
+                    dup_msg = f"આ જ તારીખ ({_kw_fmt_date(dt)}), પાર્ટી ({r[0]}) અને રકમ ₹{amt:,.0f} ની {t.upper()} એન્ટ્રી પહેલેથી પડી છે!"
+                    break
+        elif t == "sell" and ct > 0:
+            rows = cur.execute("SELECT customer_party, carats, rate_per_carat FROM sales_records WHERE date=? AND ABS(carats - ?) < 0.02", (dt, ct)).fetchall()
+            for r in rows:
+                if (not p) or (p in _kw_norm(r[0])) or (_kw_norm(r[0]) in p):
+                    dup_msg = f"આ જ તારીખ ({_kw_fmt_date(dt)}), પાર્ટી ({r[0]}) અને {ct:.2f} ct ની વેચાણ એન્ટ્રી પહેલેથી પડી છે!"
+                    break
+        elif t == "purchase" and ct > 0:
+            rows = cur.execute("SELECT party_name, polish_carat FROM kv_inventory WHERE inward_date=? AND ABS(polish_carat - ?) < 0.02", (dt, ct)).fetchall()
+            for r in rows:
+                if (not p) or (p in _kw_norm(r[0])) or (_kw_norm(r[0]) in p):
+                    dup_msg = f"આ જ તારીખ ({_kw_fmt_date(dt)}), પાર્ટી ({r[0]}) અને {ct:.2f} ct ની ખરીદી એન્ટ્રી પહેલેથી પડી છે!"
+                    break
+        elif t == "memo" and ct > 0:
+            rows = cur.execute("SELECT broker_name, party_name, carats FROM jangad_memo WHERE status='active' AND date=? AND ABS(carats - ?) < 0.02", (dt, ct)).fetchall()
+            for r in rows:
+                dup_msg = f"આ જ તારીખ ({_kw_fmt_date(dt)}) અને {ct:.2f} ct નો ચાલુ મેમો પહેલેથી છે!"
+                break
+    finally:
+        conn.close()
+    return {"duplicate": bool(dup_msg), "message": dup_msg}
 
 
