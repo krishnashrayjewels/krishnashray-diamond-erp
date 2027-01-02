@@ -97,6 +97,7 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     <button data-t="export">Export Invoice</button>
     <button data-t="packing">Packing List</button>
     <button data-t="proforma">Proforma Invoice</button>
+    <button type="button" onclick="openExportGuide()" style="background:#6d28d9;color:#fff;font-weight:700;border:1px solid #a78bfa">🌍 Export Guide (Canada / Foreign)</button>
   </div>
 
   <div class="row" style="margin-bottom:8px">
@@ -109,10 +110,14 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     ✅ <b>100% Legal Rule 55 Delivery Challan / Jangad Memo:</b> Natural (`HSN 7102`) અને CVD (`HSN 7104`) હીરા <b>CGST Rule 138(14)</b> મુજબ આખા દેશમાં (દિલ્હી/પુણે/અમદાવાદ) <b>E-Way Bill માંથી Exempt</b> છે. પાર્સલ સાથે આંગડિયામાં <b>Duplicate Copy (પ્રિન્ટ)</b> મૂકો અને પાર્ટીને <b>WhatsApp PDF</b> મોકલી દો!
   </div>
   <div id="exportHelpBar" class="hidden" style="margin-bottom:10px;padding:10px 12px;background:rgba(30,58,138,0.28);border:1px solid #38bdf8;border-radius:8px;font-size:12px;line-height:1.55;color:#e0f2fe">
-    🌍 <b>Complete Export Docs Guide (Accountant વગર પણ આખું કામ રેડી!):</b><br>
-    ✅ <b>App 5 ઓટો બનાવે છે:</b> Export Invoice • Packing List • Proforma Invoice • <b>📦 Export Kit (SLI + Non-Conflict/Origin Decl. + FEMA/Value Decl. + CHA/Bank Cover Letter — સ્ટેમ્પ &amp; બ્લૂ સાઇન સાથે!)</b> — નીચે <i>Saved Documents</i> માં <b>📦 Export Kit</b> બટન દબાવો!<br>
-    🏛️ <b>CHA / Airline / Bank પાછા મોકલે છે (કાયદેસર રીતે બહારથી જ બને):</b> Shipping Bill (ICEGATE) • Airway Bill (AWB) • e-BRC / FIRC. *(Rough <code>7102 31 00</code> હોય તો GJEPC નો KPC.)*
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span>🌍 <b>Complete Export Docs Guide (Accountant વગર આખું કામ રેડી!):</b></span>
+      <button type="button" onclick="openExportGuide()" style="padding:4px 10px;font-size:11px;font-weight:700;background:#7c3aed;border:none;border-radius:6px;color:#fff;cursor:pointer">📋 Step-by-Step ચેકલિસ્ટ ખોલો (દા.ત. Canada 10 ct)</button>
+    </div>
+    <div style="margin-top:4px">✅ <b>App 5 ઓટો બનાવે છે:</b> Export Invoice • Packing List • Proforma Invoice • <b>📦 Export Kit</b> (Save કર્યા પછી નીચે <i>Saved Documents</i> માં જાંબલી બટન — SLI + Non-Conflict/Origin Decl. + FEMA/Value Decl. + CHA/Bank Cover Letter, સ્ટેમ્પ &amp; બ્લૂ સાઇન સાથે!)</div>
+    <div>🏛️ <b>CHA / Airline / Bank પાછા મોકલે છે (બહારથી જ બને):</b> Shipping Bill (ICEGATE) • Airway Bill (AWB) • e-BRC / FIRC. <i>(Rough <code>7102 31 00</code> હોય તો GJEPC નો KPC.)</i></div>
   </div>
+  <div id="docRoleBanner" class="hidden" style="margin-bottom:10px;padding:9px 12px;border-radius:8px;font-size:12.5px;font-weight:700;line-height:1.45"></div>
 
   <div class="grid">
     <div class="f" style="grid-column:1/-1"><label>Mal Type (HSN + GST auto aayega)</label>
@@ -146,29 +151,29 @@ table.items input{border:none;border-radius:0;padding:5px;background:transparent
     <div class="f gstf"><label>Buyer State</label><input id="buyerState" placeholder="Gujarat, Code 24"></div>
     <div class="f expf"><label>Consignee (Export)</label><input id="consigneeName" list="app5BuyerDatalist" oninput="autoFillConsignee(this.value)"></div>
     <div class="f expf"><label>Consignee Address + Country</label><input id="consigneeAddress"></div>
-    <div class="f expf"><label>Currency</label>
+    <div class="f expf exptax"><label>Currency</label>
       <select id="currency"><option>INR</option><option>USD</option><option>EUR</option><option>AED</option></select>
     </div>
-    <div class="f expf"><label>Exchange Rate (1 USD = ? INR)</label><input id="exchangeRate" type="number" step="0.01" value="88.00"></div>
+    <div class="f expf exptax"><label>Exchange Rate (1 USD = ? INR)</label><input id="exchangeRate" type="number" step="0.01" value="88.00"></div>
     <div class="f expf"><label>Port of Loading</label><input id="portLoading" placeholder="Ahmedabad Airport / SACHA"></div>
     <div class="f expf"><label>Port of Discharge</label><input id="portDischarge"></div>
     <div class="f expf"><label>Final Destination</label><input id="finalDestination"></div>
     <div class="f"><label>Terms of Delivery</label><input id="deliveryTerms" placeholder="FOB / CIF"></div>
     <div class="f"><label>Mode/Terms of Payment</label><input id="paymentTerms"></div>
-    <div class="f expf"><label>Marks & Numbers</label><input id="marksPkg"></div>
-    <div class="f expf"><label>No. & Kind of Packages</label><input id="noKindPkg"></div>
+    <div class="f expf packhl"><label>Marks &amp; Numbers (બોક્સ માર્કિંગ)</label><input id="marksPkg" placeholder="e.g. KJ/CAN/01"></div>
+    <div class="f expf packhl"><label>No. &amp; Kind of Packages (બોક્સ/પેકેટ &amp; ગ્રોસ વજન)</label><input id="noKindPkg" placeholder="e.g. 1 Sealed Box | Gross Wt: 45g | Net: 2.00g"></div>
     <div class="f"><label>Buyer's Order No.</label><input id="buyerOrder"></div>
     <div class="f"><label>Reference No. & Date</label><input id="otherRefs"></div>
     <div class="f gstf"><label id="lblDispatchDoc">Dispatch Doc No. / આંગડિયા રસીદ નં. (LR)</label><input id="dispatchDoc" placeholder="e.g. Angadiya Slip / LR No."></div>
     <div class="f gstf"><label id="lblDeliveryNote">Delivery Note Date / પરત તારીખ (Validity)</label><input id="deliveryNote" placeholder="e.g. Return within 5 days"></div>
     <div class="f gstf"><label id="lblDispatchedThrough">Dispatched Through / આંગડિયા કે દલાલનું નામ</label><input id="dispatchedThrough" placeholder="e.g. P M Angadiya / Broker Name"></div>
     <div class="f gstf"><label id="lblDestination">Destination / શહેર (Delhi / Pune / Ahmedabad)</label><input id="destination" placeholder="e.g. Delhi / Pune / Ahmedabad"></div>
-    <div class="f expf"><label>Export under LUT (0% IGST)</label>
+    <div class="f expf exptax"><label>Export under LUT (0% IGST)</label>
       <select id="lutUsed"><option value="1">YES — LUT (0% IGST)</option><option value="0">NO — IGST lagu</option></select>
     </div>
     <div class="f gstf" id="cgstBox"><label>CGST %</label><input id="cgstPct" type="number" step="0.001" value="0.75"></div>
     <div class="f gstf" id="sgstBox"><label>SGST %</label><input id="sgstPct" type="number" step="0.001" value="0.75"></div>
-    <div class="f expf" id="igstBox"><label>IGST % (jab LUT nahi)</label><input id="igstPct" type="number" step="0.001" value="1.5"></div>
+    <div class="f expf exptax" id="igstBox"><label>IGST % (jab LUT nahi)</label><input id="igstPct" type="number" step="0.001" value="1.5"></div>
     <div class="f" style="grid-column:1/-1"><label>Notes / Extra Declaration</label><textarea id="notes"></textarea></div>
   </div>
 
@@ -388,13 +393,44 @@ function applyMalPreset(){
 
 function setDoc(t){
   DOC = t;
-  document.querySelectorAll("#typeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
-  const exp = (t==="export"||t==="packing");
+  document.querySelectorAll("#typeTabs button[data-t]").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
+  const exp = (t==="export"||t==="packing"||t==="proforma");
+  const isPack = (t==="packing");
+  const isProf = (t==="proforma");
   const ch = (t==="challan");
   document.querySelectorAll(".expf").forEach(e=>e.classList.toggle("hidden",!exp));
   document.querySelectorAll(".gstf").forEach(e=>e.classList.toggle("hidden",exp));
+  // Packing List hides tax/currency fields so it clearly looks distinct from Export Invoice!
+  document.querySelectorAll(".exptax").forEach(e=>{
+    if(exp) e.classList.toggle("hidden", isPack);
+  });
+  document.querySelectorAll(".packhl input").forEach(inp=>{
+    inp.style.border = isPack ? "1.5px solid #f59e0b" : "";
+    inp.style.background = isPack ? "rgba(120,53,15,0.25)" : "";
+  });
+  const ban = F("docRoleBanner");
+  if(ban){
+    if(t==="export"){
+      ban.classList.remove("hidden");
+      ban.style.cssText = "margin-bottom:10px;padding:9px 12px;border-radius:8px;font-size:12.5px;font-weight:700;line-height:1.45;background:rgba(67,56,202,0.28);border:1px solid #818cf8;color:#e0e7ff";
+      ban.innerHTML = "💰 <b>EXPORT INVOICE (ફાઇનલ કસ્ટમ્સ & બાયર બિલ):</b> USD ભાવ, Exchange Rate, LUT (0% IGST) અને Port વિગત ભરો. Save કર્યા પછી નીચે <b>📦 Export Kit</b> (4 PDF) આપોઆપ મળી જશે!";
+    } else if(isPack){
+      ban.classList.remove("hidden");
+      ban.style.cssText = "margin-bottom:10px;padding:9px 12px;border-radius:8px;font-size:12.5px;font-weight:700;line-height:1.45;background:rgba(146,64,14,0.30);border:1px solid #f59e0b;color:#fef3c7";
+      ban.innerHTML = "📦 <b>PACKING LIST (પાર્સલ/બોક્સ & વજનની યાદી):</b> અહીં ફક્ત <b>Marks & Numbers, બોક્સ/પેકેટ સંખ્યા, ગ્રોસ/નેટ વજન, નંગ (Pieces) અને કેરેટ (Carats)</b> પર ધ્યાન આપો (ટેક્સ/ભાવ ખાના સંતાડેલા છે).";
+    } else if(isProf){
+      ban.classList.remove("hidden");
+      ban.style.cssText = "margin-bottom:10px;padding:9px 12px;border-radius:8px;font-size:12.5px;font-weight:700;line-height:1.45;background:rgba(13,148,136,0.25);border:1px solid #2dd4bf;color:#ccfbf1";
+      ban.innerHTML = "📝 <b>PROFORMA INVOICE (Quotation / Sample / Advance માટેનું અંદાજિત બિલ):</b> શિપમેન્ટ પહેલા વિદેશી બાયરને મંજૂરી કે એડવાન્સ પેમેન્ટ માટે મોકલો. <i>(આ Tax Invoice નથી.)</i>";
+    } else {
+      ban.classList.add("hidden");
+    }
+  }
+  if((t==="export" || isProf) && F("currency") && F("currency").value==="INR"){
+    F("currency").value = "USD";
+  }
   if(F("challanHelpBar")) F("challanHelpBar").classList.toggle("hidden", !ch);
-  if(F("exportHelpBar")) F("exportHelpBar").classList.toggle("hidden", !(t==="export"||t==="packing"||t==="proforma"));
+  if(F("exportHelpBar")) F("exportHelpBar").classList.toggle("hidden", !exp);
   if(ch){
     F("cgstPct").value = "0"; F("sgstPct").value = "0"; F("igstPct").value = "0";
     if(F("copyType")) F("copyType").value = "consignee";
@@ -895,7 +931,7 @@ function fillFromSale(){
   recalc();
 }
 
-document.querySelectorAll("#typeTabs button").forEach(b=>b.addEventListener("click",()=>setDoc(b.dataset.t)));
+document.querySelectorAll("#typeTabs button[data-t]").forEach(b=>b.addEventListener("click",()=>setDoc(b.dataset.t)));
 ["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("input",recalc));
 ["cgstPct","sgstPct","igstPct","lutUsed","currency"].forEach(id=>F(id).addEventListener("change",recalc));
 F("malType").addEventListener("change", applyMalPreset);
@@ -1272,6 +1308,98 @@ async function shareVaultDocWa(id){
   }catch(e){
     if(e.name !== 'AbortError') alert('Share error: ' + e.message);
   }
+}
+</script>
+<!-- 🌍 Export Step-by-Step Interactive Guide Modal (Accountant-free Foreign / Canada 10 ct Sample Guide) -->
+<div id="modalExportGuide" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(2,6,23,.84);backdrop-filter:blur(4px);overflow-y:auto;padding:14px">
+  <div style="max-width:860px;margin:10px auto 30px;background:#0f172a;border:1.5px solid #6366f1;border-radius:14px;padding:16px;color:#e2e8f0;font-size:13px;line-height:1.6">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid #334155;padding-bottom:10px">
+      <div>
+        <h2 style="margin:0;color:#a5b4fc;font-size:18px">🌍 Foreign Export Step-by-Step Guide (દા.ત. Canada 10 ct Sample)</h2>
+        <div style="font-size:12px;color:#94a3b8">Accountant વગર શરૂઆતથી અંત સુધી કયા ડોક્યુમેન્ટ જોઈએ — દરેક સ્ટેપ ટિક કરતા જાવ!</div>
+      </div>
+      <button type="button" onclick="closeExportGuide()" style="background:#991b1b;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer">✕ બંધ</button>
+    </div>
+
+    <div style="margin:12px 0;padding:10px 12px;background:rgba(190,18,60,.2);border:1px solid #fb7185;border-radius:10px;font-size:12.5px">
+      <b>⚠️ Canada માં 10 ct "Sample" મોકલતા પહેલા ખાસ સમજી લો:</b><br>
+      • <b>₹0 ના બિલમાં હીરા ક્યારેય વિદેશ ન મોકલી શકાય!</b> ભારતીય કસ્ટમ્સમાં <b>યોગ્ય USD Value</b> બતાવીને <b>CHA + Shipping Bill</b> દ્વારા જ મોકલવા પડે.<br>
+      • <b>3 પ્રકાર:</b> (1) <b>Paid Sample / Sale</b> → બાયર પૈસા મોકલે (Bank માં 9 મહિનામાં USD આવીને <code>e-BRC</code>). (2) <b>Free Sample</b> → <i>"Sample of No Commercial Value — Value for Customs Purpose Only"</i> (CHA ને પૂછીને જ!). (3) <b>Approval / Consignment</b> → પાછા આવે તો Re-import Bill of Entry બતાવવી પડે.
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button type="button" onclick="prefillCanadaSample()" style="background:#0d9488;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer">⚡ Canada 10 ct Sample માટે Proforma ફોર્મ ભરો</button>
+      <button type="button" onclick="resetExportGuideTicks()" style="background:#334155;color:#e2e8f0;border:0;border-radius:8px;padding:8px 12px;font-size:12px;cursor:pointer">↺ ટિક રીસેટ કરો</button>
+    </div>
+
+    <div id="exportGuideSteps" style="display:grid;gap:9px"></div>
+    <div style="margin-top:12px;font-size:11.5px;color:#94a3b8;border-top:1px solid #334155;padding-top:8px">
+      ℹ️ <b>નોંધ:</b> આ ગાઇડ Krishnashray Jewels (GSTIN <code>24AILPD6947Q1ZL</code>, IEC <code>5212015359</code>, BoB <code>07850200000363</code>) માટે ભારતીય કસ્ટમ્સ / FEMA મુજબ છે. પહેલી વાર વિદેશ મોકલતી વખતે તમારા <b>Diamond CHA</b> પાસેથી AD Code &amp; LUT એક વાર ચેક કરાવી લેવું શ્રેષ્ઠ છે.
+    </div>
+  </div>
+</div>
+<script>
+const EXPORT_GUIDE_DATA = [
+  {id:"s1", title:"Step 1 — Canada બાયર પાસેથી આ વિગત મંગાવો", body:"Company Name, Full Address + Postal Code, Phone, Email, <b>Canada BN/GST No.</b> (જો હોય તો), અને નક્કી કરો: <b>Natural (7102 39 00)</b> કે <b>CVD/Lab-Grown (7104 91 00)</b> તથા Sample (Paid / Free / Returnable)?"},
+  {id:"s2", title:"Step 2 — 1 વારનું સરકારી/બેંક સેટઅપ (તમારું મોટાભાગનું રેડી છે ✅)", body:"✅ <b>GSTIN:</b> 24AILPD6947Q1ZL • <b>PAN:</b> AILPD6947Q • <b>IEC:</b> 5212015359 • <b>BoB:</b> 07850200000363<br>🔲 <b>AD Code Letter:</b> Bank of Baroda પાસેથી લઈને CHA દ્વારા ICEGATE/Airport પર રજિસ્ટર કરાવો (1 વાર).<br>🔲 <b>LUT (GST પોર્ટલ):</b> દર વર્ષે ફ્રી ફાઇલ કરો → તો <b>0% IGST</b> થી એક્સપોર્ટ થાય!<br>🔲 <b>GJEPC RCMC:</b> રેગ્યુલર એક્સપોર્ટ માટે. <i>(Rough <code>7102 31 00</code> હોય તો જ KPC ફરજિયાત; Polished માટે KPC નથી જોઈતું.)</i>"},
+  {id:"s3", title:"Step 3 — App 5 માં 1-Click ડોક્યુમેન્ટ્સ બનાવો (✅ App 5 ઓટો બનાવે છે)", body:"1) <b>Proforma Invoice</b> → બાયરને પહેલા Quotation / Sample મંજૂરી & એડવાન્સ માટે WhatsApp PDF.<br>2) <b>Export Invoice</b> → ફાઇનલ USD કસ્ટમ્સ બિલ (LUT 0% IGST, Port: Surat/Mumbai/Ahmedabad Airport → Toronto/Canada).<br>3) <b>Packing List</b> → બોક્સ સંખ્યા, Marks &amp; Numbers, Net/Gross વજન.<br>4) <b>📦 Export Kit બટન</b> (Saved Documents માં જાંબલી બટન) → <b>SLI + WDC Non-Conflict &amp; Origin Decl. + FEMA/Value/LUT Decl. + CHA/Bank Cover Letter</b> (Stamp + Blue Sign સાથે 1 જ PDF!)."},
+  {id:"s4", title:"Step 4 — Diamond કુરિયર & CHA પસંદ કરો", body:"હીરા સાદા પોસ્ટ કે સામાન્ય DHL/FedEx થી ન મોકલાય! હંમેશા <b>Brink's / Malca-Amit / BVC / Ferrari</b> અથવા <b>Surat/Mumbai Diamond CHA</b> ને App 5 ની 4 PDF મોકલો."},
+  {id:"s5", title:"Step 5 — પાર્સલ સીલ & Transit Insurance", body:"પેકેટ પર Marks &amp; Numbers લખો (દા.ત. <code>KJ/CAN/01</code>), Net/Gross વજનનો ફોટો પાડો, અને Door-to-Door Insurance ચાલુ કરાવો."},
+  {id:"s6", title:"Step 6 — CHA બહારથી મોકલશે (કાયદેસર રીતે બહારથી જ બને)", body:"🏛️ <b>Shipping Bill (ICEGATE)</b> • <b>Airway Bill (AWB)</b> • <b>Customs Seal/Examination</b>. આ PDF આવે એટલે App 5 ના Upload/Drive માં સાચવી લો."},
+  {id:"s7", title:"Step 7 — Canada ડિલિવરી & કસ્ટમ્સ", body:"બાયરને AWB ટ્રેકિંગ + <b>Export Invoice</b> + <b>Packing List</b> WhatsApp/Email કરો. <i>(Canada માં પોલિશ્ડ ડાયમંડ પર Customs Duty <b>0%</b> છે; ત્યાંનો GST/HST બાયર ચૂકવે.)</i>"},
+  {id:"s8", title:"Step 8 — પૈસા આવે & ફાઈલ બંધ (EDPMS Closure — બહુ જરૂરી!)", body:"USD પેમેન્ટ સીધું <b>Bank of Baroda (07850200000363)</b> માં આવે → બેંક પાસેથી <b>FIRC / e-BRC</b> લઈને Shipping Bill સામે બંધ કરાવો, નહીં તો RBI ની EDPMS નોટિસ આવે!"}
+];
+function renderExportGuide(){
+  const box = F("exportGuideSteps"); if(!box) return;
+  let saved = {};
+  try{ saved = JSON.parse(localStorage.getItem("kj_export_guide_ticks") || "{}"); }catch(e){}
+  box.innerHTML = EXPORT_GUIDE_DATA.map(st => {
+    const ck = saved[st.id] ? "checked" : "";
+    const bg = saved[st.id] ? "rgba(16,185,129,.14)" : "#1e293b";
+    const bd = saved[st.id] ? "#10b981" : "#334155";
+    return `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:${bg};border:1px solid ${bd};cursor:pointer">
+      <input type="checkbox" ${ck} onchange="toggleExportTick('${st.id}',this.checked)" style="width:18px;height:18px;margin-top:3px;accent-color:#10b981;flex:0 0 auto">
+      <div><div style="font-weight:700;color:#f8fafc">${st.title}</div><div style="font-size:12px;color:#cbd5e1;margin-top:2px">${st.body}</div></div>
+    </label>`;
+  }).join("");
+}
+function toggleExportTick(id, val){
+  let saved = {};
+  try{ saved = JSON.parse(localStorage.getItem("kj_export_guide_ticks") || "{}"); }catch(e){}
+  saved[id] = !!val;
+  try{ localStorage.setItem("kj_export_guide_ticks", JSON.stringify(saved)); }catch(e){}
+  renderExportGuide();
+}
+function resetExportGuideTicks(){
+  try{ localStorage.removeItem("kj_export_guide_ticks"); }catch(e){}
+  renderExportGuide();
+}
+function openExportGuide(){
+  renderExportGuide();
+  const m = F("modalExportGuide"); if(m) m.style.display = "block";
+  const pb = F("pinLockBtn"); if(pb && window.innerWidth < 640) pb.style.display = "none";
+}
+function closeExportGuide(){
+  const m = F("modalExportGuide"); if(m) m.style.display = "none";
+  const pb = F("pinLockBtn"); if(pb) pb.style.display = "";
+}
+function prefillCanadaSample(){
+  closeExportGuide();
+  setDoc("proforma");
+  if(F("malType")){ F("malType").value = "polish"; applyMalPreset(); }
+  if(F("currency")) F("currency").value = "USD";
+  if(F("portLoading")) F("portLoading").value = "Mumbai / Surat Airport (India)";
+  if(F("portDischarge")) F("portDischarge").value = "Toronto Airport (YYZ, Canada)";
+  if(F("finalDestination")) F("finalDestination").value = "Canada";
+  if(F("deliveryTerms")) F("deliveryTerms").value = "CIF / Door-to-Door Canada";
+  if(F("paymentTerms")) F("paymentTerms").value = "Sample — Value for Customs Purpose Only (confirm Paid/Free/Approval)";
+  if(F("marksPkg")) F("marksPkg").value = "KJ/CAN/01";
+  if(F("noKindPkg")) F("noKindPkg").value = "1 Sealed Packet (Box) | Gross Wt: __g | Net Wt: 2.00g";
+  if(F("notes")) F("notes").value = "SAMPLE OF NATURAL POLISHED DIAMONDS (10.00 CTS) FOR VIEWING/APPROVAL. VALUE FOR CUSTOMS PURPOSE ONLY. EXPORT UNDER LUT (0% IGST).";
+  const firstCar = document.querySelector(".i-car");
+  if(firstCar && !firstCar.value) firstCar.value = "10.00";
+  recalc();
+  window.scrollTo({top: 260, behavior: "smooth"});
 }
 </script>
 <button id="pinLockBtn" onclick="fetch('/api/pin_lock',{method:'POST'}).then(function(){location.reload();})" style="position:fixed;top:8px;right:8px;z-index:99999;background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);">&#128274; લોક કરો</button>
