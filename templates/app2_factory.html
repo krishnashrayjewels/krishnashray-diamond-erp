@@ -129,6 +129,9 @@
           <span>🔧 રિપેરિંગ (Kamlesh)</span>
           <span id="repOpenBadge2" class="hidden px-1.5 py-0.5 text-[9px] font-black rounded-full bg-orange-500 text-white">0</span>
         </button>
+        <button onclick="switchApp2Tab('uncut')" id="btn-tab-uncut" class="px-4 py-2 rounded-xl text-xs font-bold text-amber-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
+          <span>🪨 અનકટ રફ વેચાણ</span>
+        </button>
         <button type="button" onclick="openKhatawahi2()" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow transition flex items-center gap-1.5 whitespace-nowrap">
           <span>📒 ખાતાવહી</span>
         </button>
@@ -536,6 +539,58 @@
     </div>
 
     <!-- ================= SECTION 4: REPAIRING FROM KAMLESH (LIVE SYNC) ================= -->
+    <!-- ================= SECTION 5: DIRECT UNCUT / SMALL ROUGH SALE (Shailesh Only -> App 2 Aavak) ================= -->
+    <div id="sec-uncut" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-4 border border-amber-500/40">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-black text-amber-300">🪨 અનકટ / નાના રફ પીસીસનું સીધું વેચાણ (Factory Direct Sell)</h2>
+            <p class="text-[11px] text-slate-400">જે નાના/અનકટ પીસીસ ફેક્ટરીમાં નથી બનતા એ સીધા અહીંથી વેચો — <b>કમલેશભાઈના Purchase માં નહીં જાય!</b> મળેલ પૈસા સીધા <b>App 2 આવક (Aavak)</b> માં જમા થશે.</p>
+          </div>
+          <button type="button" onclick="loadUncutSales2()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">🔄 Refresh</button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs mb-4">
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800"><div class="text-[10px] text-slate-400">કુલ નંગ (Pcs)</div><div id="ucTotPcs" class="text-base font-black text-white mt-0.5">0</div></div>
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800"><div class="text-[10px] text-slate-400">કુલ કેરેટ (ct)</div><div id="ucTotCt" class="text-base font-black text-cyan-300 mt-0.5">0.00 ct</div></div>
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800"><div class="text-[10px] text-slate-400">કુલ વેચાણ (₹)</div><div id="ucTotAmt" class="text-base font-black text-amber-300 mt-0.5">₹0</div></div>
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-emerald-700/50"><div class="text-[10px] text-emerald-300">આવકમાં જમા (₹)</div><div id="ucTotPaid" class="text-base font-black text-emerald-400 mt-0.5">₹0</div></div>
+          <div class="bg-slate-950/70 p-2.5 rounded-xl border border-rose-700/50"><div class="text-[10px] text-rose-300">બાકી લેવાના (₹)</div><div id="ucTotBal" class="text-base font-black text-rose-400 mt-0.5">₹0</div></div>
+        </div>
+
+        <form onsubmit="submitUncutSale2(event)" class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div><label class="block text-[10px] text-slate-400 mb-1">તારીખ</label><input id="ucDate" type="date" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white"></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">લોટ નં. (Optional)</label><select id="ucLotPick" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-cyan-300"><option value="">— લોટ પસંદ કરો —</option></select></div>
+          <div class="col-span-2"><label class="block text-[10px] text-slate-400 mb-1">બાયર / પાર્ટીનું નામ *</label><input id="ucBuyer" required placeholder="દા.ત. Rameshbhai / Local Market" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">નંગ (Pieces, દા.ત. 200)</label><input id="ucPcs" type="number" step="1" placeholder="200" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">કેરેટ (ct)</label><input id="ucCt" type="number" step="0.01" placeholder="25.00" oninput="recalcUncut2()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">ભાવ / ct (₹)</label><input id="ucRate" type="number" step="0.01" placeholder="1200" oninput="recalcUncut2()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white"></div>
+          <div><label class="block text-[10px] text-amber-300 mb-1">કુલ રકમ (₹) *</label><input id="ucTotal" type="number" step="0.01" required placeholder="Auto / સીધી લખો" class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-2 text-amber-300 font-black"></div>
+          <div><label class="block text-[10px] text-emerald-300 mb-1 flex justify-between"><span>હમણાં મળેલ (Aavak ₹)</span><button type="button" onclick="document.getElementById('ucRecNow').value=document.getElementById('ucTotal').value||0" class="text-[9px] text-emerald-400 underline">પૂરા જમા</button></label><input id="ucRecNow" type="number" step="0.01" value="0" class="w-full bg-slate-900 border border-emerald-600/60 rounded-lg px-2.5 py-2 text-emerald-300 font-bold"></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">ખાતું (Location)</label><select id="ucLoc" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white"><option value="navsari_safe">💵 Navsari Safe (રોકડ)</option><option value="bank">🏦 Bank</option></select></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">દલાલ (Optional)</label><input id="ucBroker" placeholder="Direct" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white"></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">નોંધ</label><input id="ucNotes" placeholder="દા.ત. બહુ નાના અનકટ પીસીસ" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white"></div>
+          <div class="col-span-2 sm:col-span-4 flex items-center gap-3 pt-1">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-emerald-600 hover:from-amber-500 text-white font-black text-xs shadow">✅ અનકટ વેચાણ સેવ કરો (અને મળેલ પૈસા Aavak માં જમા!)</button>
+            <span id="ucFormMsg" class="text-[11px]"></span>
+          </div>
+        </form>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 border border-slate-800 overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 px-2">તારીખ</th><th class="py-2 px-2">લોટ</th><th class="py-2 px-2">બાયર / દલાલ</th>
+              <th class="py-2 px-2 text-right">નંગ</th><th class="py-2 px-2 text-right">કેરેટ</th><th class="py-2 px-2 text-right">કુલ ₹</th>
+              <th class="py-2 px-2 text-right">જમા ₹</th><th class="py-2 px-2 text-right">બાકી ₹</th><th class="py-2 px-2">Action</th>
+            </tr>
+          </thead>
+          <tbody id="ucTableBody"><tr><td colspan="9" class="py-6 text-center text-slate-500">લોડ થઈ રહ્યું છે...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
     <div id="sec-repairing" class="hidden space-y-4">
       <div class="glass-card rounded-2xl p-4 border border-orange-500/40 flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -1369,21 +1424,130 @@
     });
 
     function switchApp2Tab(tab) {
-      ['rough', 'account', 'roughpay', 'repairing'].forEach(t => {
+      ['rough', 'account', 'roughpay', 'repairing', 'uncut'].forEach(t => {
         const sec = document.getElementById('sec-' + t);
         const btn = document.getElementById('btn-tab-' + t);
         if (!sec || !btn) return;
         if (t === tab) {
           sec.classList.remove('hidden');
-          btn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow transition flex items-center gap-1.5';
+          btn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow transition flex items-center gap-1.5 whitespace-nowrap';
         } else {
           sec.classList.add('hidden');
-          btn.className = 'px-4 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition flex items-center gap-1.5';
+          btn.className = 'px-4 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap';
         }
       });
       if (tab === 'roughpay') loadRoughPaymentLedger();
       if (tab === 'repairing') loadRepairingJobs2();
+      if (tab === 'uncut') loadUncutSales2();
       lucide.createIcons();
+    }
+
+    function recalcUncut2() {
+      const ct = parseFloat(document.getElementById('ucCt').value) || 0;
+      const rt = parseFloat(document.getElementById('ucRate').value) || 0;
+      if (ct > 0 && rt > 0) document.getElementById('ucTotal').value = Math.round(ct * rt * 100) / 100;
+    }
+    async function loadUncutSales2() {
+      const dtEl = document.getElementById('ucDate');
+      if (dtEl && !dtEl.value) dtEl.value = new Date().toISOString().split('T')[0];
+      const lp = document.getElementById('ucLotPick');
+      if (lp && lp.options.length <= 1 && typeof app2Lots !== 'undefined' && Array.isArray(app2Lots)) {
+        app2Lots.forEach(l => {
+          const o = document.createElement('option');
+          o.value = l.id + '|' + (l.lot_no || '');
+          o.textContent = (l.lot_no || ('LOT-' + l.id)) + ' (' + (l.rough_carat || 0) + ' ct)';
+          lp.appendChild(o);
+        });
+      }
+      try {
+        const res = await fetch('/api/app2/uncut_sales');
+        const d = await res.json();
+        const s = d.summary || {};
+        document.getElementById('ucTotPcs').textContent = (s.total_pcs || 0).toLocaleString('en-IN');
+        document.getElementById('ucTotCt').textContent = Number(s.total_carats || 0).toFixed(2) + ' ct';
+        document.getElementById('ucTotAmt').textContent = '₹' + Math.round(s.total_amount || 0).toLocaleString('en-IN');
+        document.getElementById('ucTotPaid').textContent = '₹' + Math.round(s.total_paid || 0).toLocaleString('en-IN');
+        document.getElementById('ucTotBal').textContent = '₹' + Math.round(s.total_pending || 0).toLocaleString('en-IN');
+        const tb = document.getElementById('ucTableBody');
+        const list = d.sales || [];
+        if (!list.length) {
+          tb.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">હજુ કોઈ અનકટ રફ સીધું વેચાણ નથી. ઉપરથી ઉમેરો!</td></tr>';
+          return;
+        }
+        tb.innerHTML = list.map(r => `
+          <tr class="border-b border-slate-800/70 hover:bg-slate-800/30">
+            <td class="py-2 px-2 font-mono whitespace-nowrap">${r.sale_date || '-'}</td>
+            <td class="py-2 px-2 font-mono text-cyan-300">${r.lot_no || '-'}</td>
+            <td class="py-2 px-2"><b class="text-white">${r.buyer_name || '-'}</b>${r.broker_name ? `<div class="text-[10px] text-amber-300">${r.broker_name}</div>` : ''}${r.notes ? `<div class="text-[10px] text-slate-400">${r.notes}</div>` : ''}</td>
+            <td class="py-2 px-2 text-right font-bold">${r.pcs || 0}</td>
+            <td class="py-2 px-2 text-right">${Number(r.carats || 0).toFixed(2)}</td>
+            <td class="py-2 px-2 text-right font-bold text-amber-300">₹${Math.round(r.total_amount || 0).toLocaleString('en-IN')}</td>
+            <td class="py-2 px-2 text-right font-bold text-emerald-400">₹${Math.round(r.paid_amount || 0).toLocaleString('en-IN')}</td>
+            <td class="py-2 px-2 text-right font-bold ${r.balance_amount > 1 ? 'text-rose-400' : 'text-emerald-400'}">${r.balance_amount > 1 ? '₹' + Math.round(r.balance_amount).toLocaleString('en-IN') : 'Paid ✓'}</td>
+            <td class="py-2 px-2 whitespace-nowrap flex gap-1">
+              ${r.balance_amount > 1 ? `<button type="button" onclick="receiveUncutPay2(${r.id}, ${Math.round(r.balance_amount)})" class="px-2 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[10.5px] font-bold">+ જમા</button>` : ''}
+              <button type="button" onclick="deleteUncutSale2(${r.id})" class="px-2 py-1 rounded-lg bg-rose-900/70 hover:bg-rose-700 text-rose-200 text-[10.5px] font-bold">🗑</button>
+            </td>
+          </tr>`).join('');
+      } catch (e) {
+        document.getElementById('ucTableBody').innerHTML = '<tr><td colspan="9" class="py-6 text-center text-rose-400">Error: ' + e.message + '</td></tr>';
+      }
+    }
+    async function submitUncutSale2(ev) {
+      ev.preventDefault();
+      const msg = document.getElementById('ucFormMsg');
+      const lpVal = (document.getElementById('ucLotPick').value || '').split('|');
+      const payload = {
+        sale_date: document.getElementById('ucDate').value,
+        lot_id: lpVal[0] ? parseInt(lpVal[0]) : null,
+        lot_no: lpVal[1] || '',
+        buyer_name: document.getElementById('ucBuyer').value.trim(),
+        broker_name: document.getElementById('ucBroker').value.trim(),
+        pcs: parseInt(document.getElementById('ucPcs').value) || 0,
+        carats: parseFloat(document.getElementById('ucCt').value) || 0,
+        rate_per_ct: parseFloat(document.getElementById('ucRate').value) || 0,
+        total_amount: parseFloat(document.getElementById('ucTotal').value) || 0,
+        received_now: parseFloat(document.getElementById('ucRecNow').value) || 0,
+        location: document.getElementById('ucLoc').value || 'navsari_safe',
+        notes: document.getElementById('ucNotes').value.trim(),
+        user_name: 'Shailesh Bhai',
+      };
+      msg.innerHTML = '<span class="text-amber-300">⏳ સેવ થઈ રહ્યું છે...</span>';
+      try {
+        const res = await fetch('/api/app2/uncut_sales', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        const d = await res.json();
+        if (!res.ok) { msg.innerHTML = '<span class="text-rose-400">⚠️ ' + (d.detail || 'Error') + '</span>'; return; }
+        msg.innerHTML = '<span class="text-emerald-400 font-bold">✅ સેવ થઈ ગયું!' + (payload.received_now > 0 ? ' (Aavak માં જમા!)' : '') + '</span>';
+        ev.target.reset();
+        document.getElementById('ucDate').value = new Date().toISOString().split('T')[0];
+        await loadUncutSales2();
+        if (typeof loadAccountSummary === 'function') loadAccountSummary();
+        if (typeof loadAccountEntries === 'function') loadAccountEntries();
+      } catch (e) { msg.innerHTML = '<span class="text-rose-400">Error: ' + e.message + '</span>'; }
+    }
+    async function receiveUncutPay2(id, bal) {
+      const val = prompt('અનકટ રફ વેચાણ માટે કેટલા રૂપિયા જમા મળ્યા? (બાકી ₹' + bal + ')', String(bal));
+      if (!val) return;
+      const amt = parseFloat(val) || 0;
+      if (amt <= 0) return;
+      try {
+        const res = await fetch('/api/app2/uncut_sales/' + id + '/receive', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ date: new Date().toISOString().split('T')[0], amount: amt, location: 'navsari_safe', user_name: 'Shailesh Bhai' }),
+        });
+        const d = await res.json();
+        if (!res.ok) { alert(d.detail || 'Error'); return; }
+        await loadUncutSales2();
+        if (typeof loadAccountSummary === 'function') loadAccountSummary();
+        if (typeof loadAccountEntries === 'function') loadAccountEntries();
+      } catch (e) { alert(e.message); }
+    }
+    async function deleteUncutSale2(id) {
+      if (!confirm('આ અનકટ વેચાણ અને તેની જોડાયેલી Aavak એન્ટ્રી ડિલીટ કરવી છે?')) return;
+      await fetch('/api/app2/uncut_sales/' + id, { method: 'DELETE' });
+      await loadUncutSales2();
+      if (typeof loadApp2AccountSummary === 'function') loadApp2AccountSummary();
+      if (typeof loadApp2AccountEntries === 'function') loadApp2AccountEntries();
     }
 
     let app2RepairJobs = [];

@@ -13938,3 +13938,185 @@ def check_duplicate_entry(req: DupCheckReq):
     return {"duplicate": bool(dup_msg), "message": dup_msg}
 
 
+# =====================================================================
+# APP 2: DIRECT UNCUT / SMALL ROUGH PIECES SALE (Shailesh Factory Only!)
+# NEVER enters Kamlesh's App 4 Purchase or Sales!
+# Payments received go straight into App 2 Rojmel (app_scope='factory', type='aavak')!
+# =====================================================================
+
+def _app2_uncut_ensure_table():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS factory_uncut_sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sale_date TEXT,
+        lot_id INTEGER,
+        lot_no TEXT DEFAULT '',
+        buyer_name TEXT DEFAULT '',
+        broker_name TEXT DEFAULT '',
+        pcs INTEGER DEFAULT 0,
+        carats REAL DEFAULT 0,
+        rate_per_ct REAL DEFAULT 0,
+        total_amount REAL DEFAULT 0,
+        paid_amount REAL DEFAULT 0,
+        balance_amount REAL DEFAULT 0,
+        payment_status TEXT DEFAULT 'unpaid',
+        location TEXT DEFAULT 'navsari_safe',
+        notes TEXT DEFAULT '',
+        created_by TEXT DEFAULT 'Shailesh Bhai',
+        created_at TEXT
+    )""")
+    conn.commit()
+    conn.close()
+
+
+class App2UncutSaleCreate(BaseModel):
+    sale_date: str
+    lot_id: Optional[int] = None
+    lot_no: Optional[str] = ""
+    buyer_name: str
+    broker_name: Optional[str] = ""
+    pcs: Optional[int] = 0
+    carats: Optional[float] = 0.0
+    rate_per_ct: Optional[float] = 0.0
+    total_amount: Optional[float] = 0.0
+    received_now: Optional[float] = 0.0
+    location: Optional[str] = "navsari_safe"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Shailesh Bhai"
+
+
+class App2UncutReceiveReq(BaseModel):
+    date: str
+    amount: float
+    location: Optional[str] = "navsari_safe"
+    notes: Optional[str] = ""
+    user_name: Optional[str] = "Shailesh Bhai"
+
+
+@router.get("/api/app2/uncut_sales")
+def get_app2_uncut_sales():
+    _app2_uncut_ensure_table()
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM factory_uncut_sales ORDER BY COALESCE(sale_date,'') DESC, id DESC").fetchall()]
+    conn.close()
+    return {
+        "sales": rows,
+        "summary": {
+            "count": len(rows),
+            "total_pcs": sum(int(r.get("pcs") or 0) for r in rows),
+            "total_carats": round(sum(float(r.get("carats") or 0.0) for r in rows), 2),
+            "total_amount": round(sum(float(r.get("total_amount") or 0.0) for r in rows), 2),
+            "total_paid": round(sum(float(r.get("paid_amount") or 0.0) for r in rows), 2),
+            "total_pending": round(sum(float(r.get("balance_amount") or 0.0) for r in rows), 2),
+        },
+    }
+
+
+@router.post("/api/app2/uncut_sales")
+def create_app2_uncut_sale(req: App2UncutSaleCreate):
+    _app2_uncut_ensure_table()
+    buyer = (req.buyer_name or "").strip()
+    if not buyer:
+        raise HTTPException(status_code=400, detail="બાયર / પાર્ટીનું નામ જરૂરી છે!")
+    ct = round(float(req.carats or 0.0), 2)
+    pcs = int(req.pcs or 0)
+    rate = round(float(req.rate_per_ct or 0.0), 2)
+    tot = round(float(req.total_amount or 0.0), 2)
+    if tot <= 0 and ct > 0 and rate > 0:
+        tot = round(ct * rate, 2)
+    if tot <= 0:
+        raise HTTPException(status_code=400, detail="કુલ રકમ (>0) અથવા કેરેટ & ભાવ નાખો!")
+    if rate <= 0 and ct > 0:
+        rate = round(tot / ct, 2)
+
+    rec = round(max(0.0, min(tot, float(req.received_now or 0.0))), 2)
+    bal = round(max(0.0, tot - rec), 2)
+    st = "paid" if bal <= 1.0 else ("partial" if rec > 0 else "unpaid")
+    if st == "paid":
+        bal = 0.0
+    dt = (req.sale_date or datetime.now().strftime("%Y-%m-%d")).strip()
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    loc = (req.location or "navsari_safe").strip()
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""INSERT INTO factory_uncut_sales
+        (sale_date, lot_id, lot_no, buyer_name, broker_name, pcs, carats, rate_per_ct,
+         total_amount, paid_amount, balance_amount, payment_status, location, notes, created_by, created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (dt, req.lot_id, (req.lot_no or "").strip(), buyer, (req.broker_name or "").strip(),
+         pcs, ct, rate, tot, rec, bal, st, loc, (req.notes or "").strip(),
+         req.user_name or "Shailesh Bhai", now_s))
+    sid = cur.lastrowid
+
+    rojmel_id = None
+    if rec > 0:
+        note_txt = f"અનકટ રફ સીધું વેચાણ ({pcs} pcs / {ct:.2f} ct" + (f", Lot: {req.lot_no}" if req.lot_no else "") + ")"
+        if (req.notes or "").strip():
+            note_txt += f" — {req.notes.strip()}"
+        cur.execute("""INSERT INTO rojmel
+            (date, month_year, type, party_name, partner_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+            VALUES (?,?,?,?,?,?,?,?,?,'factory','uncut_rough_sale',?,?)""",
+            (dt, dt[:7], "aavak", buyer, "", "Uncut Rough Sale", rec, loc, note_txt, sid, req.user_name or "Shailesh Bhai"))
+        rojmel_id = cur.lastrowid
+
+    conn.commit()
+    conn.close()
+    log_audit(req.user_name or "Shailesh Bhai", "CREATE", "factory_uncut_sale", str(sid),
+              f"Uncut rough direct sale to {buyer}: {pcs} pcs / {ct} ct = ₹{tot} (rec=₹{rec}, rojmel_id={rojmel_id})")
+    return {"status": "success", "id": sid, "rojmel_id": rojmel_id, "balance_amount": bal, "payment_status": st}
+
+
+@router.post("/api/app2/uncut_sales/{sale_id}/receive")
+def receive_app2_uncut_sale_payment(sale_id: int, req: App2UncutReceiveReq):
+    _app2_uncut_ensure_table()
+    amt = round(float(req.amount or 0.0), 2)
+    if amt <= 0:
+        raise HTTPException(status_code=400, detail="જમા રકમ (>0) જરૂરી છે!")
+    conn = get_db()
+    cur = conn.cursor()
+    row = cur.execute("SELECT * FROM factory_uncut_sales WHERE id=?", (sale_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Uncut sale entry મળી નથી!")
+    s = dict(row)
+    tot = float(s.get("total_amount") or 0.0)
+    new_paid = round(float(s.get("paid_amount") or 0.0) + amt, 2)
+    new_bal = round(max(0.0, tot - new_paid), 2)
+    new_st = "paid" if new_bal <= 1.0 else "partial"
+    if new_st == "paid":
+        new_bal = 0.0
+    dt = (req.date or datetime.now().strftime("%Y-%m-%d")).strip()
+    loc = (req.location or s.get("location") or "navsari_safe").strip()
+    cur.execute("UPDATE factory_uncut_sales SET paid_amount=?, balance_amount=?, payment_status=? WHERE id=?",
+                (new_paid, new_bal, new_st, sale_id))
+    note_txt = f"અનકટ રફ વેચાણ જમા #{sale_id} ({s.get('pcs') or 0} pcs / {float(s.get('carats') or 0):.2f} ct)"
+    if (req.notes or "").strip():
+        note_txt += f" — {req.notes.strip()}"
+    cur.execute("""INSERT INTO rojmel
+        (date, month_year, type, party_name, partner_name, category, amount, location, notes, app_scope, ref_type, ref_id, created_by)
+        VALUES (?,?,?,?,?,?,?,?,?,'factory','uncut_rough_sale',?,?)""",
+        (dt, dt[:7], "aavak", s.get("buyer_name") or "Party", "", "Uncut Rough Sale", amt, loc, note_txt, sale_id, req.user_name or "Shailesh Bhai"))
+    rid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    log_audit(req.user_name or "Shailesh Bhai", "RECEIVE", "factory_uncut_sale", str(sale_id),
+              f"Received ₹{amt} for uncut sale #{sale_id} -> App 2 Aavak rojmel #{rid}")
+    return {"status": "success", "rojmel_id": rid, "paid_amount": new_paid, "balance_amount": new_bal, "payment_status": new_st}
+
+
+@router.delete("/api/app2/uncut_sales/{sale_id}")
+def delete_app2_uncut_sale(sale_id: int):
+    _app2_uncut_ensure_table()
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM rojmel WHERE app_scope='factory' AND ref_type='uncut_rough_sale' AND ref_id=?", (sale_id,))
+    cur.execute("DELETE FROM factory_uncut_sales WHERE id=?", (sale_id,))
+    conn.commit()
+    conn.close()
+    log_audit("Shailesh Bhai", "DELETE", "factory_uncut_sale", str(sale_id), "Deleted uncut rough direct sale & linked Aavak")
+    return {"status": "success"}
+
+
+
