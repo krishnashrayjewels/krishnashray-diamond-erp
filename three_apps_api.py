@@ -12196,8 +12196,27 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
         try:
             import google.generativeai as genai
             genai.configure(api_key=gkey)
-            # NEVER call slow genai.list_models() here — direct fast models + strict 12s timeout!
-            fast_models = ("models/gemini-2.5-flash-lite", "models/gemini-2.5-flash")
+            # For PHOTO uploads, use the stronger gemini-2.5-flash FIRST (much better on rotated 90° slips!)
+            # and apply EXIF auto-orientation + smart resize for faster, sharper OCR.
+            if raw_bytes and mime.startswith("image/"):
+                fast_models = ("models/gemini-2.5-flash", "models/gemini-2.5-flash-lite")
+                try:
+                    import io as _io_im
+                    from PIL import Image as _PIL_Img, ImageOps as _PIL_Ops
+                    _im = _PIL_Img.open(_io_im.BytesIO(raw_bytes))
+                    _im = _PIL_Ops.exif_transpose(_im)
+                    if max(_im.size) > 1600:
+                        _im.thumbnail((1600, 1600), _PIL_Img.Resampling.LANCZOS)
+                    if _im.mode not in ("RGB", "L"):
+                        _im = _im.convert("RGB")
+                    _buf = _io_im.BytesIO()
+                    _im.save(_buf, format="JPEG", quality=88, optimize=True)
+                    raw_bytes = _buf.getvalue()
+                    mime = "image/jpeg"
+                except Exception:
+                    pass
+            else:
+                fast_models = ("models/gemini-2.5-flash-lite", "models/gemini-2.5-flash")
             prompt = (
                 f"You are an expert diamond trading ERP assistant for Kamlesh Dobariya (Krishnashray Jewels, Navsari). "
                 f"Today's date is {today_s}. Read the Gujarati/Hinglish/English desi message and/or handwritten chhithi/receipt photo.\n"
@@ -12239,7 +12258,7 @@ async def app4_ai_parse(text: str = Form(""), file: Optional[UploadFile] = File(
                 try:
                     model = genai.GenerativeModel(m_name)
                     if raw_bytes:
-                        resp = model.generate_content([prompt, {"mime_type": mime, "data": raw_bytes}], request_options={"timeout": 12})
+                        resp = model.generate_content([prompt, {"mime_type": mime, "data": raw_bytes}], request_options={"timeout": 22})
                     else:
                         resp = model.generate_content(prompt, request_options={"timeout": 10})
                     txt_out = (getattr(resp, "text", "") or "").strip()

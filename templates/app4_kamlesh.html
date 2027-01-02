@@ -5331,6 +5331,11 @@
   <script>
     let _aiPickedFile = null;
     let _aiCardSeq = 0;
+    const _aiUid = (pfx) => pfx + '_' + Date.now().toString(36) + '_' + (++_aiCardSeq);
+    function _aiFindCard(ref) {
+      if (ref && typeof ref === 'object' && ref.closest) return ref.closest('[data-ai-card]') || ref.closest('[id^="ai"]') || ref.closest('[id^="hist_"]');
+      return document.getElementById(ref);
+    }
     let _aiVoiceRec = null;
     let _aiHistLoaded = false;
     const _AI_HIST_KEY = 'kj_ai_chat_hist_v1';
@@ -5341,7 +5346,7 @@
         if (!feed) return;
         const nodes = Array.from(feed.children).slice(1); // skip welcome card
         // Security: never persist unmasked sensitive doc_save confirm cards in browser localStorage!
-        const keep = nodes.filter(n => !(n.id || '').startsWith('aidoc_')).slice(-20).map(n => n.outerHTML);
+        const keep = nodes.filter(n => !(n.id || '').startsWith('aidoc_')).slice(-16).map(n => n.outerHTML);
         localStorage.setItem(_AI_HIST_KEY, JSON.stringify(keep));
       } catch (e) {}
     }
@@ -5352,10 +5357,16 @@
         const feed = document.getElementById('aiChatFeed4');
         const arr = JSON.parse(localStorage.getItem(_AI_HIST_KEY) || '[]');
         if (Array.isArray(arr) && arr.length) {
-          arr.forEach(h => {
+          arr.forEach((h, idx) => {
             const d = document.createElement('div');
             d.innerHTML = h;
-            if (d.firstElementChild) feed.appendChild(d.firstElementChild);
+            const el = d.firstElementChild;
+            if (el) {
+              // Rename any legacy/saved id (like 'aig_1') so it can NEVER collide with new cards!
+              if (el.id) el.id = 'hist_' + idx + '_' + Date.now().toString(36);
+              el.setAttribute('data-ai-card', '1');
+              feed.appendChild(el);
+            }
           });
           setTimeout(_aiScrollBottom, 50);
         }
@@ -5467,13 +5478,14 @@
         if (_prevTxt) fd.append('prev_context', _prevTxt);
       } catch (e) {}
 
+      const _hadFile = !!_aiPickedFile;
       btn.disabled = true;
       document.getElementById('aiTextInput').value = '';
       aiClearPhoto();
 
       try {
         const ctrl = new AbortController();
-        const tm = setTimeout(() => ctrl.abort(), 22000);
+        const tm = setTimeout(() => ctrl.abort(), _hadFile ? 42000 : 22000);
         const res = await fetch('/api/app4/ai_parse', { method: 'POST', body: fd, signal: ctrl.signal });
         clearTimeout(tm);
         const ctype = (res.headers.get('content-type') || '');
@@ -5548,9 +5560,10 @@
     }
 
     function _aiAppendRule55Card(ch, summary) {
-      const id = 'air55_' + (++_aiCardSeq);
+      const id = _aiUid('air55');
       const wrap = document.createElement('div');
       wrap.id = id;
+      wrap.setAttribute('data-ai-card', '1');
       wrap.className = 'bg-slate-950 border border-teal-500/60 rounded-2xl p-3 space-y-2.5 shadow-lg';
       wrap.innerHTML = `
         <div class="flex items-start justify-between gap-2">
@@ -5632,9 +5645,10 @@
     }
 
     function _aiAppendDocSaveCard(doc, summary) {
-      const id = 'aidoc_' + (++_aiCardSeq);
+      const id = _aiUid('aidoc');
       const wrap = document.createElement('div');
       wrap.id = id;
+      wrap.setAttribute('data-ai-card', '1');
       wrap.className = 'bg-slate-950 border border-fuchsia-500/60 rounded-2xl p-3 space-y-2.5 shadow-lg';
       wrap.innerHTML = `
         <div class="flex items-start justify-between gap-2">
@@ -5711,9 +5725,10 @@
     }
 
     function _aiAppendExportWizardCard(c, summary, rd, hist) {
-      const id = 'aiexp_' + (++_aiCardSeq);
+      const id = _aiUid('aiexp');
       const wrap = document.createElement('div');
       wrap.id = id;
+      wrap.setAttribute('data-ai-card', '1');
       wrap.className = 'bg-slate-950 border border-indigo-400/70 rounded-2xl p-3 space-y-2.5 shadow-lg';
       const step = Number(c.current_step || 1);
       const badge = (ok, lbl) => `<span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${ok ? 'bg-emerald-900/70 text-emerald-200' : 'bg-amber-900/70 text-amber-200'}">${ok ? '✅' : '⚠️'} ${lbl}</span>`;
@@ -5800,9 +5815,10 @@
       if (e.type === 'gst_bill' && e.gst_meta) {
         return _aiAppendGstBillCard(e, summary, model);
       }
-      const id = 'aic_' + (++_aiCardSeq);
+      const id = _aiUid('aic');
       const wrap = document.createElement('div');
       wrap.id = id;
+      wrap.setAttribute('data-ai-card', '1');
       wrap.className = 'bg-slate-950 border border-emerald-500/50 rounded-2xl p-3 space-y-2.5 shadow-lg';
       wrap.innerHTML = `
         <div class="flex items-start justify-between gap-2">
@@ -5862,9 +5878,10 @@
 
     function _aiAppendGstBillCard(e, summary, model) {
       const g = e.gst_meta || {};
-      const id = 'aig_' + (++_aiCardSeq);
+      const id = _aiUid('aig');
       const wrap = document.createElement('div');
       wrap.id = id;
+      wrap.setAttribute('data-ai-card', '1');
       wrap.className = 'bg-slate-950 border border-amber-500/60 rounded-2xl p-3 space-y-2.5 shadow-lg';
       const isJw = !!g.is_jobwork || (String(g.hsn || '').replace(/\s+/g,'').startsWith('9988'));
       const perUnit = g.per || (isJw ? 'NOS' : 'CTS');
@@ -5877,7 +5894,7 @@
             <div class="font-bold text-amber-300 text-xs">${isJw ? '🛠️ Job Work GST Bill' : '🧾 GST Tax Invoice'} — ${escHtml(summary)}</div>
             <div class="text-[10px] ${g.kyc_found ? 'text-emerald-400' : 'text-rose-300'}">${g.kyc_found ? '✅ પાર્ટીની KYC વિગત આપોઆપ ભરાઈ ગઈ છે!' : '⚠️ આ પાર્ટીની GST વિગત પૂરી ભરો'} • ${taxLbl}</div>
           </div>
-          <button type="button" onclick="document.getElementById('${id}').remove()" class="text-slate-400 hover:text-rose-300 text-xs font-bold shrink-0">✕</button>
+          <button type="button" onclick="(this.closest('[data-ai-card]')||this.parentElement.parentElement).remove()" class="text-slate-400 hover:text-rose-300 text-xs font-bold shrink-0">✕</button>
         </div>
         ${g.stock_warn ? `<div class="p-2 rounded-lg bg-rose-950/60 border border-rose-500/50 text-rose-200 text-[10.5px] font-bold">${escHtml(g.stock_warn)}</div>` : ''}
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
@@ -5886,15 +5903,15 @@
           <div><label class="text-slate-400 block text-[9.5px]">GSTIN</label><input data-f="buyer_gstin" value="${escHtml(g.buyer_gstin||'')}" class="w-full bg-slate-900 border border-amber-500/50 rounded-lg px-2 py-1.5 text-amber-200 font-mono"></div>
           <div class="col-span-2"><label class="text-slate-400 block text-[9.5px]">State (Code)</label><input data-f="buyer_state" value="${escHtml(g.buyer_state||'Gujarat, Code : 24')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
           <div class="col-span-2 sm:col-span-3"><label class="text-slate-400 block text-[9.5px]">Address</label><input data-f="buyer_address" value="${escHtml(g.buyer_address||'')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
-          <div><label class="text-slate-400 block text-[9.5px]">નંગ (PCS)</label><input data-f="pcs" type="number" step="1" value="${initPcs}" oninput="_aiRecalcGstCard('${id}')" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
-          <div><label class="text-slate-400 block text-[9.5px]">કેરેટ (ct)</label><input data-f="carats" type="number" step="0.01" value="${e.carats||0}" oninput="_aiRecalcGstCard('${id}')" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">નંગ (PCS)</label><input data-f="pcs" type="number" step="1" value="${initPcs}" oninput="_aiRecalcGstCard(this)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">કેરેટ (ct)</label><input data-f="carats" type="number" step="0.01" value="${e.carats||0}" oninput="_aiRecalcGstCard(this)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
           <div><label class="text-slate-400 block text-[9.5px]">Per (NOS / CTS)</label>
-            <select data-f="per" onchange="_aiRecalcGstCard('${id}')" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-cyan-300 font-bold">
+            <select data-f="per" onchange="_aiRecalcGstCard(this)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-cyan-300 font-bold">
               <option value="CTS" ${perUnit==='CTS'?'selected':''}>CTS (કેરેટ)</option>
               <option value="NOS" ${perUnit==='NOS'?'selected':''}>NOS (નંગ/Job)</option>
             </select></div>
-          <div><label class="text-slate-400 block text-[9.5px]">ભાવ / ${perUnit==='NOS'?'નંગ':'ct'} (₹)</label><input data-f="rate" type="number" step="0.01" value="${initRate}" oninput="_aiRecalcGstCard('${id}')" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
-          <div><label class="text-slate-400 block text-[9.5px]">Less %</label><input data-f="less_pct" type="number" step="0.01" value="${e.less_pct||0}" oninput="_aiRecalcGstCard('${id}')" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">ભાવ / ${perUnit==='NOS'?'નંગ':'ct'} (₹)</label><input data-f="rate" type="number" step="0.01" value="${initRate}" oninput="_aiRecalcGstCard(this)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold"></div>
+          <div><label class="text-slate-400 block text-[9.5px]">Less %</label><input data-f="less_pct" type="number" step="0.01" value="${e.less_pct||0}" oninput="_aiRecalcGstCard(this)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
           <div><label class="text-slate-400 block text-[9.5px]">HSN</label><input data-f="hsn" value="${escHtml(g.hsn||'7102 39 00')}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-cyan-300 font-mono"></div>
           <div class="col-span-2 sm:col-span-3 ${isJw?'':'hidden'}" data-period-wrap><label class="text-slate-400 block text-[9.5px]">Period (Job Work — દા.ત. 01/12/2026 To 31/12/2026)</label><input data-f="period" value="${escHtml(g.period||'')}" placeholder="01/12/2026 To 31/12/2026" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
           <div class="col-span-2 sm:col-span-3"><label class="text-slate-400 block text-[9.5px]">અંદાજિત ટોટલ (${taxLbl})</label><div data-tot class="px-2 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-black">₹${Number(g.grand_total||0).toLocaleString('en-IN',{maximumFractionDigits:2})} <span class="font-normal text-[10px] text-slate-300">(Taxable ₹${Number(g.taxable||0).toLocaleString('en-IN',{maximumFractionDigits:2})} + Tax ₹${Number(g.tax_amount||0).toLocaleString('en-IN',{maximumFractionDigits:2})})</span></div></div>
@@ -5904,8 +5921,8 @@
         <input data-f="sgst_pct" type="hidden" value="${g.sgst_pct||0}">
         <input data-f="igst_pct" type="hidden" value="${g.igst_pct||0}">
         <div class="flex gap-2 items-stretch">
-          <button type="button" onclick="aiCreateGstBill('${id}')" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-emerald-600 hover:from-amber-500 hover:to-emerald-500 text-white font-black text-xs shadow">🧾 GST બિલ બનાવો &amp; PDF મેળવો!</button>
-          <button type="button" onclick="document.getElementById('${id}').remove()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">રદ</button>
+          <button type="button" onclick="aiCreateGstBill(this)" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-emerald-600 hover:from-amber-500 hover:to-emerald-500 text-white font-black text-xs shadow">🧾 GST બિલ બનાવો &amp; PDF મેળવો!</button>
+          <button type="button" onclick="(this.closest('[data-ai-card]')||this.parentElement.parentElement).remove()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">રદ</button>
         </div>
         <div data-msg class="text-[11px]"></div>
       `;
@@ -5913,8 +5930,8 @@
       _aiScrollBottom();
     }
 
-    function _aiRecalcGstCard(cardId) {
-      const box = document.getElementById(cardId);
+    function _aiRecalcGstCard(cardRef) {
+      const box = _aiFindCard(cardRef);
       if (!box) return;
       const g = (f) => { const el = box.querySelector(`[data-f="${f}"]`); return el ? el.value : ''; };
       const per = g('per') || 'CTS';
@@ -5933,8 +5950,8 @@
       if (pw) pw.classList.toggle('hidden', per !== 'NOS');
     }
 
-    async function aiCreateGstBill(cardId) {
-      const box = document.getElementById(cardId);
+    async function aiCreateGstBill(cardRef) {
+      const box = _aiFindCard(cardRef);
       if (!box) return;
       const g = (f) => { const el = box.querySelector(`[data-f="${f}"]`); return el ? el.value : ''; };
       const msgEl = box.querySelector('[data-msg]');
